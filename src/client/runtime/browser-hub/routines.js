@@ -25,6 +25,7 @@ export function problemWith(source) {
   const head = parseHeader(source)
   if (head.error) return head.error
   try {
+    // compile-only syntax check (allow-listed in check-safety): the daemon runs routines, never this page
     new Function('zod', 'input', routineBody(source)) // compiles it; nothing runs
   } catch (e) {
     return `the routine does not compile: ${String(e?.message || e).slice(0, 160)}`

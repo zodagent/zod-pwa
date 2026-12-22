@@ -43,7 +43,9 @@ for (const [f, s] of Object.entries(text)) {
     if (/(^|[^\w.$])eval\(/.test(code) && !/\bmodel\.eval\(|\.eval\(/.test(code)) hard.push(`${f}: eval()`)
     if (
       /new Function\(/.test(code) &&
-      !/script-worker|capability\/script|builtin-tools|extension\/chrome\/background\.js/.test(f)
+      !/script-worker|capability\/script|builtin-tools|extension\/chrome\/background\.js|browser-hub\/routines\.js/.test(
+        f,
+      )
     )
       hard.push(`${f}: new Function()`)
     if (/document\.write\(/.test(code)) hard.push(`${f}: document.write()`)

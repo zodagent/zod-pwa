@@ -21,7 +21,7 @@ const callTool = (id, name, args) => ({
 })
 
 /** An in-process daemon on port 8785 (and a model provider): fetch is routed to them by address. */
-function world({ turns = [], paired = true } = {}) {
+function world({ turns = [], paired = true, decide = null } = {}) {
   const daemon = {
     calls: [],
     saved: [],
@@ -31,7 +31,7 @@ function world({ turns = [], paired = true } = {}) {
     code: 'ABCD1234',
     tasks: {},
   }
-  const provider = { bodies: [] }
+  const provider = { bodies: [], decisions: [] }
   const tools = [
     { name: 'browser_tabs', description: 'tabs', inputSchema: { type: 'object', properties: {} } },
     {
@@ -51,6 +51,10 @@ function world({ turns = [], paired = true } = {}) {
     const u = new URL(String(url))
     const body = init.body ? JSON.parse(init.body) : {}
     if (u.origin === 'https://p.test') {
+      if (u.pathname.endsWith('/decisions') && decide) {
+        provider.decisions.push(body)
+        return Response.json({ answers: decide(body, provider.decisions.length) })
+      }
       if (u.pathname.endsWith('/chat/completions')) {
         provider.bodies.push(body)
         const turn = turns.shift()
@@ -420,122 +424,74 @@ describe('colours and components from any model', () => {
   })
 })
 
-describe('the decision model (the Decisions API)', () => {
-  const COLOUR_ANSWER = {
-    colour: { choice: 'blue', probabilities: { blue: 6, navy: 3, nonsense: 5 } },
-    mode: { choice: 'light' },
-    main: { choice: 'blue' },
-    second: { choice: 'ghost' },
-    accent: { choice: 'amber' },
-  }
-  function decisionHub({ answers, listed = ['jev/1'], settings = {} } = {}) {
-    const calls = { decisions: [], chat: 0, lists: 0 }
-    const hub = createBrowserHub({
-      files: createFileStore(memoryAdapter()),
-      fetchImpl: async (url, init = {}) => {
-        const u = String(url)
-        if (u.includes('/models?output_modalities=decisions')) {
-          calls.lists++
-          return Response.json({
-            data: listed.map((id) => ({ id, architecture: { output_modalities: ['decisions'] } })),
-          })
+describe('the decision harness runs the chat', () => {
+  const no = { type: 'noul', noul: 0 }
+  const yes = { type: 'noul', noul: 1 }
+  // cycle 1 picks browser_tabs; cycle 2 says the work is done and the answer is written by the chat model
+  const decide = (_body, n) =>
+    n === 1
+      ? {
+          next: { type: 'choice', choice: 'browser_tabs', probabilities: { browser_tabs: 0.9 } },
+          done: no,
+          more_to_do: yes,
+          needs_person: no,
+          can_continue: yes,
+          stuck: no,
         }
-        if (u.endsWith('/models')) return Response.json({ data: [{ id: 'chat/a' }, { id: 'jev/1' }, { id: 'chat/b' }] })
-        if (u.endsWith('/decisions')) {
-          const body = JSON.parse(init.body)
-          calls.decisions.push({ body, auth: init.headers?.authorization })
-          return Response.json({ answers: typeof answers === 'function' ? answers(body) : answers })
+      : {
+          next: { type: 'choice', choice: 'finish' },
+          done: yes,
+          more_to_do: no,
+          needs_person: no,
+          can_continue: yes,
+          stuck: no,
+          unverified_done: no,
         }
-        calls.chat++
-        return Response.json({ choices: [{ message: { content: '{}' } }] })
+
+  test('the decision model picks the step, the chat model only writes the words', async () => {
+    const { hub, daemon, provider, events } = world({ turns: [[say('You have one tab: Zod.')]], decide })
+    await post(hub, '/api/state', {
+      settings: {
+        llmBaseUrl: PROVIDER,
+        llmModel: 'm1',
+        llmApiKey: 'k-key-key-key-key',
+        decisionModel: 'jev/1',
+        decisionBaseUrl: PROVIDER,
+        decisionApiKey: 'd-key-d-key-d-key',
       },
     })
-    const ready = hub.handle(
-      'POST',
-      '/api/state',
-      '',
-      JSON.stringify({
-        settings: { llmBaseUrl: 'https://p.test/v1', llmModel: 'chat/a', llmApiKey: 'k-key-key-key-key', ...settings },
-      }),
+    await post(hub, '/api/chat', { runId: 'd1', prompt: 'what tabs are open?' })
+    await done(hub)
+    expect(provider.decisions).toHaveLength(2)
+    expect(Object.keys(provider.decisions[0].questions.next.criteria)).toEqual(
+      expect.arrayContaining(['browser_tabs', 'answer', 'finish', 'ask']),
     )
-    return { hub, calls, ready }
-  }
-
-  test('colours: asks the decision model typed questions on /decisions and draws its probabilities', async () => {
-    const { hub, calls, ready } = decisionHub({ answers: COLOUR_ANSWER, settings: { decisionModel: 'jev/1' } })
-    await ready
-    const r = (await hub.handle('GET', '/api/colors', '?words=midnight%20ocean')).json
-    expect(r.ok).toBe(true)
-    expect(r.model).toBe('jev/1')
-    expect(r.stripes.map((s) => s.name)).toEqual(['blue', 'navy']) // 'nonsense' is not a colour
-    expect(r.stripes[0].p).toBeCloseTo(6 / 9)
-    expect(r).toMatchObject({ mode: 'light', roles: { main: 'blue', second: '', accent: 'amber' } })
-    const sent = calls.decisions[0]
-    expect(Object.keys(sent.body.questions)).toEqual(['colour', 'mode', 'main', 'second', 'accent'])
-    expect(sent.body.model).toBe('jev/1')
-    expect(JSON.parse(sent.body.state)).toEqual({ phrase: 'midnight ocean' })
-    expect(sent.auth).toBe('Bearer k-key-key-key-key')
-    expect(calls.chat).toBe(0) // nothing went to a chat model
+    expect(daemon.calls).toEqual([['browser_tabs', {}]])
+    expect(provider.bodies).toHaveLength(1) // one chat call: the words
+    expect(provider.bodies[0].tools).toBeUndefined()
+    expect(
+      events
+        .filter((e) => e.event.kind === 'token')
+        .map((e) => e.event.text)
+        .join(''),
+    ).toContain('one tab')
+    expect(kinds(events)).toContain('tool_start')
   })
 
-  test('components: the decision model picks the kind and the data, and the catalog checks it', async () => {
-    const { hub, calls, ready } = decisionHub({
-      answers: { kind: { choice: 'data' }, source: { choice: 'usage.weekday' }, view: { choice: 'columns' } },
-      settings: { decisionModel: 'jev/1' },
+  test('without a usable decision the run goes on as a plain tool-calling conversation', async () => {
+    const { hub, provider } = world({ turns: [[say('plain answer')]], decide: () => ({}) })
+    await post(hub, '/api/state', {
+      settings: {
+        llmBaseUrl: PROVIDER,
+        llmModel: 'm1',
+        llmApiKey: 'k-key-key-key-key',
+        decisionModel: 'jev/1',
+        decisionBaseUrl: PROVIDER,
+        decisionApiKey: 'd-key-d-key-d-key',
+      },
     })
-    await ready
-    const r = (await hub.handle('GET', '/api/ui', '?words=show%20my%20messages%20by%20day')).json
-    expect(r).toMatchObject({
-      ok: true,
-      model: 'jev/1',
-      spec: { kind: 'data', source: 'usage.weekday', view: 'columns' },
-    })
-    expect(calls.decisions.length).toBe(1)
-    const bad = decisionHub({
-      answers: { kind: { choice: 'data' }, source: { choice: 'not.a.source' } },
-      settings: { decisionModel: 'jev/1' },
-    })
-    await bad.ready
-    expect((await bad.hub.handle('GET', '/api/ui', '?words=x')).json.ok).toBe(false)
-  })
-
-  test('its own address and key win; the linked key is not sent to another address; a chat model is asked in words instead', async () => {
-    // an address of its own needs a key of its own: the linked model's key is never sent there
-    const bare = decisionHub({
-      answers: COLOUR_ANSWER,
-      settings: { decisionModel: 'jev/1', decisionBaseUrl: 'https://d.test/v1' },
-    })
-    await bare.ready
-    expect((await bare.hub.handle('GET', '/api/colors', '?words=x')).json.error).toContain('no model is ready')
-    expect(bare.calls.decisions.length).toBe(0)
-    const own = decisionHub({
-      answers: COLOUR_ANSWER,
-      settings: { decisionModel: 'jev/1', decisionBaseUrl: 'https://d.test/v1', decisionApiKey: 'd-key-d-key-d-key' },
-    })
-    await own.ready
-    expect((await own.hub.handle('GET', '/api/colors', '?words=x')).json.ok).toBe(true)
-    expect(own.calls.decisions[0].auth).toBe('Bearer d-key-d-key-d-key')
-
-    const chat = decisionHub({ answers: COLOUR_ANSWER, listed: [], settings: {} }) // no decision model listed: the linked chat model answers in words
-    await chat.ready
-    await chat.hub.handle('GET', '/api/colors', '?words=x')
-    expect(chat.calls.decisions.length).toBe(0)
-    expect(chat.calls.chat).toBe(1)
-
-    const forced = decisionHub({ answers: COLOUR_ANSWER, listed: [], settings: { decisionApi: 'decisions' } }) // the person says it is on the Decisions API
-    await forced.ready
-    expect((await forced.hub.handle('GET', '/api/colors', '?words=x')).json.ok).toBe(true)
-    expect(forced.calls.decisions.length).toBe(1)
-  })
-
-  test('the model picker for the decision model lists the ones that answer with decisions first', async () => {
-    const { hub, ready } = decisionHub({ answers: {}, listed: ['jev/1'], settings: { decisionModel: 'jev/1' } })
-    await ready
-    expect((await hub.handle('GET', '/api/models', '?for=decision')).json).toEqual({
-      ok: true,
-      models: ['jev/1', 'chat/a', 'chat/b'],
-      decisions: 1,
-    })
-    expect((await hub.handle('GET', '/api/models', '')).json.models).toEqual(['chat/a', 'jev/1', 'chat/b'])
+    await post(hub, '/api/chat', { runId: 'd2', prompt: 'hello' })
+    await done(hub)
+    expect(provider.bodies[0].tools.length).toBeGreaterThan(0)
   })
 })

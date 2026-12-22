@@ -5,7 +5,8 @@
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
-import { providerOf } from './provider.js'
+import { createDecider } from './decide.js'
+import { decisionOf, providerOf } from './provider.js'
 
 const SYSTEM =
   "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. You have no tools unless they are listed with this request: without them you cannot open files, run commands, use the browser or run routines, and if asked for those you say they need the Zod daemon on a computer (Settings > Your browser)."
@@ -243,14 +244,16 @@ export function createChatRunner({
 
     const tools = await toolsFor(settings)
     const messages = [{ role: 'system', content: systemFor(settings, tools) }, ...historyOf(run)]
-    await respond(newState(runId, ctl, settings), run, { base, model, key }, messages, tools)
+    const decider = tools.length ? deciderFor(settings) : null
+    await respond(newState(runId, ctl, settings), run, { base, model, key }, messages, tools, decider)
     return finish(runId, run)
   }
 
   /** The model's turn of a run: its reply (with the steps it took) goes into the chat; a failure is said in words. */
-  async function respond(st, run, provider, messages, tools) {
+  async function respond(st, run, provider, messages, tools, decider = null) {
     try {
-      await converse(st, provider, messages, tools)
+      if (decider) await converseDecided(st, provider, messages, tools, decider)
+      else await converse(st, provider, messages, tools)
       if (!st.text.trim() && !st.toolRuns.length) throw new Error('the model returned an empty answer')
       st.start()
       emit(st.runId, { kind: 'msg_end', runId: st.runId, mid: st.mid })
@@ -297,7 +300,7 @@ export function createChatRunner({
   })
 
   /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
-  async function requestTurn(st, { base, model, key }, messages, tools) {
+  async function requestTurn(st, { base, model, key }, messages, tools, toolChoice = null) {
     const post = (withTools) =>
       fetchImpl(`${base}/chat/completions`, {
         method: 'POST',
@@ -307,7 +310,12 @@ export function createChatRunner({
           ...(key ? { authorization: `Bearer ${key}` } : {}),
           'x-title': 'Zod',
         },
-        body: JSON.stringify({ model, stream: true, messages, ...(withTools && tools.length ? { tools } : {}) }),
+        body: JSON.stringify({
+          model,
+          stream: true,
+          messages,
+          ...(withTools && tools.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
+        }),
       })
     let res = await post(true)
     let used = tools
@@ -368,6 +376,91 @@ export function createChatRunner({
       }
     }
     return offer
+  }
+
+  /** The decision model of Settings (or the linked one, when it is on the Decisions API), ready to decide steps; null when none is set. */
+  function deciderFor(settings) {
+    const d = decisionOf(settings, getKey)
+    if (!d?.ready || !settings.decisionModel) return null
+    return createDecider({ baseUrl: d.base, model: d.model, apiKey: d.key, fetchImpl })
+  }
+
+  /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). */
+  async function speak(st, provider, messages, brief) {
+    const ask = brief ? [...messages, { role: 'system', content: brief }] : messages
+    const { res } = await requestTurn(st, provider, ask, [])
+    let first = true
+    await readTurn(res, {
+      onText: (t) => {
+        st.start()
+        const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
+        first = false
+        st.text += out
+        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
+      },
+      onThink: (t) => {
+        st.start()
+        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+      },
+    })
+  }
+
+  /** The arguments of a tool the decision model chose, written by the chat model (it is made to call exactly that tool). */
+  async function writeArgs(st, provider, messages, tool) {
+    const forced = { type: 'function', function: { name: tool.function.name } }
+    const { res } = await requestTurn(st, provider, messages, [tool], forced)
+    const turn = await readTurn(res, { onText: () => {}, onThink: () => {} })
+    try {
+      return JSON.parse(turn.calls.find((c) => c.name === tool.function.name)?.args || '{}') || {}
+    } catch {
+      return {}
+    }
+  }
+
+  /**
+   * The decision harness: each cycle the decision model chooses the step (a tool, an answer, ask the person) and judges done / stuck / needs the person
+   * (decide.js); the chat model only writes words and any arguments the decision model could not read off the request. Approvals are the same gate.
+   * Without a usable decision the run goes on as a plain tool-calling conversation.
+   */
+  async function converseDecided(st, provider, messages, tools, decider) {
+    const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
+    const history = []
+    let last = null
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const d = await decideStep(st, decider, { objective, history, last, did: history.length > 0 }, tools)
+      if (!d) return converse(st, provider, messages, tools)
+      if (d.op !== 'call') return speak(st, provider, messages, d.brief)
+      const tool = tools.find((t) => t.function.name === d.name)
+      const args = d.args || (await writeArgs(st, provider, messages, tool))
+      const call = { id: `call_${step}`, name: d.name, args: JSON.stringify(args) }
+      messages.push({
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id: call.id, type: 'function', function: { name: call.name, arguments: call.args } }],
+      })
+      const out = await useTool(st, call)
+      messages.push({ role: 'tool', tool_call_id: call.id, content: out })
+      if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+      const ok = !out.startsWith('Error: ')
+      history.push({ gist: `${d.name} ${clip(call.args, 80)} -> ${ok ? 'ok' : 'failed'}` })
+      last = { ok, text: clip(out, 300) }
+    }
+    return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
+  }
+
+  /** The decision model's choice for this cycle (null when it gave none); the same step four times in a row is reported instead of run again. */
+  async function decideStep(st, decider, state, tools) {
+    let d = null
+    try {
+      d = await decider.decide(state, tools, st.signal)
+    } catch (e) {
+      if (st.signal.aborted) throw e
+    }
+    const h = state.history
+    const repeated = h.length >= 4 && h.slice(-4).every((x) => x.gist === h.at(-1).gist)
+    if (repeated && d?.op === 'call')
+      return { op: 'answer', brief: 'The same step succeeded several times. Say what it returned and what is left.' }
+    return d
   }
 
   async function finish(runId, run) {
