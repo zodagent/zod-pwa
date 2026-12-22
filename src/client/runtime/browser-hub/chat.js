@@ -11,7 +11,7 @@ import { decisionOf, providerOf } from './provider.js'
 const SYSTEM =
   "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. You have no tools unless they are listed with this request: without them you cannot open files, run commands, use the browser or run routines, and if asked for those you say they need the Zod daemon on their computer and give this link: [Install the Zod daemon](https://www.zodagent.com/resources/download). Once installed they pair it in Settings."
 const SYSTEM_TOOLS =
-  "\n\nYou can use tools through the Zod daemon on the person's own computer: their Chrome (browser_*), their files (fs_*), a shell (shell_*) and routines (routine_*). Look before you act: call browser_snapshot before clicking or typing in a page, and list a folder before writing into it. Say in a few words what you are about to do. The person is asked before anything that changes something. If a tool fails, say so plainly and try another way or ask."
+  "\n\nYou can use tools through the Zod daemon on the person's own computer: their Chrome (browser_*), their files (fs_*), a shell (shell_*) and routines (routine_*). Look before you act: call browser_snapshot before clicking or typing in a page, and list a folder before writing into it. Say in a few words what you are about to do. If a browser tool says Chrome is not connected, tell the person to install the Zod Chrome extension: [Install the extension](https://www.zodagent.com/resources/download). The person is asked before anything that changes something. If a tool fails, say so plainly and try another way or ask."
 const SYSTEM_PLAN =
   '\n\nThe person is in Plan mode: do not act. Describe, step by step, what you would do and what you would need.'
 const MAX_STEPS = 12
@@ -21,6 +21,13 @@ const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute:
 const rid = (p) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`
 const clip = (s, n) =>
   String(s).length > n ? `${String(s).slice(0, n)}\n[cut: ${String(s).length - n} more characters]` : String(s)
+
+const EXT_LINK = 'https://www.zodagent.com/resources/download'
+/** A browser tool that failed because Chrome is not connected: its words, plus what to tell the person (the model passes it on). */
+function withExtensionHelp(name, r) {
+  if (!name.startsWith('browser_') || r.ok || !/not connected/i.test(r.text || '')) return r.text
+  return `${r.text}\nTell the person to install the Zod Chrome extension and keep Chrome open: [Install the extension](${EXT_LINK}).`
+}
 
 /** What the person is told when the model did not answer (the server's wording). */
 export function whyFailed(e, base) {
@@ -198,7 +205,11 @@ export function createChatRunner({
     try {
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
       const r = await agent.link.call(call.name, args)
-      return end(r.ok, r.text || (r.image ? '(a picture was taken)' : '(done)'), r.image ? { image: r.image } : {})
+      return end(
+        r.ok,
+        withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
+        r.image ? { image: r.image } : {},
+      )
     } catch (e) {
       return end(false, String(e?.message || e))
     }

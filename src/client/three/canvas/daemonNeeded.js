@@ -5,7 +5,7 @@ import { dirty } from './appState.js'
 export const DOWNLOAD_URL = 'https://www.zodagent.com/resources/download'
 export const openDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener')
 
-const S = { paired: null, t: 0 }
+const S = { paired: null, ext: null, t: 0 }
 
 /** Whether a daemon is paired: true, false, or null while it is not known yet. */
 export function daemonPaired() {
@@ -14,9 +14,10 @@ export function daemonPaired() {
     fetch('/api/daemon')
       .then((r) => r.json())
       .then((j) => {
-        const was = S.paired
+        const was = `${S.paired}${S.ext}`
         S.paired = !!j.paired
-        if (was !== S.paired) dirty()
+        S.ext = j.paired ? !!j.extension?.connected : null
+        if (was !== `${S.paired}${S.ext}`) dirty()
       })
       .catch(() => {})
   }
@@ -28,3 +29,11 @@ export const installHint = (what = 'This') =>
   daemonPaired() === false
     ? [{ label: `${what} needs the Zod daemon on your computer. Install it`, on: true, fn: openDownload }]
     : []
+
+/** A hint-line item for what needs the Chrome extension: shown when a daemon is paired but Chrome is not connected to it. */
+export const extensionHint = (what = 'This') => {
+  daemonPaired()
+  return S.paired && S.ext === false
+    ? [{ label: `${what} needs the Zod Chrome extension. Install it`, on: true, fn: openDownload }]
+    : []
+}

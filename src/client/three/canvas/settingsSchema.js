@@ -1,5 +1,6 @@
 import { projById, projResetScope, st } from './appState.js'
 import { LIVE, liveMode, setRight, toast, toggleTheme } from './chatActions.js'
+import { openDownload } from './daemonNeeded.js'
 import { ZD } from './demoData.js'
 import { modelChoices, modelStatus, refreshModels } from './modelList.js'
 import { daemonRows } from './settingsDaemon.js'
@@ -222,11 +223,10 @@ export function setSchema() {
         ),
         {
           t: 'button',
-          l: 'Download the extension',
-          d: 'The Chrome extension is public: download the zip and its source on GitHub.',
-          label: 'Open download',
-          fn: () =>
-            window.open('https://github.com/zodagent/zod-browser-extension/releases/latest', '_blank', 'noopener'),
+          l: 'Install the Chrome extension',
+          d: 'Lets the chat use your own Chrome: tabs, pages, forms. It needs the desktop daemon too. The download page has both.',
+          label: 'Open the download page',
+          fn: openDownload,
         },
         ...daemonRows(),
         {

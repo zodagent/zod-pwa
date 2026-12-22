@@ -39,6 +39,11 @@ function world({ turns = [], paired = true, decide = null } = {}) {
       description: 'run',
       inputSchema: { type: 'object', properties: { command: { type: 'string' } } },
     },
+    {
+      name: 'browser_open',
+      description: 'open',
+      inputSchema: { type: 'object', properties: { url: { type: 'string' } } },
+    },
     { name: 'shell_list', description: 'list', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'shell_stop',
@@ -121,6 +126,12 @@ function world({ turns = [], paired = true, decide = null } = {}) {
       daemon.calls.push([body.params.name, body.params.arguments])
       if (body.params.name === 'shell_list')
         return text(JSON.stringify({ commands: [{ id: 'abc', command: 'sleep 9', pid: 42, running: true }] }))
+      if (body.params.name === 'browser_tabs' && daemon.noChrome)
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text: 'Chrome is not connected.' }], isError: true },
+        })
       if (body.params.name === 'shell_run')
         return Response.json({
           jsonrpc: '2.0',
@@ -208,6 +219,18 @@ describe('the link to the daemon', () => {
 })
 
 describe("the chat uses the daemon's tools", () => {
+  test('a browser tool without Chrome connected tells the model where to install the extension', async () => {
+    const { hub, provider, daemon } = world({
+      turns: [[callTool('c1', 'browser_tabs', {})], [say('Install the extension.')]],
+    })
+    daemon.noChrome = true
+    await link(hub)
+    await post(hub, '/api/chat', { runId: 'e1', prompt: 'what tabs are open?' })
+    await done(hub)
+    const toolMsg = provider.bodies[1].messages.find((m) => m.role === 'tool')
+    expect(toolMsg.content).toContain('zodagent.com/resources/download')
+  })
+
   test('a looking tool runs at once, shows as a step, and its result goes back to the model', async () => {
     const { hub, daemon, provider, events } = world({
       turns: [[callTool('c1', 'browser_tabs', {})], [say('You have one tab: Zod.')]],
