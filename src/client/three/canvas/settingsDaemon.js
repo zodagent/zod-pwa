@@ -36,24 +36,21 @@ async function ask(method, action) {
   }
 }
 
-async function connect() {
-  const code = window.prompt(
-    'Run  zod-daemon pair  in a terminal and type the code here (or run  zod-daemon open  and skip this):',
-  )
-  if (!code) return
+/** Trades the code from zod-daemon pair for this browser's access (typed in the row, not in a pop-up). */
+async function pair(code) {
   try {
     const j = await (
       await fetch('/api/daemon/pair', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code: String(code).trim() }),
       })
     ).json()
-    toast(j.ok ? 'Connected to the daemon.' : j.error || 'That did not work.')
-    void load(true)
+    toast(j.ok ? 'Connected to the daemon.' : j.error || 'That did not work.', null, j.ok ? 'success' : 'danger')
   } catch {
-    toast('Could not reach the app to pair.')
+    toast('Could not reach the app to pair.', null, 'danger')
   }
+  void load(true)
 }
 
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })
@@ -76,7 +73,7 @@ function statusRows(j) {
       {
         t: 'info',
         l: 'Daemon',
-        d: `${dot(true)} Running${j.version ? ` (${j.version})` : ''}, but this browser is not connected to it yet. Press Connect, or run zod-daemon open.`,
+        d: `${dot(true)} Running${j.version ? ` (${j.version})` : ''}, but this browser is not connected to it yet. Type its pairing code below, or run zod-daemon open.`,
       },
     ]
   return [
@@ -124,11 +121,12 @@ export const daemonRows = () => {
     ...(up && !paired
       ? [
           {
-            t: 'button',
+            t: 'input',
             l: 'Connect to the daemon',
-            d: 'Type the code from zod-daemon pair, or run zod-daemon open and skip this.',
-            label: 'Connect',
-            fn: () => void connect(),
+            d: 'Type the code that zod-daemon pair prints and press Enter. Or run zod-daemon open and skip this.',
+            key: 'daemonPairCode',
+            ph: 'Pairing code, then Enter',
+            apply: pair,
           },
         ]
       : []),

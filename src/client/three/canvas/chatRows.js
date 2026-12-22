@@ -89,21 +89,24 @@ function toItem(r, key, idx) {
   if (r.t === 'input') {
     const v = String(st.settings[r.key] || ''),
       secret = r.secret || SECRET.test(r.key || '')
-    const apply = (t) => {
-      st.settings[r.key] = t
-      V.persist()
-      confirm(r, secret ? 'saved' : t)
-    }
+    // a row with its own `apply` takes what is typed and does something with it (a pairing code): nothing is stored as a setting
+    const apply = r.apply
+      ? (t) => r.apply(t)
+      : (t) => {
+          st.settings[r.key] = t
+          V.persist()
+          confirm(r, secret ? 'saved' : t)
+        }
     return {
       ...base,
-      value: secret ? (v || st.keySaved ? 'Saved' : 'Not set') : v || 'Not set',
+      value: r.apply ? '' : secret ? (v || st.keySaved ? 'Saved' : 'Not set') : v || 'Not set',
       valueColor: v || (secret && st.keySaved) ? '#4ec27a' : '#d99a1f',
       // typed on the row itself (a key as dots); Enter saves it
       field: {
         obj: draft(r, apply),
         key: 'v',
         secret,
-        placeholder: secret ? 'Paste the new key, then Enter' : `New ${r.l.toLowerCase()}, then Enter`,
+        placeholder: r.ph || (secret ? 'Paste the new key, then Enter' : `New ${r.l.toLowerCase()}, then Enter`),
       },
     }
   }
