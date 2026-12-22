@@ -36,6 +36,7 @@ export function createBrowserHub({
   applyUpdate = async () => {},
   versionUrl = 'version.json',
   libraryUrl = 'wallpapers/library.json',
+  retryMs = 1200,
 } = {}) {
   const sockets = new Set()
   const logs = [] // what the page reported about itself (runtime/remote-logger): the last 200, for finding problems
@@ -95,6 +96,7 @@ export function createBrowserHub({
     getKey: (k) => secretStore.get(k),
     emit,
     fetchImpl,
+    retryMs: Math.min(retryMs, 1500),
     agent: { link, routineTool: routines.tool, status },
   })
 
@@ -106,6 +108,7 @@ export function createBrowserHub({
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
   const make = createMake({
+    retryMs,
     complete,
     fetchImpl,
     settings: () => settingsCache,

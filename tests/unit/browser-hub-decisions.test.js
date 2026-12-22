@@ -192,3 +192,99 @@ describe('the default chat model', () => {
     expect(providerOf({ llmBaseUrl: 'http://127.0.0.1:11434/v1', llmModel: 'qwen' }, '').ready).toBe(true)
   })
 })
+
+describe('a busy decision model', () => {
+  const COLOUR = {
+    colour: { choice: 'blue', probabilities: { blue: 6, navy: 3 } },
+    mode: { choice: 'light' },
+    main: { choice: 'blue' },
+    second: { choice: 'navy' },
+    accent: { choice: 'amber' },
+  }
+  function make({
+    decisionStatus,
+    chatJson = '{"colour":{"blue":5,"navy":2},"mode":"dark","main":"blue","second":"navy","accent":"amber"}',
+  }) {
+    let decisions = 0
+    let chat = 0
+    const hub = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      retryMs: 1,
+      fetchImpl: async (url) => {
+        const u = String(url)
+        if (u.includes('output_modalities=decisions'))
+          return Response.json({ data: [{ id: 'jev/1', architecture: { output_modalities: ['decisions'] } }] })
+        if (u.endsWith('/decisions')) {
+          decisions++
+          const st = decisionStatus(decisions)
+          return st === 200 ? Response.json({ answers: COLOUR }) : new Response('slow down', { status: st })
+        }
+        chat++
+        return Response.json({ choices: [{ message: { content: chatJson } }] })
+      },
+    })
+    const ready = hub.handle(
+      'POST',
+      '/api/state',
+      '',
+      JSON.stringify({
+        settings: {
+          llmBaseUrl: 'https://p.test/v1',
+          llmModel: 'chat/a',
+          llmApiKey: 'k-key-key-key-key',
+          decisionModel: 'jev/1',
+        },
+      }),
+    )
+    return { hub, ready, counts: () => ({ decisions, chat }) }
+  }
+  test('429 once is retried and works; 429 always falls back to the chat model; both failing says it is busy', async () => {
+    const a = make({ decisionStatus: (n) => (n === 1 ? 429 : 200) })
+    await a.ready
+    expect((await a.hub.handle('GET', '/api/colors', '?words=ocean')).json.ok).toBe(true)
+    expect(a.counts()).toEqual({ decisions: 2, chat: 0 })
+    const b = make({ decisionStatus: () => 429 })
+    await b.ready
+    const rb = (await b.hub.handle('GET', '/api/colors', '?words=ocean')).json
+    expect(rb.ok).toBe(true)
+    expect(b.counts().chat).toBe(1)
+    const c = make({ decisionStatus: () => 429, chatJson: 'not json' })
+    await c.ready
+    const rc = (await c.hub.handle('GET', '/api/colors', '?words=ocean')).json
+    expect(rc.ok).toBe(false)
+    expect(rc.error).toContain('busy')
+  })
+})
+
+describe('a busy chat provider', () => {
+  test('a 429 is asked again and the answer comes through', async () => {
+    let calls = 0
+    const sse = (text) =>
+      new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`, {
+        status: 200,
+      })
+    const hub = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      retryMs: 1,
+      fetchImpl: async () =>
+        ++calls === 1 ? new Response('{"error":{"message":"rate limited"}}', { status: 429 }) : sse('hello back'),
+    })
+    const events = []
+    hub.sockets.add({ deliver: (d) => events.push(JSON.parse(d)) })
+    await hub.handle(
+      'POST',
+      '/api/state',
+      '',
+      JSON.stringify({ settings: { llmBaseUrl: 'https://p.test/v1', llmModel: 'm', llmApiKey: 'k-key-key-key-key' } }),
+    )
+    await hub.handle('POST', '/api/chat', '', JSON.stringify({ runId: 'busy1', prompt: 'hi' }))
+    for (let i = 0; i < 200 && hub.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
+    expect(
+      events
+        .filter((e) => e.event.kind === 'token')
+        .map((e) => e.event.text)
+        .join(''),
+    ).toBe('hello back')
+    expect(calls).toBe(2)
+  })
+})

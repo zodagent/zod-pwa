@@ -343,7 +343,9 @@ export function liveMode(v) {
 }
 
 function liveModel() {
-  st.model = st.settings.llmModel || 'No model linked'
+  // with OpenRouter's address and no name saved, the model is its free router (what Settings shows and the chat uses)
+  const openrouter = !st.settings.llmBaseUrl || /openrouter\.ai/.test(st.settings.llmBaseUrl)
+  st.model = st.settings.llmModel || (openrouter ? 'openrouter/free' : 'No model linked')
   DATA.models = [st.model]
 }
 

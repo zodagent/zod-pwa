@@ -76,6 +76,7 @@ export function createMake({
   decision = () => null,
   fetchImpl = (url, init = undefined) => fetch(url, init),
   settings = () => ({}),
+  retryMs = 1200,
 }) {
   const lists = new Map() // address -> { at, ids }: which models there answer with decisions
 
@@ -111,17 +112,25 @@ export function createMake({
     return { cfg, api: (await decisionIds(cfg.base)).has(cfg.model) ? 'decisions' : 'chat' }
   }
 
+  // a busy provider (429) or a hiccup (5xx) is tried once more after a moment, before it counts as a failure
   const postDecisions = (cfg) => async (body) => {
-    const res = await fetchImpl(`${cfg.base}/decisions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
-      signal: AbortSignal.timeout(25000),
-      body: JSON.stringify(body),
-    })
-    const out = await res.text()
-    if (!res.ok) throw new Error(`the model answered ${res.status}: ${out.slice(0, 160)}`)
-    return JSON.parse(out)
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetchImpl(`${cfg.base}/decisions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify(body),
+      })
+      const out = await res.text()
+      if (res.ok) return JSON.parse(out)
+      if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
+        await new Promise((r) => setTimeout(r, retryMs))
+        continue
+      }
+      throw new Error(`the model answered ${res.status}: ${out.slice(0, 160)}`)
+    }
   }
+  const busy = (e) => (/\b429\b/.test(e) ? 'the decision model is busy right now (429): try again in a moment' : e)
 
   async function colors(search) {
     const q = new URLSearchParams(search)
@@ -130,7 +139,12 @@ export function createMake({
     if (!words && !picture) return { ok: false, error: 'say a few words' }
     const { cfg, api } = await decider()
     if (api === 'none') return { ok: false, error: `no model is ready: ${cfg.reason}` }
-    return api === 'decisions' ? colorsByDecisions(cfg, words, picture) : colorsByWords(words, picture)
+    if (api !== 'decisions') return colorsByWords(words, picture)
+    const r = await colorsByDecisions(cfg, words, picture)
+    if (r.ok || !provider().ready) return r.ok ? r : { ...r, error: busy(r.error) }
+    // the decision model could not answer: the linked chat model is asked the same thing in words, rather than giving up
+    const again = await colorsByWords(words, picture)
+    return again.ok ? again : { ...r, error: busy(r.error) }
   }
 
   /** The same question put to an ordinary chat model, in words, for JSON: used when the model is not on the Decisions API. */
@@ -193,7 +207,17 @@ export function createMake({
     if (!words) return { ok: false, error: 'say what to ask or show' }
     const { cfg, api } = await decider()
     if (api === 'none') return { ok: false, error: `no model is ready: ${cfg.reason}` }
-    if (api === 'decisions') return uiByDecisions(cfg, words)
+    if (api === 'decisions') {
+      const r = await uiByDecisions(cfg, words)
+      if (r.ok || !provider().ready) return r.ok ? r : { ...r, error: busy(r.error) }
+      const again = await uiByWords(words)
+      return again.ok ? again : { ...r, error: busy(r.error) }
+    }
+    return uiByWords(words)
+  }
+
+  /** The same request put to the linked chat model, in words, for JSON. */
+  async function uiByWords(words) {
     const list = (o) =>
       Object.entries(o)
         .map(([k, v]) => `  ${k}: ${v}`)
