@@ -8,7 +8,7 @@ Push to `main`. The `pages` workflow builds `dist/` and publishes it to GitHub P
 
 ## Checks (run them while working)
 
-`bunx biome ci --diagnostic-level=error`, `bun run check:size` (files over 600 lines may not grow), `bun run check:safety` (lint debt, leaks and unsafe patterns may not grow; `-- --update` only after a real clean-up), `bun run check:types`, `bun run knip`, `bun test tests/unit`, `bun run build`.
+`bunx biome ci --diagnostic-level=error`, `bun run check:size` (files over 600 lines may not grow), `bun run check:safety` (lint debt, leaks and unsafe patterns may not grow; `-- --update` only after a real clean-up), `bun run check:types`, `bun run knip`, `bun run test`, `bun run build`. `bun run check` runs all of them but the build.
 
 ## How the app works without a server
 

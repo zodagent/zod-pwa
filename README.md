@@ -29,7 +29,7 @@ bun run dev        # builds the site and serves it on http://127.0.0.1:8790
 
 ```bash
 bun run check      # lint, the size, safety and type ratchets, knip
-bun test tests/unit
+bun run test
 ```
 
 ## Layout

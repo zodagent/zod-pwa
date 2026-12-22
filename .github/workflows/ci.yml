@@ -32,5 +32,5 @@ jobs:
       - run: bun run check:safety
       - run: bun run check:types
       - run: bun run knip
-      - run: bun test tests/unit
+      - run: bun run test
       - run: bun run build

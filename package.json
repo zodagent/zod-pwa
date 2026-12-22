@@ -1,24 +1,38 @@
 {
-  "name": "zod-agent",
-  "private": true,
+  "name": "zod",
   "version": "4.0.0",
+  "private": true,
+  "description": "Zod: a local-first agent workspace that runs in your browser, with no server. A static PWA on GitHub Pages.",
+  "homepage": "https://zodagent.github.io/zod-pwa/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zodagent/zod-pwa.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zodagent/zod-pwa/issues"
+  },
+  "author": "Ahmed Rana",
+  "license": "UNLICENSED",
   "type": "module",
-  "packageManager": "bun@1.3.14",
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
   "scripts": {
     "setup": "bun install && bun run build",
     "build": "bun run buildScripts/build.js",
     "serve": "bun run buildScripts/serve.mjs",
     "dev": "bun run build && bun run serve",
     "clean": "rm -rf dist",
-    "test:unit": "bun run buildScripts/test-unit.mjs",
-    "prepare": "husky",
-    "lint": "biome lint",
+    "test": "bun test tests/unit",
+    "lint": "biome lint --diagnostic-level=error",
     "format": "biome format --write",
-    "check": "biome ci && bun run check:safety && bun run check:size && bun run check:types && knip",
+    "check": "biome ci --diagnostic-level=error && bun run check:size && bun run check:safety && bun run check:types && bun run knip && bun run test",
     "check:size": "bun run buildScripts/check-size.mjs",
     "check:safety": "bun run buildScripts/check-safety.mjs",
     "check:types": "bun run buildScripts/check-types.mjs",
-    "knip": "knip --include files,dependencies"
+    "knip": "knip --include files,dependencies",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
@@ -32,6 +46,5 @@
     "*.{js,mjs,ts,json}": [
       "biome check --write --no-errors-on-unmatched"
     ]
-  },
-  "license": "UNLICENSED"
+  }
 }
