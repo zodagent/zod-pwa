@@ -267,11 +267,6 @@ export function createLive({
     /** switch ({ on }) | save | remove | undo | approve | describe, on one routine folder by name; safe turns every routine's powers off */
     folderOp: (op, name, extra = {}) => json('/flow/zod/routines', { op, name, ...extra }),
     network: () => json('/api/network'),
-    gitBackup: () => json('/api/backup/git'),
-    gitLink: (o) => json('/api/backup/git/link', o),
-    gitPush: () => json('/api/backup/git/push', {}),
-    gitPull: () => json('/api/backup/git/pull', {}),
-    gitUnlink: () => json('/api/backup/git/unlink', {}),
     /** add | read | readAll | dismiss | clear */
     noteOp: (op, extra = {}) => json('/api/notifications/op', { op, ...extra }),
     terminal: () => json('/api/terminal'),

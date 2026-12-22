@@ -70,7 +70,6 @@ describe('the hub answers the page', () => {
     expect((await hub.handle('GET', '/api/files/chats/x.md')).text).toBe('# hi')
     expect((await hub.handle('GET', '/api/files/chats/')).json.entries.map((e) => e.name)).toEqual(['x.md'])
     expect((await hub.handle('GET', '/api/nope')).status).toBe(404)
-    expect((await hub.handle('GET', '/api/backup/git')).json).toMatchObject({ linked: false })
   })
 
   test('settings go to the settings file and the key stays out of it', async () => {

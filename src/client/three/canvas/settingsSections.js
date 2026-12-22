@@ -1,4 +1,3 @@
-import { gitRows } from './gitBackupUi.js'
 import { clearChatsLive } from './profilePage.js'
 import { liveNet, NET } from './settingsNetwork.js'
 
@@ -27,8 +26,6 @@ export function liveSetSecs(secs) {
         ],
       }
     }
-    if (sec.id === 'gitbackup')
-      return { ...sec, desc: 'Keep a private copy of everything in your own Git repository.', rows: gitRows() }
     if (sec.id === 'danger')
       return {
         ...sec,

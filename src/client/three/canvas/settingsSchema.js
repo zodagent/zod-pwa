@@ -533,7 +533,6 @@ export function setSchema() {
         },
       ],
     },
-    { id: 'gitbackup', cat: 'DATA', title: 'Git backup', tag: 'git backup github repository', rows: [] },
   ]
   return LIVE ? liveSetSecs(secs) : secs
 }

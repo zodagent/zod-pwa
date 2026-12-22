@@ -314,7 +314,7 @@ Object.assign(DATA, {
     ['Routines', 'What Zod does on its own, on a timetable', 'clock', 'Ctrl 4', 'Routines'],
     ['Connectors', 'MCP servers and their tools', 'plug', 'Ctrl 2', 'Connectors'],
     ['Wallpaper', 'Pick a new background from WallWidgy', 'image', '', 'wall'],
-    ['Settings', 'Theme, wallpaper, backup', 'gear', 'Ctrl ,', 'Settings'],
+    ['Settings', 'Theme, wallpaper, model', 'gear', 'Ctrl ,', 'Settings'],
   ],
 })
 
