@@ -55,6 +55,7 @@ import { createPhoneAccess, lanAddresses } from './phone-access.js'
 import { remoteOf } from './request-identity.js'
 import { watchSettings } from './settings-watch.js'
 import { staticResponse } from './static-files.js'
+import { MIME } from './static-mime.js'
 
 const log = createLogger('Hub')
 
@@ -1372,24 +1373,7 @@ export function startLocalHub({ version = '2.0.0', bundledWallpapers = null, sta
               const fullPath = join(staticDir, safePath)
               if (inside(fullPath, staticDir) && existsSync(fullPath) && !statSync(fullPath).isDirectory()) {
                 const ext = safePath.split('.').pop().toLowerCase()
-                const mimeTypes = {
-                  html: 'text/html; charset=utf-8',
-                  js: 'application/javascript; charset=utf-8',
-                  css: 'text/css; charset=utf-8',
-                  json: 'application/json; charset=utf-8',
-                  png: 'image/png',
-                  jpg: 'image/jpeg',
-                  jpeg: 'image/jpeg',
-                  gif: 'image/gif',
-                  webp: 'image/webp',
-                  svg: 'image/svg+xml',
-                  ico: 'image/x-icon',
-                  woff: 'font/woff',
-                  woff2: 'font/woff2',
-                  ttf: 'font/ttf',
-                  otf: 'font/otf',
-                }
-                const ct = mimeTypes[ext] || 'application/octet-stream'
+                const ct = MIME[ext] || 'application/octet-stream'
                 return cors(await staticResponse(req, { path: fullPath, safePath, ext, ct }))
               }
               // SPA fallback: serve index.html for any non-file path (client-side
