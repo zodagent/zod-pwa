@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work the way the docs say it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Search existing issues first — if yours is
+        the same, add a 👍 there instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. bun install && bun run build
+        2. bun run src/server/browser-server.js
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Zod version
+      description: The version in package.json, or the release you downloaded.
+      placeholder: "2.0.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - A connector / installed app (e.g. Books)
+        - Chat / agent
+        - Flows / schedules
+        - Search
+        - Connectors / MCP
+        - Pages / UI kit
+        - Desktop app / packaging
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: run-mode
+    attributes:
+      label: How do you run Zod?
+      options:
+        - Browser (bun run src/server/browser-server.js)
+        - Desktop app
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Console output or anything visible in the Activity list. Redact anything private.
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and discussions first
+          required: true
+        - label: This happens with a clean clone, not only in my modified copy

@@ -1,0 +1,421 @@
+import { conv, dirty, H_, projUse, RUNNING, select, st } from './appState.js'
+import { caretSlot, editText, shapeshifter } from './caret.js'
+import { convMenu, LIVE, projMenu, startChat, toast } from './chatActions.js'
+import { folderLabel, openFolderPick } from './composerPicks.js'
+import { disc, markRect, mw, rect, sbar, text } from './drawPrimitives.js'
+import { hit, icon } from './hitRegions.js'
+import { newChat } from './newChat.js'
+import { ago, goPage } from './pageWidgets.js'
+import { DS, LINE, MONO, setClip, T } from './renderCore.js'
+import { G, V } from './shared.js'
+import { CHAT_CAP, drawUpdateRow, FOLDER_CAP, sideLayout } from './sidebarRows.js'
+import { newInChat, newLabel, openItem, toggleList } from './sideLists.js'
+import { clamp } from './uiControls.js'
+
+export function drawSide() {
+  // the search box closes when it loses the keyboard: a click anywhere else, or another field taking focus
+  if (st.searching && st.kb !== 'search') {
+    st.searching = false
+    st.search = ''
+    dirty()
+  }
+  const Rr = V.SBW - 420,
+    RWd = 401 + Rr
+  if (!st.sbDock) {
+    rect(0, 0, V.SBW, V.H, '#1d1c1b')
+    rect(V.SBW - 1, 0, 1, V.H, LINE)
+  }
+  const SB = V.SVB
+  const { rows, end } = sideLayout()
+  st.sideMax = Math.max(0, end - (SB - 16))
+  st.sideSc = clamp(st.sideSc, 0, st.sideMax)
+  st.sideRows = []
+  setClip(42, SB, 20)
+  rows.forEach((r) => {
+    const y = r.y - st.sideSc
+    if (r.k === 'item') st.sideRows.push({ id: r.c.id, y, g: r.c.g })
+    if (y < 20 || y > SB + 20) return
+    if (r.k === 'nav') {
+      if (r.n === 'Search' && st.searching) {
+        rect(20, y - 14, RWd - 24, 28, '#262625', { r: 8, stroke: st.kb === 'search' ? '#6a6965' : '#3b3b39' })
+        icon('search', 38, y, 16, '#a9a7a1', 1.4)
+        if (st.search)
+          editText(st.search, 56, y, { size: 14.5, color: '#efede7', active: st.kb === 'search', maxW: RWd - 92 })
+        else {
+          text('Search chats', 56 + caretSlot(st.kb === 'search'), y, { size: 14.5, color: '#807e78' })
+          if (st.kb === 'search') shapeshifter(56, y, 20, '', 14.5)
+        }
+        hit(20, y - 14, 312 + Rr, 28, 'sbox', () => {}, { kb: 'search', cur: 'text' })
+        icon('x', 380 + Rr, y, 14, H_('sx') ? '#f1efe9' : '#a9a7a1', 1.5)
+        hit(362 + Rr, y - 12, 28, 24, 'sx', () => {
+          st.searching = false
+          st.search = ''
+          dirty()
+        })
+        return
+      }
+      const on = st.view === r.n
+      // plain words: the open page is gold with a thin mark at the left, a pointed-at one turns white
+      icon(r.ic, 26, y, 18, on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#a9a7a1', 1.4)
+      text(r.n, 44, y, {
+        size: 14.5,
+        weight: on ? 600 : 400,
+        color: on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#c3c1bb',
+        nb: 1,
+      })
+      hit(8, y - 15, RWd, 31, `n${r.n}`, () => {
+        if (r.n === 'New') newChat()
+        else if (r.n === 'Search') G.openSearch()
+        else goPage(r.n)
+      })
+      if (r.n === 'New') {
+        // the folder Zod is working in, as a small pill at the end of the row: a folder icon (lit in the accent colour when a folder is chosen), its name, and a
+        // click opens the folder picker
+        const name = folderLabel(),
+          has = name !== 'No folder',
+          hv = H_('nfold')
+        let label = name
+        while (label.length > 4 && mw(label, 12) > 118) label = `${label.slice(0, -2)}…`
+        const w = mw(label, 12.5, 500) + 12,
+          px = 8 + RWd - 10 - w
+        icon('folder', px - 8, y, 13, hv ? '#ffffff' : has ? DS.accent : '#6f6d68', 1.5)
+        text(label, px + 6, y, { size: 12.5, weight: 500, color: hv ? '#ffffff' : has ? DS.accent : '#6f6d68', nb: 1 })
+        if (hv) rect(px + 6, y + 9, w - 12, 1, '#ffffff', { opacity: 0.6 })
+        hit(px, y - 11, w, 22, 'nfold', () => openFolderPick(), { cur: 'pointer' })
+      }
+    } else if (r.k === 'needhead') {
+      text(`${r.n} ${r.n === 1 ? 'NEEDS' : 'NEED'} YOU`, 44, y, { size: 10.5, weight: 700, color: DS.accent, nb: 1 })
+    } else if (r.k === 'need') {
+      const n = r.n,
+        done = (ok) => {
+          LIVE?.answer(n.approval, ok, '').catch(() => toast('Zod could not send your answer', null, 'danger'))
+          st.notes = st.notes.filter((z) => z !== n)
+          toast(ok ? 'Allowed' : 'Denied', null, ok ? 'success' : 'info')
+          dirty()
+        },
+        aw = mw('Allow', 12.5, 600),
+        dw = mw('Deny', 12.5, 600),
+        ax = 393 + Rr,
+        ha = H_(`nda${n.id}`),
+        hd = H_(`ndd${n.id}`)
+      let t = String(n.title || 'Waiting')
+      while (t.length > 4 && mw(t, 13) > ax - dw - aw - 44 - 56) t = `${t.slice(0, -2)}…`
+      disc(32, y, 3.5, '#d99a1f')
+      text(t, 44, y, { size: 13, color: '#c3c1bb', nb: 1 })
+      text('Deny', ax, y, { size: 12.5, weight: 600, color: hd ? '#ffffff' : '#8c8a84', align: 'r', nb: 1 })
+      text('Allow', ax - dw - 16, y, { size: 12.5, weight: 600, color: ha ? '#ffffff' : DS.accent, align: 'r', nb: 1 })
+      hit(ax - dw - 6, y - 12, dw + 12, 24, `ndd${n.id}`, () => done(false))
+      hit(ax - dw - 16 - aw - 6, y - 12, aw + 12, 24, `nda${n.id}`, () => done(true))
+    } else if (r.k === 'tool') {
+      // Settings, the wallpaper, the keyboard shortcuts and the theme: plain rows under Search, like the pages
+      const id = `tl${r.i}`
+      icon(r.it.ic, 26, y, 18, H_(id) ? '#ffffff' : '#a9a7a1', 1.4)
+      text(r.it.label, 44, y, { size: 14.5, color: H_(id) ? '#ffffff' : '#c3c1bb', nb: 1 })
+      if (r.it.hint) text(r.it.hint, 393 + Rr, y, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
+      hit(8, y - 15, RWd, 31, id, () => {
+        r.it.fn()
+        dirty()
+      })
+    } else if (r.k === 'xgrp') {
+      const open = !!st.xopen?.[r.l.key]
+      icon(r.l.ic, 26, y, 18, H_(`x${r.l.key}`) ? '#ffffff' : '#a9a7a1', 1.4)
+      text(r.l.label, 44, y, { size: 14.5, color: H_(`x${r.l.key}`) ? '#ffffff' : '#c3c1bb', nb: 1 })
+      text(open ? '−' : '+', 394 + Rr, y, {
+        size: 15,
+        color: H_(`x${r.l.key}`) ? '#ffffff' : '#6f6d68',
+        align: 'c',
+        nb: 1,
+      }) // at the end of the row
+      hit(8, y - 15, RWd, 31, `x${r.l.key}`, () => toggleList(r.l.key))
+    } else if (r.k === 'xitem') {
+      const hv = H_(`xi${r.key}${r.it.id}`)
+      if (hv && r.it.open) rect(8, y - 13, RWd, 27, '#252523', { r: 8 })
+      disc(34, y, 3, r.it.on ? '#7fbf7f' : '#4a4946')
+      text(r.it.name.length > 34 ? `${r.it.name.slice(0, 33)}…` : r.it.name, 48, y, {
+        size: 13,
+        color: r.it.open && hv ? '#efede7' : '#b9b7b1',
+        raw: 1, // a name the person chose
+      })
+      if (r.it.open) hit(8, y - 13, RWd, 27, `xi${r.key}${r.it.id}`, () => openItem(r.key, r.it))
+    } else if (r.k === 'xnew') {
+      {
+        const hv = H_(`xnew${r.key}`)
+        icon('plus', 34, y, 12, hv ? '#f1efe9' : '#8c8a84', 1.6)
+        text(newLabel(r.key), 48, y, { size: 13, color: hv ? '#efede7' : '#8c8a84' })
+        hit(8, y - 13, RWd, 27, `xnew${r.key}`, () => newInChat(r.key))
+      }
+    } else if (r.k === 'morechat' || r.k === 'morefold') {
+      // Load more: one more page of chats in this folder, or of folders in the sidebar
+      const hv = H_(`ml${r.k}${r.key || ''}`),
+        label = r.k === 'morechat' ? 'Load more chats' : 'Load more folders'
+      // plain gold words with a plus, underlined when pointed at: no box
+      text('+', 28, y, { size: 15, color: hv ? '#ffffff' : DS.accent, align: 'c', nb: 1 })
+      text(label, 44, y, { size: 13, weight: 600, color: hv ? '#ffffff' : DS.accent, nb: 1 })
+      if (hv) rect(44, y + 9, mw(label, 13, 600), 1, '#ffffff', { opacity: 0.6 })
+      hit(8, y - 13, RWd, 27, `ml${r.k}${r.key || ''}`, () => {
+        if (r.k === 'morechat') st.smore = { ...(st.smore || {}), [r.key]: (st.smore?.[r.key] || 0) + CHAT_CAP }
+        else st.fmore = (st.fmore || 0) + FOLDER_CAP
+        dirty()
+      })
+    } else if (r.k === 'hint') {
+      text(r.label, 30, y, { size: 12, color: '#6f6d68' })
+    } else if (r.k === 'grp') {
+      const pj = r.proj,
+        act = r.gi === -3, // the chats being answered right now
+        w0 = pj ? 18 + 20 : act ? 18 + 16 : 18
+      if (act) {
+        // a small spinner, like the one on a running chat row; the frame keeps drawing while any chat is being answered
+        text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], 26, y, {
+          size: 13,
+          fam: MONO,
+          color: '#e8b84a',
+          align: 'c',
+        })
+        st.dirty = true
+      }
+      if (pj) icon('folder', 26, y, 13, st.proj === pj.id ? '#e8b84a' : '#9c9a94', 1.4)
+      const w = text(r.label, w0, y, {
+        size: 12.5,
+        color: act ? '#e8b84a' : H_(`g${r.gi}`) ? '#d6d4ce' : pj && st.proj === pj.id ? '#e8b84a' : '#9c9a94',
+      })
+      if (r.search)
+        text(String(r.search), 393 + Rr, y, { size: 12, color: '#7d7b75', align: 'r' }) // a search: how many from this folder
+      else if (act) {
+        // the section stays open: no fold arrow
+      } else if (r.gi !== -2) {
+        icon(st.gfold[r.gi] ? 'chevR' : 'chevD', w0 + w + 11, y + 1, 12, '#9c9a94', 1.6)
+        hit(
+          8,
+          y - 13,
+          w0 + w + 26,
+          26,
+          `g${r.gi}`,
+          () => {
+            st.gfold[r.gi] = !st.gfold[r.gi]
+            dirty()
+          },
+          pj ? { ctx: () => projMenu(pj, 40, y + 14) } : undefined,
+        )
+      } else if (r.gi === -2) icon('pin', 18 + w + 12, y, 11, '#9c9a94', 1.4)
+      if (pj) {
+        const hv = H_(`pn${pj.id}`),
+          hd = H_(`pm${pj.id}`)
+        icon('plus', 372 + Rr, y, 15, hv ? '#ffffff' : '#a3a19b', 1.6)
+        hit(
+          358 + Rr,
+          y - 13,
+          28,
+          26,
+          `pn${pj.id}`,
+          () => {
+            projUse(pj)
+            startChat()
+          },
+          { tip: `New chat in ${pj.name}` },
+        )
+        icon('dots', 393 + Rr, y, 18, hd ? '#ffffff' : '#a3a19b', 1.4, true)
+        hit(382 + Rr, y - 13, 26, 26, `pm${pj.id}`, () => projMenu(pj, Math.min(215, V.SBW - 205), y + 14))
+      }
+    } else {
+      const c = r.c,
+        sel = c.id === st.sel && st.view === 'chat',
+        hov = H_(`r${c.id}`) || H_(`k${c.id}`) || H_(`f${c.id}`),
+        dragging = st.dragConv && st.dragConv.id === c.id && st.dragConv.on
+      hit(8, y - 15, RWd, 31, `r${c.id}`, () => select(c.id), {
+        ctx: () => convMenu(c.id, Math.min(215, V.SBW - 205), y + 14),
+        rowDrag: c.id,
+      })
+      const x = 18 + (c.indent || 0) * 20
+      if (st.kb === 'rename' && st.ren && st.ren.id === c.id) {
+        rect(x - 6, y - 12, 370 + Rr, 25, '#262625', { r: 6, stroke: '#6a6965' })
+        editText(st.ren.text, x, y, { size: 14.5, color: '#f1efe9', active: true, maxW: 350 + Rr })
+        hit(8, y - 15, 360 + Rr, 31, 'ren', () => {}, { kb: 'rename', cur: 'text' })
+        return
+      }
+      let title = c.title
+      // the title stops before whatever sits on the right (its age, the pin, the folding arrow, the dots), measured, not guessed
+      const rightEdge = 393 + Rr - 2,
+        reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0),
+        maxT = rightEdge - (x + 26) - reserve
+      while (mw(title, 14.5) > maxT && title.length > 3) title = title.slice(0, -1)
+      if (title !== c.title) title = `${title.trimEnd()}…`
+      {
+        const kc = {
+          schedule: ['clock', '#d99a1f'],
+          group: ['users', '#8c8a84'],
+          sub: ['branch', '#8c8a84'],
+          routine: ['play', '#d99a1f'],
+        }[c.kind] || ['chat', '#8c8a84']
+        if (LIVE && (RUNNING.has(c.id) || (c.kids && V.convs.some((k) => k.parent === c.id && RUNNING.has(k.id)))))
+          text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], x + 7, y, {
+            size: 14,
+            fam: MONO,
+            color: '#e8b84a',
+            align: 'c',
+          })
+        else icon(kc[0], x + 7, y, kc[0] === 'chat' ? 16 : 15, sel ? DS.accent : hov ? '#cfcdc7' : kc[1], 1.5) // a chat, a routine, a group, a sub-agent: each its own icon
+      }
+      // what was searched for, marked where it is found in the title (each word, in any order)
+      const shown = title.toLowerCase(),
+        spans = []
+      for (const word of st.search.trim().toLowerCase().split(/\s+/).filter(Boolean))
+        for (let at = shown.indexOf(word); at >= 0; at = shown.indexOf(word, at + word.length))
+          spans.push([at, at + word.length])
+      spans
+        .sort((a, b) => a[0] - b[0])
+        .reduce((done, s) => {
+          const last = done.at(-1)
+          if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1])
+          else done.push([...s])
+          return done
+        }, [])
+        .forEach(([a, b]) => markRect(x + 26 + mw(title.slice(0, a), 14.5), y, mw(title.slice(a, b), 14.5), 14.5))
+      const w = text(title, x + 26, y, {
+        color: dragging ? '#8c8a84' : sel ? DS.accent : hov ? '#ffffff' : '#bdbbb5',
+        weight: sel ? 600 : 400,
+        raw: 1, // the chat's title is the person's own
+      })
+      if (c.pin && !hov && !sel) icon('pin', 393 + Rr, y, 12, '#8c8a84', 1.4)
+      else if (LIVE && c.ts && !hov && !sel && !c.kids)
+        text(ago(c.ts), 393 + Rr, y + 1, { size: 12, color: '#7d7b75', align: 'r' })
+      if (c.kids) {
+        // after the title (which starts at x + 26): a chevron and how many sub-chats are under it, so a folded parent says what it holds
+        const cx = x + 26 + w + 12,
+          n = String(c.kids),
+          on2 = H_(`f${c.id}`) ? '#f1efe9' : '#a9a7a1'
+        icon(st.fold[c.id] ? 'chevR' : 'chevD', cx, y + 1, 12, on2, 1.6)
+        text(n, cx + 10, y + 1, { size: 11.5, color: on2 })
+        hit(cx - 10, y - 12, 30 + mw(n, 11.5), 24, `f${c.id}`, () => {
+          st.fold[c.id] = !st.fold[c.id]
+          dirty()
+        })
+      }
+      if (sel || hov) {
+        icon('dots', 393 + Rr, y, 18, '#cfcdc7', 1.4, true)
+        hit(376 + Rr, y - 13, 30, 26, `k${c.id}`, () => convMenu(c.id, Math.min(215, V.SBW - 205), y + 14))
+      }
+    }
+  })
+  // drag-to-reorder ghost + drop line
+  if (st.dragConv?.on) {
+    const dc = conv(st.dragConv.id),
+      my = st.mouse[1]
+    if (dc) {
+      const tgt = dropTarget(my)
+      if (tgt) rect(14, tgt.y - 1, RWd - 12, 2, '#e8b84a', { r: 1 })
+      rect(8, my - 15, RWd, 31, '#2d2c2a', { r: 8, opacity: 0.92, stroke: '#e8b84a' })
+      text(dc.title, 18, my, { color: '#f1efe9' })
+    }
+  }
+  setClip(0, V.H)
+  const vh = SB - 56
+  if (st.sideMax > 0) {
+    const th = Math.max(30, (vh * vh) / (vh + st.sideMax))
+    sbar(V.SBW - 12, 56, vh, th, st.sideSc / st.sideMax, 'side')
+  }
+  V.OY = V.H - 1164
+  if (!LIVE) {
+    const up = H_('upd')
+    rect(8, 1090, 403 + Rr, 32, up ? '#313130' : '#2a2a28', { r: 8 })
+    text('Update available', 18, 1105, { weight: 500, color: '#efede7' })
+    icon('arrow', 397 + Rr, 1105, 14, '#cfcdc7', 1.6)
+    hit(8, 1090, 403 + Rr, 32, 'upd', () => toast('You are on the latest build of this demo'))
+  } else drawUpdateRow(Rr)
+
+  // the last row of the sidebar is Settings
+  icon('gear', 26, 1141, 16, H_('usr') ? '#ffffff' : '#a9a7a1', 1.4)
+  text('Settings', 44, 1140, { size: 14.5, color: H_('usr') ? '#ffffff' : '#c3c1bb', nb: 1 })
+  text('Ctrl ,', 393 + Rr, 1141, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
+  hit(8, 1126, 403 + Rr, 30, 'usr', () => {
+    st.menu = null
+    goPage('Settings')
+    dirty()
+  })
+
+  V.OY = 0
+}
+
+function dropTarget(my) {
+  const rows = (st.sideRows || []).filter((r) => r.id !== st.dragConv?.id)
+  if (!rows.length) return null
+  let best = rows[0],
+    bd = 1e9
+  rows.forEach((r) => {
+    const d = Math.abs(r.y - 15 - my)
+    if (d < bd) {
+      bd = d
+      best = r
+    }
+    const d2 = Math.abs(r.y + 15 - my)
+    if (d2 < bd) {
+      bd = d2
+      best = { ...r, after: true, y: r.y + 16 }
+    }
+  })
+  if (!best.after) best = { ...best, y: best.y - 15 }
+  return best
+}
+
+export function dropConv(id, my) {
+  const tgt = dropTarget(my),
+    c = conv(id)
+  if (!tgt || !c) return
+  V.convs = V.convs.filter((x) => x !== c)
+  let i = V.convs.findIndex((x) => x.id === tgt.id)
+  if (i < 0) i = V.convs.length
+  if (tgt.after) i++
+  const t = conv(tgt.id)
+  if (t) {
+    c.g = t.g
+    c.parent = t.parent
+    c.indent = t.indent
+  }
+  V.convs.splice(i, 0, c)
+  V.persist()
+}
+
+/* ---------- pages (Artifacts / Plugins / Settings) ---------- */
+
+export function artArt(g, w, h, a) {
+  const grd = g.createLinearGradient(0, 0, w, h)
+  grd.addColorStop(0, T(a.c))
+  grd.addColorStop(1, T('#2a2a28'))
+  g.fillStyle = grd
+  g.beginPath()
+  g.roundRect(0, 0, w, h, 9)
+  g.fill()
+  g.fillStyle = 'rgba(255,255,255,0.88)'
+  g.strokeStyle = 'rgba(255,255,255,0.7)'
+  g.lineWidth = 2
+  if (a.kind === 'Deck') {
+    g.beginPath()
+    g.roundRect(w * 0.18, h * 0.2, w * 0.64, h * 0.6, 6)
+    g.fill()
+    g.fillStyle = 'rgba(0,0,0,0.28)'
+    g.fillRect(w * 0.26, h * 0.32, w * 0.3, 6)
+    g.fillRect(w * 0.26, h * 0.46, w * 0.46, 4)
+    g.fillRect(w * 0.26, h * 0.56, w * 0.38, 4)
+  } else if (a.kind === 'Dashboard') {
+    ;[0.3, 0.55, 0.4, 0.75, 0.6].forEach((v, i) => {
+      g.fillRect(w * (0.16 + i * 0.14), h * (0.8 - v * 0.6), w * 0.09, h * v * 0.6)
+    })
+  } else if (a.kind === 'Doc') {
+    g.fillRect(w * 0.3, h * 0.2, w * 0.4, 7)
+    ;[0.34, 0.44, 0.54, 0.64].forEach((y, i) => {
+      g.fillRect(w * 0.3, h * y, w * (i === 3 ? 0.24 : 0.4), 4)
+    })
+  } else {
+    g.beginPath()
+    g.roundRect(w * 0.14, h * 0.18, w * 0.72, h * 0.64, 7)
+    g.stroke()
+    g.fillRect(w * 0.14, h * 0.18, w * 0.72, 14)
+    g.fillRect(w * 0.22, h * 0.42, w * 0.3, 5)
+    g.fillRect(w * 0.22, h * 0.54, w * 0.5, 4)
+    g.fillRect(w * 0.22, h * 0.64, w * 0.22, 4)
+  }
+}
+
+/* ---------- wallpaper picker + settings section ---------- */
+export const cap = (s) => s[0].toUpperCase() + s.slice(1)
+
+Object.assign(G, { cap })

@@ -1,0 +1,59 @@
+// The actions on a message (copy, good, bad, again, edit) as a notch: a tab that hangs from the lower edge of the message, the same colour and the same
+// surface as the message, with soft curves where it meets the edge, like the notches of the title and the message box. The icons sit in it, dim until
+// the pointer is near, each lighting when it is under the pointer.
+
+import { H_, st } from './appState.js'
+import { mw, rect, text } from './drawPrimitives.js'
+import { hit, icon } from './hitRegions.js'
+
+const H = 30
+const LABEL = {
+  copy: 'Copy',
+  check: 'Copied',
+  up: 'Good',
+  down: 'Bad',
+  retry: 'Retry',
+  layers: 'Context',
+  list: 'Payload',
+  pencil: 'Edit',
+}
+const slotW = (ic) => 15 + 6 + mw(LABEL[ic] || '', 12, 500) + 18
+
+/** How wide the actions are with their words (so a bubble can be made wide enough for them). */
+export const actionsWidth = (ics) => ics.reduce((n, ic) => n + slotW(ic), 0) + 4
+
+/**
+ * @param {number} x left edge of the actions (their right edge with align 'r')
+ * @param {number} y the lower edge of the message they sit under (or the top of their row when they are inside it)
+ * @param {{ ic: string, id: string, fn: (x: number, y: number) => void, on?: boolean }[]} items
+ * @param {{ near?: boolean, align?: 'l' | 'r', color?: string, inside?: boolean }} [o] inside: the message's own ground carries them
+ * @returns {number} their width
+ */
+export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1c1b', inside = false } = {}) {
+  const w = actionsWidth(items.map((i) => i.ic))
+  const nx = align === 'r' ? x - w : x
+  const live = near || items.some((i) => H_(i.id))
+  // plain icons with a word each, on the message's own ground: faint until the pointer is near, white (gold when on) under the pointer
+  const cy = y + H / 2 - 1
+  if (!inside) rect(nx, y - 1, w, H, color, { r: 6 })
+  let cx = nx // the first icon's left edge is the message text's left edge
+  items.forEach((it) => {
+    const hv = H_(it.id),
+      lab = LABEL[it.ic] || '',
+      sw = slotW(it.ic),
+      col = it.on ? '#e8b84a' : hv ? '#ffffff' : live ? '#a9a7a1' : '#77756f'
+    icon(it.ic, cx + 7.5, cy, 15, col, 1.5, !!it.on)
+    text(lab, cx + 20, cy, { size: 12, weight: 500, color: col, nb: 1 })
+    hit(cx - 6, cy - 13, sw, 26, it.id, () => it.fn(cx + 7, cy))
+    cx += sw
+  })
+  return w
+}
+
+/** What the empty message box says: how long the agent has been working while it works, who you are writing to, or the usual invitation. */
+export function composerHint() {
+  st.busyAt = st.busy ? st.busyAt || performance.now() : 0
+  if (st.pick?.search) return st.pick.ph || 'Search…'
+  if (st.busy) return `Working…  ${Math.floor((performance.now() - st.busyAt) / 1000)}s`
+  return 'Message Zod'
+}

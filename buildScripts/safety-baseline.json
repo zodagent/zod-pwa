@@ -1,0 +1,48 @@
+{
+  "listeners": {
+    "src/client/assets/auth.js": 1,
+    "src/client/i18n.js": 1,
+    "src/client/runtime/bootstrap.js": 4,
+    "src/client/runtime/remote-logger.js": 1,
+    "src/client/runtime/ui-state.js": 1,
+    "src/client/ui/components/account.js": 2,
+    "src/client/ui/components/chatDetails.js": 1,
+    "src/client/ui/components/composerBar.js": 2,
+    "src/client/ui/components/routineStage.js": 1,
+    "src/client/ui/components/runPage.js": 1,
+    "src/client/ui/components/sidePanel.js": 1,
+    "src/client/ui/components/vaultSwitcher.js": 1,
+    "src/client/ui/components/zcontrols.js": 3,
+    "src/client/ui/favicon-anim.js": 1,
+    "src/client/ui/utils/app/pullToRefresh.js": 4,
+    "src/client/ui/utils/app/quickActions.js": 7,
+    "src/client/ui/utils/app/shortcuts.js": 1,
+    "src/client/ui/utils/app/tooltips.js": 6,
+    "src/client/ui/utils/render/canvasBackdrop.js": 3,
+    "src/client/ui/utils/render/rendering.js": 3,
+    "src/client/ui/utils/render/settingControls.js": 10,
+    "src/shared/adapters/desktopStorage.js": 1,
+    "src/shared/stores/settings.js": 1
+  },
+  "timers": {
+    "extension/chrome/background.js": 1,
+    "extension/chrome/popup.js": 1,
+    "src/client/assets/auth.js": 1,
+    "src/client/ui/components/zcontrols.js": 1,
+    "src/server/core/run-log.js": 1,
+    "src/server/desktop/updater.js": 1,
+    "src/server/main.js": 1,
+    "src/server/runs/scheduler.js": 1
+  },
+  "observers": {
+    "src/client/i18n.js": 1,
+    "src/client/ui/components/zcontrols.js": 2,
+    "src/client/ui/logo-anim.js": 1
+  },
+  "lint": {
+    "lint/complexity/noExcessiveCognitiveComplexity": 312,
+    "lint/suspicious/useIterableCallbackReturn": 13,
+    "lint/suspicious/noAssignInExpressions": 50,
+    "lint/complexity/noCommaOperator": 18
+  }
+}

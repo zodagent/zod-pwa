@@ -1,0 +1,32 @@
+name: Feature request / idea
+description: A capability, screen, flow verb, or connector idea
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today? "When I do X, I have to..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The smallest change that would solve it. A sentence is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today
+      description: The workaround, or why none exists.
+  - type: checkboxes
+    id: fit
+    attributes:
+      label: Fit
+      description: Zod is a single-user local app; it deliberately does not add multi-tenant features, hosted services, or heavy frameworks.
+      options:
+        - label: This fits a local-first, single-user app
+          required: true
+        - label: I would accept a smaller version of this

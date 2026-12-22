@@ -1,0 +1,221 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "src/**",
+      "extension/**",
+      "buildScripts/**",
+      "tests/**",
+      "*.json",
+      "*.ts",
+      "!**/*.html",
+      "!**/*.css",
+      "!**/*.md",
+      "!src/client/public",
+      "!src/client/assets/vendor",
+      "!**/fixtures",
+      "!extension/chrome/logo.js",
+      "!src/server/agent/extension-pack.js"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120,
+    "lineEnding": "lf"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded",
+      "trailingCommas": "all"
+    },
+    "globals": [
+      "Bun",
+      "chrome",
+      "Alpine",
+      "zodWin",
+      "zodVisible",
+      "zodLabel",
+      "zodText",
+      "pageSet",
+      "pagePress",
+      "pageTypeFocused"
+    ]
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnreachable": "error",
+        "noUndeclaredVariables": "error",
+        "noInnerDeclarations": "warn",
+        "noUnusedPrivateClassMembers": "error",
+        "noInvalidUseBeforeDeclaration": "error",
+        "noConstantMathMinMaxClamp": "error",
+        "noSwitchDeclarations": "error",
+        "noUnsafeOptionalChaining": "error"
+      },
+      "style": {
+        "useConst": "error",
+        "useTemplate": "error",
+        "noUselessElse": "warn",
+        "useNodejsImportProtocol": "error",
+        "useFilenamingConvention": {
+          "level": "warn",
+          "options": {
+            "filenameCases": ["kebab-case", "camelCase"]
+          }
+        },
+        "useCollapsedElseIf": "error"
+      },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "warn",
+          "options": {
+            "maxAllowedComplexity": 20
+          }
+        },
+        "useOptionalChain": "error",
+        "noForEach": "off",
+        "noCommaOperator": "warn",
+        "noUselessCatch": "error",
+        "noUselessThisAlias": "error",
+        "useDateNow": "error",
+        "useMathMinMax": "error",
+        "noUselessTernary": "error"
+      },
+      "suspicious": {
+        "noConsole": {
+          "level": "error",
+          "options": {
+            "allow": ["error", "warn"]
+          }
+        },
+        "noDebugger": "error",
+        "noEmptyBlockStatements": "off",
+        "noVar": "error",
+        "noThenProperty": "off",
+        "noControlCharactersInRegex": "off",
+        "noAssignInExpressions": "warn",
+        "noGlobalIsNan": "off",
+        "useIterableCallbackReturn": "warn",
+        "noShadowRestrictedNames": "off",
+        "noDocumentCookie": "error",
+        "noImplicitAnyLet": "error",
+        "noAsyncPromiseExecutor": "error",
+        "noSelfCompare": "error",
+        "noPrototypeBuiltins": "error",
+        "useGuardForIn": "error",
+        "noMisleadingCharacterClass": "error",
+        "noDuplicateObjectKeys": "error",
+        "noUnsafeNegation": "error"
+      },
+      "performance": {
+        "useDomNodeTextContent": "off",
+        "noAccumulatingSpread": "error"
+      },
+      "a11y": {
+        "noSvgWithoutTitle": "off"
+      },
+      "security": {
+        "noGlobalEval": "error",
+        "noBlankTarget": "error",
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/client/three/canvasApp.js", "src/client/three/canvas/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noFloatingPromises": "off",
+            "noMisusedPromises": "off"
+          },
+          "suspicious": {
+            "useGuardForIn": "off",
+            "noFunctionAssign": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/client/assets/splash.js",
+        "src/client/assets/auth.js",
+        "src/client/assets/auth-offline.js",
+        "src/client/assets/auth-avatar.js",
+        "src/client/assets/auth-name.js",
+        "src/client/assets/mobile.js",
+        "extension/chrome/page.js"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noVar": "off"
+          },
+          "correctness": {
+            "noInnerDeclarations": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "buildScripts/**",
+        "tests/**",
+        "src/server/core/logger.js",
+        "src/server/browser-server.js",
+        "src/server/agent/builtin-tools-probe.mjs",
+        "src/client/runtime/remote-logger.js"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/zod/routines/**"],
+      "javascript": {
+        "globals": ["zod"]
+      }
+    }
+  ]
+}

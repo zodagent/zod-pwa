@@ -1,0 +1,15 @@
+# Bun 1.3 — single tool for install, dev, build, and tests.
+# This repo is plain JS ESM; Bun runs everything (no bundler config to keep).
+
+[install]
+# Human-readable text lockfile (default since Bun 1.2). Keep package-lock.json
+# deleted — bun.lock is the canonical resolved dependency set.
+saveTextLockfile = true
+# Set to true in CI: fails the install if bun.lock is out of sync with package.json.
+# frozenLockfile = true
+
+[test]
+# Points ZOD_DATA_DIR at a temp folder so tests never write to the real ~/.zodagent (tests/setup.js).
+preload = ["./tests/setup.js"]
+# The browser e2e suites set their own generous per-test timeouts; this only
+# guards against hangs between suites. Leave unset to keep Bun defaults.

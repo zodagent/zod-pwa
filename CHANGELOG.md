@@ -1,0 +1,291 @@
+# Changelog
+
+## [3.3.17] — 2026-12-22
+
+- The decisions Zod's decision model makes now show in the chat as steps ("Decided: use zod_setting · 92%"), with the reason and the time when you open one
+- A used-up daily limit on the free model is said plainly, with what to do, and is no longer retried
+- When a screen was shown, Zod says "Here it is." at once instead of waiting for a writing model
+
+## [3.3.16] — 2026-12-22
+
+- The agent answers faster: it no longer asks the model for notes it can write itself, writes a plain tool's arguments from a short prompt, and runs simple read-only steps (a setting, the notifications, the page) at once
+- The desktop window opens maximized, remembers its restored size and position, and is kept on screen; drag the top bar to move it, double-click to maximize, drag an edge to resize
+- The text you type in the message box and its hint no longer fade in on every key
+
+## [3.3.15] — 2026-12-22
+
+- The agent works in a chat that has only just started: a screen it was asked to show (notifications, wallpapers, settings) no longer fails with "does not exist"
+- A message you send while Zod is still answering shows in the chat, marked Waiting, with a button to take it back
+- The agent finds Zod's calls from a plain list grouped by purpose, can search it in words, and is shown the real name when it guesses a wrong one
+- The agent can start a chat, write in a chat, switch between your folders and check for an update; the working folder is now yours alone to change
+- Browser extension 1.17: the space key works, typing needs no target, and pictures can be taken while Chrome is behind (an optional permission you switch on in its popup)
+
+## [3.3.14] — 2026-12-22
+
+- The agent can show any screen of Zod in the chat, and it stays there: ask for your wallpapers, routines or settings in words
+- The agent can change any setting (a custom colour theme no longer blocks it), set the desktop wallpaper, read and clear notifications, search, run the Git backup and, for the first time, list, add, switch and remove connectors (adding one always asks you)
+- Feedback now goes to the notifications, which you can filter, page, mark read and clear, instead of cards in your chat
+- Only one Zod backs your folder up at a time, which ends the endless "could not run" notices
+- A busy or rate-limited model provider is tried again twice before Zod gives up
+- Ready-made routine ideas (morning briefing, health check, connector watch, weekly review, search) work again
+
+## [3.3.13] — 2026-12-22
+
+- Browser extension 1.15: one click in its popup copies the setup for any other agent (Claude Code, Cursor, Claude Desktop)
+- The extension no longer fills its error log when the app refuses its saved token, and no longer opens two connections to one app
+- When your extension is older than Zod, Zod refreshes the extension folder and tells you to press reload
+- This also restores the wallpaper hearts and desktop buttons and the several-Chrome-profiles work, which a mistaken earlier 3.3.12 build left out
+
+## [3.3.12] — 2026-12-22
+
+- Wallpaper pictures get a heart, a Set as app and a Set as desktop button, and the picker has numbered pages
+- Favourite wallpapers and a Both choice for app and desktop
+- The browser extension works in several Chrome profiles at once: name each profile in its popup and an agent can read in one while it works in another
+- The extension tells you which copy is old, and one click copies the setup for another agent
+- Zod can check on itself and tidy old notifications and records, and other agents can act through it when you allow it
+
+## [3.3.11] — 2026-12-22
+
+- Browser extension 1.14: every chat works in a window of its own, so several chats use your Chrome at the same time without taking your tab or your focus
+- The extension now updates itself when Zod carries a newer one, and tells you if it cannot
+- An idle chat gives its browser window back after 20 minutes
+
+## [3.3.10] — 2026-12-22
+
+- Browser extension 1.13: each agent works in a window of its own, in the background, so several agents can share one browser without taking your tab or your focus
+- Pictures of pages still being drawn are retried instead of failing
+
+## [3.3.9] — 2026-12-22
+
+- Your Git backup works again: one chat with a key written in it no longer blocks everything, it is left out and named in a note, and the Backing up line always ends
+- Typed and streamed text no longer flickers, and the cursor sits right against the text
+- Screens like settings and shortcuts appear at once
+- The message box has much less empty space above it, and your message action row sits closer under your words
+- Zorphy the pet is switched off for now
+- Folders keep their own custom theme and pictures, and a folder you just added no longer vanishes
+
+## [3.3.8] — 2026-12-22
+
+- Screens like settings, shortcuts and notifications now appear at once, and streamed words follow the model more closely
+- A refresh while a chat is running now stays on Home
+- Your message action row sits closer under your words, and the suggestion typed into the message box is easier to read on light themes
+
+## [3.3.7] — 2026-12-22
+
+- Each folder keeps its own custom theme and its own pictures, and leaving a folder always brings your main settings back
+- Fixes a window that could stay stuck on a folder settings after the project list refreshed
+
+## [3.3.6] — 2026-12-22
+
+- Browser extension 1.12: it connects to every agent at once, and Claude Code or any MCP client can drive your Chrome through a small bridge
+- A new chat you have not written in yet no longer vanishes when the chat list refreshes
+
+## [3.3.5] — 2026-12-22
+
+- Arabic, Hebrew, Persian and Urdu now work: the whole window mirrors and text reads in the right order
+- Zod's labels are translated into the language you choose by your linked model, once, then kept
+- Chats and what you type are never sent for translation
+- Earlier: Zod runs on a decision model, a redesigned Context answer, tighter chat spacing, a new splash
+
+## [3.3.4] — 2026-12-22
+
+- Zod now runs on a decision model: it decides each step, when it is done, stuck or needs you, and the writer model only writes words
+- The Context answer is redesigned and has a button on every message
+- Notification count sits at the bell's top right
+- Chat spacing is tighter
+- Settings has a decision model section with a Test button
+- Splash screen redesigned
+
+## [3.3.3] — 2026-12-21
+
+- Sub-agents can now start sub-agents of their own when their task splits again, two levels deep at most
+- A question that needs your OK from a nested sub-agent shows up in every chat above it
+
+## [3.3.2] — 2026-12-19
+
+- A run cut off by a server restart is visible again: the agent that keeps working in the background is claimed in the hub on the next boot, so the chat streams, the sidebar shows it working, the composer stays busy and Stop reaches it
+- Its reply goes on writing into the bubble the restart cut off, with the "Interrupted" mark cleared, instead of a second reply appearing beside it
+- A run whose authority record never made it to disk still gets a live entry, so its tools are not refused for want of a restart
+- A graceful stop no longer deletes the record the next boot needs
+- Also: credential detection no longer mistakes code, names and property reads for keys
+
+## [3.3.1] — 2026-12-18
+
+- Saving a routine or hook with code that does not parse is refused again
+- The macOS app is built for this release line and its checks pass
+
+## [3.3.0] — 2026-12-17
+
+- Windows uninstall finishes now: the installer stops Zod only by its own process and no longer deletes the folder where its uninstaller lives
+- MCP servers with a space in their profile path start again on Windows
+
+## [3.2.18] — 2026-12-17
+
+- The typing cursor is a slim bar now, the same in the composer, the chat and search
+
+## [3.2.17] — 2026-12-17
+
+- A file or picture attached in the composer now shows on both composers: the chat box and the Home screen
+- The typing cursor is one plain block in the theme primary colour, the same in the composer, the chat and search
+
+## [3.2.16] — 2026-12-17
+
+- A chat in the sidebar shows when it was last used (its updated time), not when it was made, and the list is ordered by that
+
+## [3.2.15] — 2026-12-17
+
+- A refresh while the agent works keeps the working marks: a page whose first /api/running failed asks again when the stream opens, so the sidebar spinner, the composer mark and the streaming reply come back
+
+## [3.2.14] — 2026-12-17
+
+- A browser screenshot now looks like a desktop screenshot: the whole browser window; the sidebar shows 7 chats per folder and 7 folders, each with a Load more row
+
+## [3.2.13] — 2026-12-17
+
+- The eval harness has a case for a four-item task; the prompt says a task of three or four items goes to a sub-agent per item, started together
+
+## [3.2.12] — 2026-12-17
+
+- A long session's tool list can be folded again: its summary line stays (Hide) after it is opened
+- Background tasks in the Context panel list the finished ones of the chat too
+
+## [3.2.11] — 2026-12-17
+
+- A refresh or a reopen comes back to the page and the chat that were open, with its Details panel; while the agent is working the chat's messages show at once and the reply goes on
+- Background tasks in the Context panel are only the open chat's, and a running one shows a braille loader
+- The pet (Zorphy) is off by default
+
+## [3.2.10] — 2026-12-17
+
+- Queue: a waiting message keeps its images and Send the next one now sends it; the queue is per chat and stays after a refresh
+- Streaming replies sit in the middle of the chat and the person can scroll by hand; an approval card scrolls into view
+- Tool calls are folded by default, and the calls between a reply's words are one folded line; Expand tool sections in Settings opens them
+- One typing cursor per streamed reply instead of one after every paragraph
+
+## [3.2.9] — 2026-12-17
+
+- Working chats appear at the top of the sidebar and stay in their folder
+- The chat follows the reply while it is being written
+- No message navigator on a phone
+- Long working sessions with many tool calls stay fast (calls fold into one line)
+- Queue: drop a waiting message or run it now
+- In the dev server, Restart to finish updating restarts it
+
+## [3.2.8] — 2026-12-17
+
+- The folder picker lists the folders inside the one you are in first, so a subfolder is one click away
+
+## [3.2.7] — 2026-12-17
+
+- A restart or a reload continues the reply: the agent opens at start, so work cut off resumes by itself
+
+## [3.2.6] — 2026-12-17
+
+- Remove the one-instance systemd guard: dev:browser is the HMR dev server and always starts, as before
+
+## [3.2.5] — 2026-12-17
+
+- One instance: a manual dev:browser leaves the zod-app systemd service alone, so the durable service and the terminal no longer fight
+
+## [3.2.4] — 2026-12-17
+
+- Routines that ship with Zod (check, version) work again; web search returns real results; a restarted chat keeps going in Auto mode; long chats draw faster
+
+## [3.2.3] — 2026-12-17
+
+- Routines that come with Zod, like check and version, can now be called by name from your own routines
+- A terminal command that runs out of time now says it timed out and shows what it had printed
+
+## [3.2.2] — 2026-12-17
+
+- Long lines in tool results, including Chinese and emoji text, now wrap inside the box instead of running past it
+
+## [3.2.1] — 2026-12-17
+
+- Zod always ends with a short report of what it did, even after a long job or a sub-agent
+- Computer control: Zod can see your screen and use your mouse and keyboard, asking you once
+- Toasts say what Zod is doing, and notifications open to their full text
+- Screenshots and pictures from tools show in the chat, long results have Show more, and Copy buttons show a tick
+- Each routine run is its own chat, and wallpapers keep their own names
+
+## [3.2.0] — 2026-12-17
+
+- Use Zod from the keyboard: Tab, arrow keys, Enter and Escape reach everything, with a ring showing where you are
+- Allow or Deny questions are one quiet row in the chat and in the notifications, with what you decided shown after
+- Notifications also appear on your desktop (Linux, Mac, Windows)
+- Sub-agents and routines you run from a chat get their own chats under it, with their own spinner
+- Long chats stay fast: only the latest messages are drawn, with Show earlier messages
+- Chats survive a restart and carry on by themselves
+- Working marks in the composer, sidebar and tool rows follow what Zod is really doing
+- Errors in the chat are one calm sentence
+- Zod reloads its window by itself after an update
+
+## [3.1.0] — 2026-12-10
+
+- Uninstall Zod Agent from the tray menu, on Windows, Mac and Linux
+- Uninstalling can also remove your saved keys, if you choose to delete your data
+- A Mac disk image now includes an uninstaller
+
+## [3.0.1] — 2026-12-10
+
+- Zod now works fully on your computer with no account
+- The sidebar lists your connectors, routines and vaults, and you can make a vault right there
+- Settings, Wallpapers and Shortcuts open one at a time and come back where you left off
+- Quiet sound when work finishes
+- Choose your work folder inside the Context panel, with search
+- Wallpapers work in every vault
+- Fewer pop-up messages
+
+## [3.0.0] — 2026-12-09
+
+- Vaults are separate folders that all keep working in the background: open any vault and see its own settings, chats, projects and connectors
+- The Chrome extension is back: install it from Settings > Your browser, and the agent can work in your own Chrome from any vault
+- The Chrome side panel is the Zod app, with the page you are looking at
+- Chats, settings and notifications are plain readable files
+- Fewer, simpler tools for the agent
+
+## [2.6.34] — 2026-11-27
+
+- Your chosen wallpaper now follows you between computers
+- On a computer without that picture, your current wallpaper stays as it is
+
+## [2.6.33] — 2026-11-27
+
+- Your look and language (theme, colours, text size, fonts, language) are saved in your account, so a new computer starts the way you left it. Keys, addresses and files are never saved there
+
+## [2.6.32] — 2026-11-27
+
+- On a phone, conversations use the full width with even side margins (the scrollbar strip is gone), your messages are wider, and the first message starts below the top fade
+
+## [2.6.31] — 2026-11-27
+
+- On a phone, closed up the big gap under the greeting on the start page
+
+## [2.6.30] — 2026-11-27
+
+- On a phone, the start page's recent chats are solid cards, one per chat, matching the other cards
+
+## [2.6.29] — 2026-11-27
+
+- On a phone, the start page fades in from a solid colour at the top so the greeting is clear, and recent chats sit on a solid panel
+
+## [2.6.28] — 2026-11-27
+
+- On a phone, the start page now has the message box at the bottom with the greeting on top and cards for Search, Routines, Connectors, Soul and Settings in the middle, all easy to read over any wallpaper
+
+## [2.6.27] — 2026-11-27
+
+- Widening the desktop window again after phone size brings the sidebar back
+
+## [2.6.26] — 2026-11-27
+
+- Shrinking the desktop window to phone size now shows the full chat list instead of the narrow icons-only sidebar
+
+## [2.6.25] — 2026-11-27
+
+- Search people and groups from the main search box: type a name to open a chat, connect with someone on Zod, accept a request, or make a group in one click
+- Cleaner spacing on the phone account and vaults screen
+
+Older releases: see the git history.
+
+How a release is made: [[RELEASING]].

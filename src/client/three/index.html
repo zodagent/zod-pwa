@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ZOD - Make It Yours !</title>
+
+
+<style>html,body{margin:0;height:100%;background:#1d1c1b;overflow:hidden;overscroll-behavior:none}canvas{display:block}
+#zboot{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:flex-start;background:var(--zp,var(--paper));color:var(--zi,var(--ink));transition:opacity .5s ease;font:400 15px/1.4 Inter,"Segoe UI",Arial,sans-serif;--paper:#1d1c1b;--ac:#e8b84a;--ink:#f4f2ec;--mut:rgba(244,242,236,.55)}
+#zboot .zm{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:33.4%;box-sizing:border-box;padding:0 44px;position:relative;z-index:1}
+#zboot .zp{position:absolute;left:33.4%;right:8px;top:8px;bottom:8px;border-radius:18px;background:#262523 var(--wall,none) center/cover no-repeat;opacity:0;transition:opacity .6s ease}
+#zboot.zw .zp{opacity:1}
+#zboot .zl{display:block;height:44px;margin-bottom:22px;color:var(--za,var(--ac));animation:zpop .5s cubic-bezier(.2,.9,.3,1.2) both}
+#zboot .zl svg{height:100%;width:auto;display:block;overflow:visible;fill:currentColor}
+#zboot .zlm{stroke:currentColor;stroke-width:5;stroke-linejoin:round;stroke-dasharray:2600;animation:zdraw 1.6s cubic-bezier(.5,.1,.3,1) both,zfillin .7s ease 1s both}
+#zboot .zlw{animation:zfade .7s ease .9s both}
+#zboot .zn{margin-top:28px;font:400 12px/1.4 Inter,Arial,sans-serif;color:color-mix(in srgb,var(--zi,var(--ink)) 55%,transparent)}
+#zboot .zg{display:block;margin:0;min-height:30px;font:400 22px/1.35 Inter,"Segoe UI",Arial,sans-serif;color:var(--zi,var(--ink))}
+#zboot .zg span:after{content:"";display:inline-block;width:2px;height:.95em;margin-left:2px;vertical-align:-.1em;background:var(--za,var(--ac));animation:zblink 1s steps(1) infinite}
+#zboot .zbb{display:block;margin:16px 0 0;font:400 18px/1 "DejaVu Sans Mono","Cascadia Mono",Menlo,Consolas,monospace;letter-spacing:0;white-space:pre;color:color-mix(in srgb,var(--zi,var(--ink)) 25%,transparent)}#zboot .zbb b{font-weight:400;color:var(--za,var(--ac))}
+#zboot .zb{display:inline-block;width:1.3em;font-style:normal;color:var(--za,var(--ac))}#zboot .zs{display:block;margin-top:12px;font:400 13px/1.4 Inter,Arial,sans-serif;font-style:normal;color:color-mix(in srgb,var(--zi,var(--ink)) 55%,transparent)}
+#zboot>span{display:block;font:600 20px/1.3 Inter,Arial,sans-serif;color:var(--ink)}
+#zboot>i{position:absolute;left:0;right:0;top:calc(50% + 28px);margin:auto;text-align:center;color:var(--mut)}
+@media (max-width:760px){#zboot .zm{width:100%}#zboot .zp{display:none}}
+@keyframes zdraw{from{stroke-dashoffset:2600}to{stroke-dashoffset:0}}
+@keyframes zfillin{from{fill-opacity:0;stroke-opacity:1}to{fill-opacity:1;stroke-opacity:0}}
+@keyframes zpop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes zblink{50%{opacity:0}}
+@keyframes zfade{from{opacity:0}to{opacity:1}}
+@keyframes zfill{to{background-size:100% 100%}}
+@media (prefers-color-scheme:light){html,body{background:#ebe9e3}#zboot{--paper:#ebe9e3;--ac:#b07d12;--ink:#1b1a18;--mut:#6f6d68}}
+@media (prefers-reduced-motion:reduce){#zboot *,</style>
+<script>try{var sp=JSON.parse(localStorage.getItem("zod3.splash")||"null"),zs=document.documentElement.style;if(sp&&sp.paper){zs.setProperty("--zp",sp.paper);zs.setProperty("--zi",sp.ink);zs.setProperty("--za",sp.ac);zs.background=sp.paper}}catch(e){}</script>
+<script>setTimeout(function(){if(!window.__zodUp){var b=document.getElementById("zboot");if(b)b.innerHTML="<span>Could not load Zod</span><i style=\"height:auto;font:400 14px/1.4 Inter,Arial,sans-serif;max-width:420px;text-align:center\">The 3D engine did not load. Check your connection or ad blocker, then reload.</i>";}},12000);</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="icon" type="image/svg+xml" href="./favicon-dark.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="theme-color" content="#1d1c1b">
+</head>
+<body>
+<div id="zboot"><div class="zm"><span class="zl"></span><p class="zg"><span id="zhi"></span></p><p class="zbb" id="zbb" aria-hidden="true"></p><i class="zs"><b class="zb" id="zbr" style="font-weight:400">⠋</b><span id="zst">Loading your chats and settings…</span></i><span class="zn" id="zwn"></span></div><div class="zp"></div></div>
+<script>window.__zboot=function(z){var wp=null,pm=0,bb=z.querySelector("#zbb"),t0=Date.now(),L="⣀⣄⣤⣦⣶⣷⣷⣿",draw=function(){if(!bb)return;var p=pm=Math.max(pm,1-Math.exp(-(Date.now()-t0)/2200),wp||0),c=p*16*8,full=Math.floor(c/8),part=Math.floor(c%8),h="",i;for(i=0;i<16;i++)h+=i<full?"⣿":i==full?L[part]:"⣀";bb.innerHTML="<b>"+h.slice(0,full+1)+"</b>"+h.slice(full+1)};draw();var b=z.querySelector("#zbr"),f="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏",k=0;if(b)var q=setInterval(function(){if(!z.isConnected)return clearInterval(q);b.textContent=f[++k%10];draw()},80);var g=["Welcome back.","Good to see you again.","Hey, good timing.","All warmed up and ready.","Well, hello again.","Home again."],w=g[Math.floor(Math.random()*g.length)],e=z.querySelector("#zhi"),n=0;if(!e)return;e.textContent="";var t=setInterval(function(){if(!z.isConnected||n>=w.length)return clearInterval(t);e.textContent=w.slice(0,++n)},55);if(window.__zlogo)window.__zlogo(z);
+// a random picture: from those downloaded to this computer in full; with none downloaded, a random one of the library's list as its full picture (screen size)
+var show=function(src,name){var im=new Image();im.onload=function(){if(!z.isConnected)return;z.style.setProperty("--wall","url("+src+")");z.classList.add("zw");var w=z.querySelector("#zwn"),n=decodeURIComponent(String(name).split("/").pop()).replace(/\.(png|jpe?g|webp)(\.hq\.jpg)?$/i,"").replace(/[-_]+/g," ").replace(/\s\d+$/,"").trim();if(w&&n&&!/\d/.test(n))w.textContent=n.charAt(0).toUpperCase()+n.slice(1)};im.src=src},load=function(src,name){var st=z.querySelector("#zst"),txt=st&&st.textContent,say=function(t){if(st)st.textContent=t};return fetch(src).then(function(r){if(!r.ok)throw 0;var len=+r.headers.get("content-length")||0,rd=r.body&&r.body.getReader();if(!rd)return r.blob();var got=0,ch=[],ty=r.headers.get("content-type")||"";return(function pump(){return rd.read().then(function(d){if(d.done)return new Blob(ch,{type:ty});ch.push(d.value);got+=d.value.length;if(len){wp=Math.min(.99,got/len);say("Loading the wallpaper "+Math.floor(wp*100)+"%")}else say("Loading the wallpaper "+(Math.round(got/104857.6)/10)+" MB");return pump()})})()}).then(function(bl){wp=1;say(txt);show(URL.createObjectURL(bl),name)}).catch(function(){wp=null;say(txt);show(src,name)})},get=function(u){return fetch(u).then(function(r){return r.json()})};
+get("/api/wallpaper/library?offset=-1&limit=1").then(function(j){var l=j&&j.ok&&j.items||[];if(l.length){var it=l[Math.floor(Math.random()*l.length)];return load(it.thumb,it.thumb)}
+return get("/api/wallpaper/library?limit=1").then(function(h){var t=h&&h.ok&&h.total;if(!t)return;return get("/api/wallpaper/library?offset="+Math.floor(Math.random()*t)+"&limit=1").then(function(p){var it=p&&p.ok&&p.items&&p.items[0];if(it){if(it.thumb)show(it.thumb,it.url);load("https://wsrv.nl/?url="+encodeURIComponent(it.url)+"&w=2560&output=jpg&q=88",it.url)}})})}).catch(function(){})};
+(function(){var z=document.getElementById("zboot");if(z){window.__zbootHTML=z.innerHTML;window.__zboot(z)}})()</script>
+<script type="module" src="/src/client/three/boot.js"></script>
+</body>
+</html>

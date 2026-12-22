@@ -1,0 +1,25 @@
+node_modules
+# build outputs, anchored to the repo root: unanchored patterns also matched
+# source folders such as src/server/models/ and src/client/ui/utils/app/
+/models/
+/build/
+/app/
+/dist-desktop/
+/artifacts/
+/.build-cache/
+.claude/
+*.sqlite
+*.log
+.env
+*.dmg
+.DS_Store
+._*
+.opencode/
+/systems/*/kit/
+/systems/*/server/
+/systems/*/client/
+/systems/*/dist/
+
+
+# per-folder settings the app writes in a working folder
+.zod/

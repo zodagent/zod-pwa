@@ -1,0 +1,4 @@
+bunx lint-staged
+bun run check:size
+bun run check:safety
+bun run build

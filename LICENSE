@@ -1,0 +1,20 @@
+Zod: source-available, all rights reserved
+
+Copyright (c) 2026 Ahmed Rana (Zod). All rights reserved.
+
+This repository is public so that people can read the code, check what Zod does on their computer, and report problems. It is NOT open source.
+
+You may:
+  - view and read the source code, and run the official builds of Zod that are published by the owner;
+  - report issues and security problems.
+
+You may not, without the owner's written permission:
+  - copy, modify, merge, publish, distribute, sublicense or sell this source code or any part of it;
+  - use it to build, host or offer your own product or service;
+  - remove or change this notice.
+
+Third-party components in this repository (for example three.js and the Inter typeface) stay under their own licenses.
+
+The Zod Browser extension (https://github.com/zodagent/zod-browser-extension) and the Zod daemon (https://github.com/zodagent/zod-daemon) are separate repositories and are licensed under the MIT license in their own LICENSE files.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

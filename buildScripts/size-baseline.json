@@ -1,0 +1,9 @@
+{
+  "extension/chrome/background.js": 819,
+  "extension/chrome/page.js": 986,
+  "src/client/three/canvas/morph.js": 909,
+  "src/server/agent/browser.js": 640,
+  "src/server/agent/harness.js": 830,
+  "src/server/connectors/mcp-client.js": 627,
+  "src/server/hub/local-hub.js": 1530
+}

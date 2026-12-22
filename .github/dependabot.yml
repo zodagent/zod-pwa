@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # The app has no runtime dependencies beyond Bun itself, but the lockfile still pins build and test tooling.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      tooling:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+  # Keep the workflow actions themselves current: a stale action is a supply-chain risk.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
