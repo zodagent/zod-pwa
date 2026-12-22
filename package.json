@@ -32,7 +32,8 @@
     "check:safety": "bun run buildScripts/check-safety.mjs",
     "check:types": "bun run buildScripts/check-types.mjs",
     "knip": "knip --include files,dependencies",
-    "prepare": "husky"
+    "prepare": "husky",
+    "wallpapers": "bun run buildScripts/wallpaper-library.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

@@ -2,7 +2,7 @@
 // never cached) says which build is live. The sidebar's update row shows this status and installs on a click; nothing here runs unless asked.
 
 export function createUpdater({
-  fetchImpl = (url, init) => fetch(url, init),
+  fetchImpl = (url, init = undefined) => fetch(url, init),
   running,
   versionUrl = 'version.json',
   apply = async () => {},

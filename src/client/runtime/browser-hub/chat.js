@@ -3,6 +3,7 @@
 // file (chats/<id>.md). No tools: files, shell, the browser and routines need the daemon or the app's server.
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
+import { providerOf } from './provider.js'
 
 const SYSTEM =
   "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. In this version you have no tools: " +
@@ -24,7 +25,13 @@ export function whyFailed(e, base) {
   return m.replace(/^HTTP \d{3}:?\s*/, '').slice(0, 160) || 'an unknown error'
 }
 
-export function createChatRunner({ files, getSettings, getKey, emit, fetchImpl = (url, init) => fetch(url, init) }) {
+export function createChatRunner({
+  files,
+  getSettings,
+  getKey,
+  emit,
+  fetchImpl = (url, init = undefined) => fetch(url, init),
+}) {
   const active = new Map() // runId -> AbortController
 
   async function load(runId, prompt) {
@@ -69,9 +76,7 @@ export function createChatRunner({ files, getSettings, getKey, emit, fetchImpl =
   async function execute(runId, prompt, extra, ctl) {
     const run = await load(runId, prompt)
     const settings = { ...getSettings(), ...(extra?.model ? { llmModel: extra.model } : {}) }
-    const base = String(settings.llmBaseUrl || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
-    const model = settings.llmModel
-    const key = getKey('llmApiKey')
+    const { base, model, key, ready } = providerOf(settings, getKey('llmApiKey'))
     const userMsg = {
       mid: rid('u'),
       role: 'user',
@@ -84,8 +89,7 @@ export function createChatRunner({ files, getSettings, getKey, emit, fetchImpl =
     run.messages.push(userMsg)
     await save(run)
 
-    const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.|10\.)/.test(base)
-    if (!model || (!key && !local)) {
+    if (!ready) {
       await say(
         runId,
         run,

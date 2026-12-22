@@ -2,8 +2,11 @@
 // from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
 // needs a computer (files, shell, the browser, routines, connectors, backups) is not here: that is the daemon's job, and the page says so.
 import { createChatRunner } from './chat.js'
+import { createI18n } from './i18n.js'
+import { createCompleter, providerOf } from './provider.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
 import { createUpdater } from './updates.js'
+import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
 
 /** The paths the page sends to its hub (the same pattern runtime/hub.js uses). */
 export const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
@@ -15,14 +18,32 @@ const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
 export function createBrowserHub({
   files = createFileStore(memoryAdapter()),
   secrets = /** @type {any} */ ({}),
-  fetchImpl = (url, init) => fetch(url, init),
+  fetchImpl = (url, init = undefined) => fetch(url, init),
   version = '0.0.0',
   build = '',
   origin = '',
   applyUpdate = async () => {},
   versionUrl = 'version.json',
+  libraryUrl = 'wallpapers/library.json',
 } = {}) {
   const sockets = new Set()
+  const logs = [] // what the page reported about itself (runtime/remote-logger): the last 200, for finding problems
+  let shippedList = null
+  const library = createLibrary({
+    files,
+    fetchImpl,
+    shipped: async () => {
+      if (shippedList) return shippedList
+      try {
+        const r = await fetchImpl(libraryUrl)
+        shippedList = r.ok ? (await r.json()).items || [] : []
+      } catch {
+        shippedList = []
+      }
+      return shippedList
+    },
+  })
+  const wallpaper = createWallpaperRoutes({ files, loadList: () => library.list() })
   const updater = createUpdater({ fetchImpl, running: { version, build }, versionUrl, apply: applyUpdate })
   const emit = (runId, event) => {
     const data = JSON.stringify({ type: 'chat', runId, event })
@@ -49,14 +70,11 @@ export function createBrowserHub({
     fetchImpl,
   })
 
+  const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
+  const i18n = createI18n({ files, complete })
   const linked = () => {
-    const base = String(settingsCache.llmBaseUrl || 'https://openrouter.ai/api/v1')
-    const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.|10\.)/.test(base)
-    return {
-      ready: !!settingsCache.llmModel && (!!secretStore.get('llmApiKey') || local),
-      name: settingsCache.llmModel || 'openrouter/free',
-      hasKey: !!secretStore.get('llmApiKey'),
-    }
+    const p = providerOf(settingsCache, secretStore.get('llmApiKey'))
+    return { ready: p.ready, name: settingsCache.llmModel || 'openrouter/free', hasKey: !!p.key }
   }
 
   async function models() {
@@ -75,7 +93,7 @@ export function createBrowserHub({
   }
 
   /** One request: returns { status, json } or { status, text }. */
-  async function handle(method, pathname, _search = '', bodyText = '') {
+  async function handle(method, pathname, search = '', bodyText = '') {
     method = method.toUpperCase()
     const path = pathname.replace(/\/+$/, '') || '/'
     let body = {}
@@ -104,6 +122,11 @@ export function createBrowserHub({
         await files.remove(rel)
         return json({ ok: true })
       }
+    }
+
+    if (path.startsWith('/api/wallpaper')) {
+      const w = await wallpaper(method, pathname, search, bodyText)
+      if (w) return w
     }
 
     switch (path) {
@@ -157,6 +180,11 @@ export function createBrowserHub({
         return json({ ok: true })
       }
       case '/api/log':
+        if (method === 'POST') {
+          logs.push(body)
+          if (logs.length > 200) logs.shift()
+        }
+        return json({ ok: true })
       case '/api/notifications/op':
       case '/api/folder-settings':
         return method === 'GET' ? json({ ok: true, settings: null }) : json({ ok: true })
@@ -180,10 +208,15 @@ export function createBrowserHub({
         return json({ ok: true, running: false, installed: false })
       case '/api/terminal':
         return json({ ok: true, enabled: false, processes: [] })
-      case '/api/wallpaper/library':
-        return json({ ok: true, total: 0, ready: 0, offset: 0, items: [] })
       case '/api/i18n':
-        return json({ ok: false, reason: 'unknown language' })
+        await refresh()
+        return json(await i18n(method, search, bodyText))
+      case '/api/colors':
+      case '/api/ui':
+        return json({
+          ok: false,
+          error: 'the model is not on the Decisions API: choose one (typesafe/jev) in Settings > Decision model',
+        })
       default:
         break
     }
@@ -192,7 +225,7 @@ export function createBrowserHub({
     return json({ ok: false, error: 'not found' }, 404)
   }
 
-  return { handle, emit, runner, sockets, files, refresh, updater }
+  return { handle, emit, runner, sockets, files, refresh, updater, logs }
 }
 
 // ── the page side: fetch and WebSocket answered from the hub ───────────────────────────────────────────
@@ -263,6 +296,7 @@ export async function installBrowserHub(win = window) {
       },
     },
     fetchImpl: real,
+    libraryUrl: new URL('wallpapers/library.json', win.document.baseURI).href,
     version,
     build,
     versionUrl,
@@ -294,6 +328,11 @@ export async function installBrowserHub(win = window) {
         url.search,
         typeof body === 'string' ? body : body ? String(body) : '',
       )
+      if (r.dataUrl) {
+        const [head, b64] = r.dataUrl.split(',')
+        const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+        return new Response(bin, { status: 200, headers: { 'content-type': head.slice(5, head.indexOf(';')) } })
+      }
       if (r.text !== undefined)
         return new Response(r.text, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'content-type': 'application/json' } })

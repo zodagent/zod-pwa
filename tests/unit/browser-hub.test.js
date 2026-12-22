@@ -227,3 +227,141 @@ describe('update now', () => {
     expect(s.error).toBe('Could not reach the update server.')
   })
 })
+
+describe('the wallpaper library, as the previous version kept it', () => {
+  const tree = {
+    sha: 'abc123',
+    tree: [
+      ...Array.from({ length: 150 }, (_, i) => ({ type: 'blob', path: `main/pic-${i}.png` })),
+      { type: 'blob', path: 'main/readme.md' },
+      { type: 'blob', path: 'other/skip.png' },
+      { type: 'tree', path: 'main/dir' },
+    ],
+  }
+  const shipped = ['https://raw.example/shipped-1.png', 'https://raw.example/shipped-2.png']
+  const fetcher =
+    (calls, { treeOk = true } = {}) =>
+    async (url) => {
+      calls.push(String(url))
+      if (String(url).includes('library.json')) return Response.json({ items: shipped })
+      if (String(url).includes('git/trees')) return treeOk ? Response.json(tree) : new Response('', { status: 403 })
+      if (String(url).includes('wallwidgy')) return Response.json({ wallpapers: ['https://raw.example/sample.png'] })
+      return new Response('', { status: 404 })
+    }
+  const lib = async (calls, opts) => {
+    const hub = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      fetchImpl: fetcher(calls, opts),
+      libraryUrl: 'wallpapers/library.json',
+    })
+    const get = async (q) => (await hub.handle('GET', '/api/wallpaper/library', q)).json
+    return { hub, get }
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 30))
+
+  test("answers at once from the shipped list, then keeps the repository's own list", async () => {
+    const calls = []
+    const { get } = await lib(calls)
+    const first = await get('?offset=0&limit=5')
+    expect(first.total).toBe(2) // the shipped copy answered at once
+    expect(first.items[0]).toEqual({ url: shipped[0], thumb: expect.stringContaining('wsrv.nl/?url=') })
+    await settle()
+    const next = await get('?offset=0&limit=200')
+    expect(next.total).toBe(150) // only main/*.png|jpg|webp: no readme, nothing outside main/, no folders
+    expect(next.items[0].url).toMatch(
+      /^https:\/\/raw\.githubusercontent\.com\/not-ayan\/storage\/main\/main\/pic-\d+\.png$/,
+    )
+    expect(calls.filter((c) => c.includes('git/trees')).length).toBe(1) // kept: not asked again
+  })
+
+  test('the order is fixed (the same every time) and a page is a page', async () => {
+    const a = await lib([])
+    await a.get('?limit=1')
+    await settle()
+    const b = await lib([])
+    await b.get('?limit=1')
+    await settle()
+    const one = (await a.get('?offset=10&limit=3')).items.map((i) => i.url)
+    expect(one).toEqual((await b.get('?offset=10&limit=3')).items.map((i) => i.url))
+    expect(one.length).toBe(3)
+    expect((await a.get('?offset=149&limit=24')).items.length).toBe(1)
+  })
+
+  test('when GitHub says no the shipped list keeps working', async () => {
+    const calls = []
+    const { get } = await lib(calls, { treeOk: false })
+    expect((await get('?limit=24')).total).toBe(2)
+    await settle()
+    expect((await get('?limit=24')).total).toBe(2)
+  })
+
+  test('the splash asks for pictures kept in full (none here), a count, and one picture by place', async () => {
+    const { get } = await lib([], { treeOk: false })
+    expect(await get('?offset=-1&limit=1')).toMatchObject({ ok: true, items: [] })
+    expect((await get('?limit=1')).total).toBe(2)
+    expect((await get('?offset=1&limit=1')).items[0].url).toBe(shipped[1])
+  })
+
+  test('a chosen picture comes back resized through the public proxy, and an added picture stays in this browser', async () => {
+    const { hub } = await lib([])
+    const c = (await post(hub, '/api/wallpaper/cache', { url: 'https://raw.example/a b.png' })).json
+    expect(c.ok).toBe(true)
+    expect(c.url).toStartWith('https://wsrv.nl/?url=https%3A%2F%2Fraw.example%2Fa%20b.png&w=2560')
+    expect((await post(hub, '/api/wallpaper/cache', { url: 'not an address' })).json.ok).toBe(false)
+
+    const dataUrl = `data:image/png;base64,${btoa('PNGDATA')}`
+    const saved = (await post(hub, '/api/wallpaper/save', { dataUrl, name: 'mine.png' })).json
+    expect(saved.ok).toBe(true)
+    expect(saved.url).toStartWith('/api/wallpaper/upload/')
+    expect((await hub.handle('GET', saved.url)).dataUrl).toBe(dataUrl)
+    expect((await post(hub, '/api/wallpaper/save', { dataUrl: 'data:text/html;base64,AAAA' })).json.ok).toBe(false)
+    expect((await hub.handle('GET', '/api/wallpaper/upload/..%2Fsettings')).status).toBe(404)
+    expect((await post(hub, '/api/wallpaper/desktop', { url: 'x' })).json.ok).toBe(false)
+  })
+})
+
+describe('the window in another language', () => {
+  const linkedHub = async (answer) => {
+    const calls = []
+    const hub = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      fetchImpl: async (_url, init) => {
+        calls.push(JSON.parse(init.body))
+        return Response.json({ choices: [{ message: { content: answer } }] })
+      },
+    })
+    await hub.handle(
+      'POST',
+      '/api/state',
+      '',
+      JSON.stringify({ settings: { llmBaseUrl: 'https://p.test/v1', llmModel: 'm1', llmApiKey: 'k-key-key-key-key' } }),
+    )
+    return { hub, calls }
+  }
+  const ask = (hub, body) => hub.handle('POST', '/api/i18n', '', JSON.stringify(body)).then((r) => r.json)
+
+  test('translates the labels once, keeps them, and asks again only for new ones', async () => {
+    const { hub, calls } = await linkedHub(
+      'Here you go: ```{"Settings":"Ajustes","Chats":"Chats <script>","Too long":"x"}```',
+    )
+    expect((await hub.handle('GET', '/api/i18n', '?lang=es')).json).toEqual({ ok: true, lang: 'es', dict: {} })
+    const r = await ask(hub, { lang: 'es', name: 'Spanish', strings: ['Settings', 'Chats', 'Bad\nlabel'] })
+    expect(r.dict.Settings).toBe('Ajustes')
+    expect(r.dict).not.toHaveProperty('Bad\nlabel')
+    expect(calls[0].messages[1].content).toContain('into Spanish')
+    expect((await hub.handle('GET', '/api/i18n', '?lang=es')).json.dict.Settings).toBe('Ajustes')
+    await ask(hub, { lang: 'es', name: 'Spanish', strings: ['Settings'] }) // already kept: no new request
+    expect(calls.length).toBe(1)
+  })
+
+  test('refuses a bad language and says plainly when no model is linked', async () => {
+    const { hub } = await linkedHub('{}')
+    expect((await hub.handle('GET', '/api/i18n', '?lang=../x')).json).toEqual({ ok: false, reason: 'unknown language' })
+    expect(await ask(hub, { lang: 'es', strings: ['A'] })).toEqual({ ok: false, reason: 'unknown language' })
+    const bare = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      fetchImpl: async () => new Response('', { status: 500 }),
+    })
+    expect((await ask(bare, { lang: 'es', name: 'Spanish', strings: ['A'] })).reason).toContain('no model is linked')
+  })
+})
