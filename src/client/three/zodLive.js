@@ -261,7 +261,6 @@ export function createLive({
     folders: () => json('/flow/zod/routines'),
     /** switch ({ on }) | save | remove | undo | approve | describe, on one routine folder by name; safe turns every routine's powers off */
     folderOp: (op, name, extra = {}) => json('/flow/zod/routines', { op, name, ...extra }),
-    network: () => json('/api/network'),
     /** add | read | readAll | dismiss | clear */
     noteOp: (op, extra = {}) => json('/api/notifications/op', { op, ...extra }),
     terminal: () => json('/api/terminal'),

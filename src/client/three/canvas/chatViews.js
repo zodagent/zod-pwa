@@ -505,16 +505,6 @@ function home(_b, X, c, width) {
     { sub: 'Your messages, by day', ...go('Usage', 'usage') },
     { sub: 'Is there a newer Zod?', ...go('Updates', 'update') },
     { sub: 'Find a chat', ...go('Search', 'search') },
-    {
-      sub: 'Play: Jev builds forms and views of your data',
-      text: 'Jev components',
-      action: { label: 'Open', fn: () => G.chatDemo('/demo jev', 'jev') },
-    },
-    {
-      sub: 'Every block the chat can show',
-      text: 'All chat blocks',
-      action: { label: 'Open', fn: () => G.chatDemo('/demo', '') },
-    },
   ]
   return plain(X, c, width, (x, y, w) => {
     const yy = y + headline(x, y, w, 'Where to?', '#e8b84a')

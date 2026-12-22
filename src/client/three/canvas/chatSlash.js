@@ -40,10 +40,6 @@ G.slash = (cmd, arg, said) => {
     G.uiAsk(arg, said)
     return true
   }
-  if (cmd === '/demo') {
-    G.chatDemo(said, arg)
-    return true
-  }
   if (cmd === '/search') {
     st.searchQ = arg
     return open('search')

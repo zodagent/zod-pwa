@@ -324,8 +324,6 @@ export function createBrowserHub({
         }
         return json({ ok: true })
       case '/api/notifications/op':
-      case '/api/network':
-        return json({ ok: true, reachable: false, on: false, port: null, addresses: [], urls: [], idleMinutes: 30 })
       case '/api/updater/status':
         return json(updater.status())
       case '/api/updater/check':

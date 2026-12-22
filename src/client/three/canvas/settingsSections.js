@@ -1,7 +1,6 @@
 import { clearChatsLive } from './profilePage.js'
 import { backupRows } from './settingsBackup.js'
 import { daemonRows } from './settingsDaemon.js'
-import { liveNet, NET } from './settingsNetwork.js'
 
 // pages whose rows are read live (from the daemon or the app) every time they are drawn
 const LIVE_PAGES = {
@@ -15,31 +14,8 @@ const LIVE_PAGES = {
 }
 
 export function liveSetSecs(secs) {
-  liveNet()
   return secs.map((sec) => {
     if (LIVE_PAGES[sec.id]) return LIVE_PAGES[sec.id](sec)
-    if (sec.id === 'phone') {
-      const n = NET.v,
-        urls = n?.urls || []
-      return {
-        ...sec,
-        desc: 'Open Zod from a phone or another computer on your network.',
-        rows: [
-          {
-            t: 'info',
-            l: urls.length ? 'Address' : 'Phone access is off',
-            d: urls.length
-              ? urls.join('   ')
-              : 'Zod only answers on this computer. To reach it from a phone, start Zod with ZOD_WAN=1. There is no login on the local network, so only use it on a network you trust.',
-          },
-          {
-            t: 'info',
-            l: 'Status',
-            d: n ? (n.on ? `On  ·  closes after ${n.idleMinutes} idle minutes` : 'Off') : 'Checking…',
-          },
-        ],
-      }
-    }
     if (sec.id === 'danger')
       return {
         ...sec,

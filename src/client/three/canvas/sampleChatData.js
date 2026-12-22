@@ -117,14 +117,6 @@ DATA.chat = {
   ],
 }
 
-DATA.fallbackChat = [
-  { t: 'user', text: 'Pick up where we left off on “{title}”.' },
-  {
-    t: 'assistant',
-    text: 'Sure. This is a sample conversation in the Three.js recreation, so there is nothing more to see here. Type a message below to add to it.',
-  },
-]
-
 DATA.replies = [
   {
     re: /\b(hi|hello|hey)\b/i,
@@ -148,54 +140,7 @@ DATA.replies = [
   },
 ]
 
-DATA.defaultReply =
-  'Got it. This page is a Three.js recreation of the UI, so there is no model behind this box. You said: “{text}”'
-
-DATA.env = {
-  place: 'This computer',
-  project: 'zodagent',
-  path: '~/Documents/zod',
-  branch: 'new-zod/canvas-stage',
-}
-
-DATA.context = {
-  used: '23% used',
-  limit: '234.7K / 1M',
-  bar: [
-    [0, 50, '#3b82f6'],
-    [50, 12, '#f97316'],
-    [62, 8, '#10b981'],
-    [70, 6, '#f59e0b'],
-    [76, 12, '#8c8a84'],
-  ],
-  rows: [
-    ['Messages', '178.7K', '17.9%', '#3b82f6', 1],
-    ['MCP tools', '15.5K', '1.6%', '#f97316', 1],
-    ['System tools', '15K', '1.5%', '#10b981', 0],
-    ['System prompt', '10.4K', '1.0%', '#f59e0b', 0],
-    ['MCP server instructions', '3.2K', '0.3%', '#8c8a84', 1],
-  ],
-  dim: [
-    ['Autocompact buffer', '33K', '3.3%', '#6a6965'],
-    ['Free space', '732.3K', '73.2%', '#2b2b29'],
-  ],
-  deferred: [
-    ['MCP tools (deferred)', '338.5K', '—', '#6a6965'],
-    ['System tools (deferred)', '25.3K', '—', '#6a6965'],
-  ],
-  drops: [
-    [
-      'mcp',
-      'MCP tools',
-      '384',
-      [
-        ['supabase', '32'],
-        ['figma', '47'],
-        ['apollo', '105'],
-      ],
-    ],
-  ],
-}
+;('Got it. This page is a Three.js recreation of the UI, so there is no model behind this box. You said: “{text}”')
 
 DATA.connectors = [
   ['A', 'Apollo'],
