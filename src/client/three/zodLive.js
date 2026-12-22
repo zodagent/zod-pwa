@@ -256,9 +256,6 @@ export function createLive({
     applyUpdate: () => json('/api/updater/apply', {}),
     todos: async () => [], // the model keeps no to-do list any more
     workspace: () => json('/api/workspace'),
-    workspaceTree: (path) => json(`/api/workspace/tree?path=${encodeURIComponent(path || '.')}`),
-    workspaceFind: (q) => json(`/api/workspace/find?q=${encodeURIComponent(q)}`),
-    workspaceFile: (path) => json(`/api/workspace/file?path=${encodeURIComponent(path)}`),
     browseFolders: (path) => json(`/api/workspace/browse?path=${encodeURIComponent(path || '')}`),
     terminalStop: (id) => json('/api/terminal/stop', { id }),
     folders: () => json('/flow/zod/routines'),

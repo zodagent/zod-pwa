@@ -113,7 +113,7 @@ export function createChatRunner({
   fetchImpl = (url, init = undefined) => fetch(url, init),
   agent = null,
 }) {
-  const zodTool = createZodTools({ files })
+  const zodTool = createZodTools({ files, status: agent?.status })
   /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. */
   const journal = async (runId, line) => {
     const path = `journal/${runId}.md`

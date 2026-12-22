@@ -61,3 +61,59 @@ describe('a long chat is summarised before it is sent', () => {
     expect(failed).toBe(messages)
   })
 })
+
+describe('zod_status', () => {
+  test('reports the app, models, daemon, extension, routines and connectors, and one part on its own', async () => {
+    const { createStatus } = await import('../../src/client/runtime/browser-hub/status.js')
+    const files = createFileStore(memoryAdapter())
+    await files.write('memory/a.md', '# a')
+    await files.write('chats/c.md', '# c')
+    const link = {
+      paired: () => true,
+      status: async () => ({
+        running: true,
+        paired: true,
+        version: '0.8.0',
+        port: 8786,
+        paused: false,
+        extension: { connected: true, version: '1.17.0' },
+      }),
+      api: async () => ({ tasks: [{ name: 'tabs', running: true }] }),
+    }
+    const status = createStatus({
+      link,
+      files,
+      version: '4.0.0',
+      updater: { status: () => ({ state: 'idle', info: null }) },
+      routines: {
+        list: async () => [
+          { id: 'tabs', on: true, when: 'every 30m', last: 'ok 2026-12-23' },
+          { id: 'old', on: false, when: '', last: 'never run' },
+        ],
+      },
+      connectors: {
+        list: async () => ({
+          servers: [
+            { id: 'memory', status: 'connected', tools: [{}, {}] },
+            { id: 'bad', status: 'failed', error: 'npx missing' },
+          ],
+        }),
+      },
+      getSettings: () => ({ llmBaseUrl: 'https://p.test/v1', llmModel: 'm1', yolo: true }),
+      getKey: (k) => (k === 'llmApiKey' ? 'k-key-key-key-key' : ''),
+    })
+    const all = await status('all')
+    expect(all.app).toMatchObject({ version: '4.0.0', mode: 'auto (runs without asking)', chats: 1 })
+    expect(all.model.chatModel).toMatchObject({ ready: true, model: 'm1' })
+    expect(all.model.decisionModel.ready).toBe(false)
+    expect(all.daemon).toMatchObject({ running: true, paired: true, version: '0.8.0' })
+    expect(all.extension).toEqual({ connected: true, version: '1.17.0' })
+    expect(all.routines).toMatchObject({ total: 2, on: 1, runningNow: ['tabs'] })
+    expect(all.connectors.connected).toEqual([{ id: 'memory', tools: 2 }])
+    expect(all.connectors.notConnected[0]).toMatchObject({ id: 'bad', error: 'npx missing' })
+    expect(all.memory.notes).toBe(1)
+    expect(Object.keys(await status('daemon'))).toEqual(['daemon'])
+    const run = createZodTools({ files, status })
+    expect((await run('zod_status', { part: 'extension' }))[1]).toContain('1.17.0')
+  })
+})

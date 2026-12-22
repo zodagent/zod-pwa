@@ -13,7 +13,14 @@ const fn = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
 })
 
+import { STATUS_PARTS } from './status.js'
+
 export const ZOD_TOOLS = [
+  fn(
+    'zod_status',
+    "How Zod stands right now: the app and its mode, the linked chat and decision models, whether the daemon is running and paired, whether Chrome's extension is connected, every routine (on, running now, last run), the connectors, and the notes kept. Use it before saying something is or is not working.",
+    { part: { type: 'string', enum: STATUS_PARTS, description: 'One part, or all (the default).' } },
+  ),
   fn(
     'memory_remember',
     'Keep a short note for later chats: a preference, a fact about the person, a decision. name is a short title.',
@@ -36,11 +43,12 @@ export const ZOD_TOOLS = [
 const NAMES = new Set(ZOD_TOOLS.map((t) => t.function.name))
 export const isZodTool = (name) => NAMES.has(name)
 /** Tools that only read. */
-export const ZOD_SAFE = new Set(['memory_recall', 'chats_search'])
+export const ZOD_SAFE = new Set(['zod_status', 'memory_recall', 'chats_search'])
 
 const MAX_NOTE = 2000
 
-export function createZodTools({ files }) {
+/** @param {{ files: any, status?: (part?: string) => Promise<object> }} o */
+export function createZodTools({ files, status = async (_part) => ({}) }) {
   async function remember({ name, note }) {
     const id = slug(name)
     if (!id || !String(note || '').trim()) return [false, 'a name and a note are needed']
@@ -80,7 +88,14 @@ export function createZodTools({ files }) {
     }
     return [true, hits.length ? hits.join('\n') : 'no earlier chat mentions that']
   }
-  const table = { memory_remember: remember, memory_recall: recall, memory_forget: forget, chats_search: searchChats }
+  const zodStatus = async ({ part }) => [true, JSON.stringify(await status(part || 'all'), null, 1)]
+  const table = {
+    zod_status: zodStatus,
+    memory_remember: remember,
+    memory_recall: recall,
+    memory_forget: forget,
+    chats_search: searchChats,
+  }
   /** Runs one tool: [ok, words]. */
   return async (name, args) => table[name](args || {})
 }

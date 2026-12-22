@@ -9,6 +9,7 @@ import { createI18n } from './i18n.js'
 import { createMake } from './make.js'
 import { createCompleter, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
+import { createStatus } from './status.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
 import { createUpdater } from './updates.js'
 import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
@@ -76,16 +77,26 @@ export function createBrowserHub({
   const refresh = async () => (settingsCache = await readSettings())
   const link = createDaemonLink({ store: secretStore, fetchImpl })
   const routines = createRoutines({ files, link })
+  const connectors = createConnectors({ link })
+  const status = createStatus({
+    link,
+    routines,
+    connectors,
+    updater,
+    files,
+    getSettings: () => settingsCache,
+    getKey: (k) => secretStore.get(k),
+    version,
+  })
   const runner = createChatRunner({
     files,
     getSettings: () => settingsCache,
     getKey: (k) => secretStore.get(k),
     emit,
     fetchImpl,
-    agent: { link, routineTool: routines.tool },
+    agent: { link, routineTool: routines.tool, status },
   })
 
-  const connectors = createConnectors({ link })
   const folders = createFolders({ link })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })

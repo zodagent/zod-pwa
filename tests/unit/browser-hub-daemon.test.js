@@ -317,7 +317,7 @@ describe("the chat uses the daemon's tools", () => {
     await post(free.hub, '/api/chat', { runId: 'r6', prompt: 'hi' })
     await done(free.hub)
     const offered = free.provider.bodies[0].tools.map((t) => t.function.name)
-    expect(offered).toEqual(['memory_remember', 'memory_recall', 'memory_forget', 'chats_search'])
+    expect(offered).toEqual(['zod_status', 'memory_remember', 'memory_recall', 'memory_forget', 'chats_search'])
 
     const picky = world({
       turns: [

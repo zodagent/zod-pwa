@@ -17,6 +17,9 @@ const SAFE = new Set([
   'shell_read',
   'shell_list',
   'routine_list',
+  'zod_status',
+  'web_fetch',
+  'web_search',
   'memory_recall',
   'chats_search',
 ])
