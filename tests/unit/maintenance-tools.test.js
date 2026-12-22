@@ -118,6 +118,7 @@ test('a script can read and change the bell, search, list connectors, favourite 
 
 test('the agent can reach the desktop picture and the Git backup, and says so plainly when the wallpaper library is not running', async () => {
   const { setDesktopPicture, bindDesktopWallpaper } = await import('../../src/server/desktop/desktop-bridge.js')
+  bindDesktopWallpaper(null) // another test file in this process may have bound it already: the order of files differs between checkouts
   await expect(setDesktopPicture('https://example.test/a.png')).rejects.toThrow('not running')
   const seen = []
   bindDesktopWallpaper(async (url) => {
