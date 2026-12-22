@@ -62,23 +62,9 @@ export function createBenchmark({ decision, fetchImpl }) {
     for (const [ask, history, want, last] of CASES) {
       const state = { objective: ask, history, last: last ? { ...last, text: '' } : null }
       const t = Date.now()
-      let choice = ''
-      try {
-        const res = await fetchImpl(`${cfg.base}/decisions`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
-          body: JSON.stringify({
-            model: cfg.model,
-            state: JSON.stringify(state),
-            questions: { next: questionsFor(TOOLS, history.length > 0).next },
-          }),
-        })
-        if (res.ok) choice = (await res.json())?.answers?.next?.choice || ''
-        else if (cases400(res.status))
-          return { ok: false, error: 'This model does not take typed decision questions (the provider answered 400).' }
-      } catch (e) {
-        return { ok: false, error: `Could not reach the decision model: ${String(e?.message || e).slice(0, 120)}` }
-      }
+      const got = await choiceFor(fetchImpl, cfg, state, history)
+      if (got.error) return { ok: false, error: got.error }
+      const choice = got.choice
       times.push(Date.now() - t)
       if (!choice) unusable++
       else if (choice === want) right++
@@ -94,6 +80,26 @@ export function createBenchmark({ decision, fetchImpl }) {
       p50: pct(times, 50),
       p95: pct(times, 95),
     }
+  }
+}
+/** The model's choice for one case: { choice } ('' when it gave none) or { error } when the model cannot be used at all. */
+async function choiceFor(fetchImpl, cfg, state, history) {
+  try {
+    const res = await fetchImpl(`${cfg.base}/decisions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
+      body: JSON.stringify({
+        model: cfg.model,
+        state: JSON.stringify(state),
+        questions: { next: questionsFor(TOOLS, { did: history.length > 0 }).next },
+      }),
+    })
+    if (res.ok) return { choice: (await res.json())?.answers?.next?.choice || '' }
+    if (cases400(res.status))
+      return { error: 'This model does not take typed decision questions (the provider answered 400).' }
+    return { choice: '' }
+  } catch (e) {
+    return { error: `Could not reach the decision model: ${String(e?.message || e).slice(0, 120)}` }
   }
 }
 const cases400 = (s) => s === 400 || s === 404 || s === 422

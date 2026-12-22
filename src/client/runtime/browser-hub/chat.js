@@ -5,8 +5,9 @@
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
-import { compressMessages } from './compress.js'
-import { createDecider } from './decide.js'
+import { compressMessages, windowFor } from './compress.js'
+import { createDecider, ruleFlag } from './decide.js'
+import { createHarness } from './harness.js'
 import { decisionOf, providerOf } from './provider.js'
 import { readTurn, whyFailed } from './stream.js'
 import { createZodTools, isZodTool, ZOD_TOOLS } from './zod-tools.js'
@@ -44,11 +45,22 @@ export function createChatRunner({
   retryMs = 1500,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
-  /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. */
-  const journal = async (runId, line) => {
-    const path = `journal/${runId}.md`
-    const old = (await files.read(path)) || ''
-    await files.write(path, `${old}${new Date().toISOString().slice(0, 19)} ${line}\n`.slice(-20000))
+  /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. Writes to one chat queue up, so parallel steps lose no line. */
+  const queue = new Map()
+  const journal = (runId, line) => {
+    const next = (queue.get(runId) || Promise.resolve()).then(async () => {
+      const path = `journal/${runId}.md`
+      const old = (await files.read(path)) || ''
+      await files.write(
+        path,
+        `${old}${new Date().toISOString().slice(0, 19)} ${String(line).replace(/\s*\n\s*/g, ' ')}\n`.slice(-20000),
+      )
+    })
+    queue.set(
+      runId,
+      next.catch(() => {}),
+    )
+    return next
   }
   const journalOf = async (runId) =>
     ((await files.read(`journal/${runId}.md`)) || '')
@@ -113,15 +125,41 @@ export function createChatRunner({
     return true
   }
 
-  /** Whether a call may go ahead: '' to go on, or the reason it may not (blocked in Settings, or the person said no). */
-  async function gate({ runId, mid, settings, signal }, call, args) {
-    const risk = call.name === 'routine_list' ? 'safe' : isRoutineTool(call.name) ? 'change' : riskOf(call.name, args)
-    const perm = permissionFor(risk, settings)
-    if (perm === 'deny') return 'this kind of action is blocked in Settings > You and the agent'
-    if (perm === 'ask' && !(await approve(runId, mid, `Allow ${describeCall(call.name, args)}?`))) {
-      return signal.aborted ? 'the run was stopped' : 'the person did not allow it'
-    }
+  /** Why the decision model doubts a change ('' when it is clearly fine): used in Auto mode, where nobody else looks at it. */
+  async function doubt(st, call, args) {
+    const g = await st.decider.gate(
+      { name: call.name, args },
+      st.gateState || { objective: '', history: [] },
+      st.signal,
+    )
+    return g.verdict === 'ask' ? g.why : ''
+  }
+
+  /**
+   * Whether a call may go ahead: '' to go on, or the reason it may not (blocked in Settings, or the person said no). A call that touches secrets or can destroy
+   * data always asks (rules, before any model). In Auto mode the decision model judges each change first and sends a doubtful one to the person.
+   */
+  async function gate(st, call, args) {
+    const [perm, warn] = await permission(st, call, args)
+    if (perm === 'deny') return 'this kind of action is blocked in Settings > Chat and agent'
+    if (
+      perm === 'ask' &&
+      !(await approve(st.runId, st.mid, `Allow ${describeCall(call.name, args)}?${warn ? ` (${warn})` : ''}`))
+    )
+      return st.signal.aborted ? 'the run was stopped' : 'the person did not allow it'
     return ''
+  }
+
+  /** [allow | ask | deny, what to warn the person about]. */
+  async function permission(st, call, args) {
+    const flagged = ruleFlag(call.name, args)
+    let risk = call.name === 'routine_list' ? 'safe' : isRoutineTool(call.name) ? 'change' : riskOf(call.name, args)
+    if (flagged && risk === 'safe') risk = 'change'
+    const perm = permissionFor(risk, st.settings)
+    if (perm !== 'allow') return [perm, flagged]
+    if (flagged) return ['ask', flagged]
+    const warn = risk === 'change' && st.decider ? await doubt(st, call, args) : ''
+    return warn ? ['ask', warn] : ['allow', '']
   }
 
   /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
@@ -216,7 +254,7 @@ export function createChatRunner({
     const system = { role: 'system', content: systemFor(settings, tools) }
     const messages = await compressMessages({
       messages: [system, ...historyOf(run)],
-      window: Number(settings.contextWindow) || undefined,
+      window: Number(settings.contextWindow) || (await windowFor({ base, model }, fetchImpl)),
       summarize: (text) => summarise({ base, model, key }, text, ctl.signal),
     })
     const decider = tools.length ? deciderFor(settings) : null
@@ -392,116 +430,12 @@ export function createChatRunner({
     return createDecider({ baseUrl: d.base, model: d.model, apiKey: d.key, fetchImpl })
   }
 
-  /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). */
-  async function speak(st, provider, messages, brief) {
-    const ask = brief ? [...messages, { role: 'system', content: brief }] : messages
-    const { res } = await requestTurn(st, provider, ask, [])
-    let first = true
-    await readTurn(res, {
-      onText: (t) => {
-        st.start()
-        const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
-        first = false
-        st.text += out
-        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
-      },
-      onThink: (t) => {
-        st.start()
-        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
-      },
-    })
-  }
-
-  /** The arguments of a tool the decision model chose, written by the chat model (it is made to call exactly that tool). */
-  async function writeArgs(st, provider, messages, tool) {
-    const forced = { type: 'function', function: { name: tool.function.name } }
-    const { res } = await requestTurn(st, provider, messages, [tool], forced)
-    const turn = await readTurn(res, { onText: () => {}, onThink: () => {} })
-    try {
-      return JSON.parse(turn.calls.find((c) => c.name === tool.function.name)?.args || '{}') || {}
-    } catch {
-      return {}
-    }
-  }
-
-  /**
-   * The decision harness: each cycle the decision model chooses the step (a tool, an answer, ask the person) and judges done / stuck / needs the person
-   * (decide.js); the chat model only writes words and any arguments the decision model could not read off the request. Approvals are the same gate.
-   * Without a usable decision the run goes on as a plain tool-calling conversation.
-   */
-  async function converseDecided(st, provider, messages, tools, decider) {
-    const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
-    const history = await journalOf(st.runId) // what earlier turns of this chat already did
-    const before = history.length
-    let last = null
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const d = await decideStep(st, decider, { objective, history, last, did: history.length > before }, tools)
-      if (!d) return converse(st, provider, messages, tools)
-      if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
-      const tool = tools.find((t) => t.function.name === d.name)
-      const args = d.args || (await writeArgs(st, provider, messages, tool))
-      const calls = [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
-        id: `call_${step}_${i}`,
-        name: c.name,
-        args: JSON.stringify(c.args),
-      }))
-      last = await runCalls(st, messages, calls, history)
-    }
-    return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
-  }
-
-  /** Whether a tool only looks and needs no arguments, so it may run beside another. */
-  const readsOnly = (tools) => (name) => {
-    const t = tools.find((x) => x.function.name === name)
-    return !!t && riskOf(name) === 'safe' && !(t.function.parameters?.required || []).length
-  }
-
-  /** What the steps of this turn returned, to put under the brief of a report: the claim "done" comes with its evidence. */
-  const withEvidence = (brief, steps) =>
-    steps.length
-      ? `${brief}\nWhat the steps returned (cite it, do not invent more):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
-      : brief
-
-  /** One cycle's tool calls, side by side (the looking ones need no approval): they are answered together in the transcript. Returns the last result. */
-  async function runCalls(st, messages, calls, history) {
-    messages.push({
-      role: 'assistant',
-      content: null,
-      tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args } })),
-    })
-    const outs = await Promise.all(calls.map((c) => useTool(st, c)))
-    let last = null
-    calls.forEach((c, i) => {
-      messages.push({ role: 'tool', tool_call_id: c.id, content: outs[i] })
-      const ok = !outs[i].startsWith('Error: ')
-      history.push({
-        gist: `${c.name} ${clip(c.args, 80)} -> ${ok ? 'ok' : 'failed'}: ${clip(outs[i].replace(/\s+/g, ' '), 100)}`,
-      })
-      last = { ok, text: clip(outs[i], 300) }
-    })
-    if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
-    return last
-  }
-
-  /** The decision model's choice for this cycle (null when it gave none); the same step four times in a row is reported instead of run again. */
-  async function decideStep(st, decider, state, tools) {
-    let d = null
-    try {
-      d = await decider.decide(state, tools, st.signal, readsOnly(tools))
-    } catch (e) {
-      if (st.signal.aborted) throw e
-    }
-    const h = state.history
-    const repeated = h.length >= 4 && h.slice(-4).every((x) => x.gist === h.at(-1).gist)
-    if (repeated && d?.op === 'call')
-      return { op: 'answer', brief: 'The same step succeeded several times. Say what it returned and what is left.' }
-    return d
-  }
-
   async function finish(runId, run) {
     await save(run)
     emit(runId, { kind: 'done', runId })
   }
+
+  const { converseDecided } = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
 
   return {
     running: () => [...active.keys()],

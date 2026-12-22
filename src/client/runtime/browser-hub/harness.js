@@ -1,0 +1,190 @@
+// The decision harness: the loop in which a decision model chooses each step and the chat model only writes words (and the arguments a decision model cannot
+// read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
+import { riskOf } from './agent-tools.js'
+import { fromOutside } from './decide.js'
+import { readTurn } from './stream.js'
+
+const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
+const MAX_STEPS = 12
+
+/** The chat as plain text, so a provider that rejects tool calls without a tool list still takes it when words are asked for. */
+export function flatten(messages) {
+  return messages.map((m) => {
+    if (m.role === 'tool') return { role: 'user', content: `[a tool returned]\n${m.content}` }
+    if (m.tool_calls)
+      return {
+        role: 'assistant',
+        content:
+          `${m.content || ''}[called ${m.tool_calls.map((c) => `${c.function.name} ${clip(c.function.arguments, 200)}`).join('; ')}]`.trim(),
+      }
+    return m
+  })
+}
+
+export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid }) {
+  /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
+  function showDecision(st, text, ok = true) {
+    const id = rid('d')
+    const run = {
+      id,
+      name: 'decision',
+      status: 'running',
+      args: { decision: text },
+      startedAt: Date.now(),
+      at: st.text.length,
+    }
+    st.start()
+    emit(st.runId, { kind: 'tool_start', runId: st.runId, mid: st.mid, run })
+    const patch = { status: ok ? 'success' : 'error', result: clip(text, 400), durationMs: 0 }
+    emit(st.runId, { kind: 'tool_end', runId: st.runId, mid: st.mid, rid: id, patch })
+    st.toolRuns.push({ id, name: 'decision', status: patch.status, args: run.args, result: patch.result, at: run.at })
+  }
+
+  /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). */
+  async function speak(st, provider, messages, brief) {
+    const ask = flatten(brief ? [...messages, { role: 'system', content: brief }] : messages)
+    const { res } = await requestTurn(st, provider, ask, [])
+    let first = true
+    await readTurn(res, {
+      onText: (t) => {
+        st.start()
+        const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
+        first = false
+        st.text += out
+        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
+      },
+      onThink: (t) => {
+        st.start()
+        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+      },
+    })
+  }
+
+  /** The arguments of a tool the decision model chose, written by the chat model (made to call exactly that tool); null when it cannot. */
+  async function writeArgs(st, provider, messages, tool) {
+    try {
+      const forced = { type: 'function', function: { name: tool.function.name } }
+      const { res } = await requestTurn(st, provider, messages, [tool], forced)
+      const turn = await readTurn(res, { onText: () => {}, onThink: () => {} })
+      return JSON.parse(turn.calls.find((c) => c.name === tool.function.name)?.args || '{}') || {}
+    } catch (e) {
+      if (st.signal.aborted) throw e
+      return null
+    }
+  }
+
+  /** Whether a tool only looks and needs no arguments, so it may run beside another. */
+  const readsOnly = (tools) => (name) => {
+    const t = tools.find((x) => x.function.name === name)
+    return !!t && riskOf(name) === 'safe' && !(t.function.parameters?.required || []).length
+  }
+
+  /** What the steps of this turn returned, to put under the brief of a report: the claim "done" comes with its evidence. */
+  const withEvidence = (brief, steps) =>
+    steps.length
+      ? `${brief}\nWhat the steps returned (cite it, do not invent more):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
+      : brief
+
+  /** One cycle's tool calls, side by side (the looking ones need no approval). Returns the last result. */
+  async function runCalls(st, messages, calls, history) {
+    messages.push({
+      role: 'assistant',
+      content: null,
+      tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args } })),
+    })
+    const outs = await Promise.all(calls.map((c) => useTool(st, c)))
+    let last = null
+    calls.forEach((c, i) => {
+      messages.push({ role: 'tool', tool_call_id: c.id, content: outs[i] })
+      const ok = !outs[i].startsWith('Error: ')
+      history.push({
+        gist: `${c.name} ${clip(c.args, 80)} -> ${ok ? 'ok' : 'failed'}: ${clip(outs[i].replace(/\s+/g, ' '), 100)}`,
+      })
+      last = { ok, text: clip(outs[i], 300), outside: fromOutside(c.name) }
+    })
+    if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+    return last
+  }
+
+  /** The decision model's choice for this cycle; null (and why, to the person) when it gave none. The same step four times in a row is reported, not run again. */
+  async function decideStep(st, decider, state, tools) {
+    let d = null
+    try {
+      d = await decider.decide(state, tools, st.signal, readsOnly(tools))
+    } catch (e) {
+      if (st.signal.aborted) throw e
+      showDecision(
+        st,
+        `The decision model could not decide (${clip(String(e?.message || e), 120)}): the chat model decides this turn`,
+        false,
+      )
+      return null
+    }
+    if (!d) {
+      showDecision(st, 'The decision model gave no usable answer: the chat model decides this turn', false)
+      return null
+    }
+    const h = state.history
+    const repeated = h.length >= 4 && h.slice(-4).every((x) => x.gist === h.at(-1).gist)
+    if (repeated && d.op === 'call')
+      return {
+        op: 'answer',
+        why: 'the same step four times',
+        brief: 'The same step succeeded several times. Say what it returned and what is left.',
+      }
+    return d
+  }
+
+  /** The calls of one decision: its tool with arguments (the decision model's or the chat model's) and the looks beside it. A string means the arguments could not be formed: what to say. */
+  async function callsOf(st, provider, messages, tools, d, step) {
+    const tool = tools.find((t) => t.function.name === d.name)
+    const args = d.args || (await writeArgs(st, provider, messages, tool))
+    if (!args)
+      return `You could not form the arguments for ${d.name}. Say what you need to know, and ask the person for it.`
+    return [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
+      id: `call_${step}_${i}`,
+      name: c.name,
+      args: JSON.stringify(c.args),
+    }))
+  }
+
+  const choiceText = (d) =>
+    d.op === 'call' ? `Chose ${d.name}` : d.op === 'ask' ? 'Chose to ask you' : 'Chose to answer'
+
+  /** The recent conversation before the latest request, so a follow-up ("yes, that one") has what it refers to. */
+  const conversationOf = (messages) => {
+    const talk = messages.filter(
+      (m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim(),
+    )
+    return talk.slice(0, -1).map((m) => ({ role: m.role, text: m.content }))
+  }
+
+  /**
+   * Each cycle the decision model chooses the step (a tool, an answer, ask the person) and judges done / stuck / needs the person (decide.js). Without a
+   * usable decision the run goes on as a plain tool-calling conversation, and the person is told so.
+   */
+  async function converseDecided(st, provider, messages, tools, decider) {
+    const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
+    const conversation = conversationOf(messages)
+    const history = await journalOf(st.runId) // what earlier turns of this chat already did
+    const before = history.length
+    Object.assign(st, { gateState: { objective, history }, decider }) // the call gate judges a change in this context
+    const mode = st.settings.yolo ? 'auto: runs without asking' : 'ask first'
+    let last = null
+    let recalled = false
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
+      const d = await decideStep(st, decider, state, tools)
+      if (!d) return converse(st, provider, messages, tools)
+      showDecision(st, `${choiceText(d)}: ${d.why || ''}`.trim())
+      if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
+      const calls = await callsOf(st, provider, messages, tools, d, step)
+      if (typeof calls === 'string') return speak(st, provider, messages, calls)
+      recalled ||= calls.some((c) => c.name === 'memory_recall')
+      last = await runCalls(st, messages, calls, history)
+    }
+    return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
+  }
+
+  return { converseDecided }
+}

@@ -51,3 +51,22 @@ export async function compressMessages({ messages, window = DEFAULT_WINDOW, summ
     ...messages.slice(cut),
   ]
 }
+
+const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.|10\.)/
+const sizes = new Map() // address -> { at, byModel }
+
+/** The model's context window in tokens: what the provider's list says (OpenRouter does), else a cautious number for a local server, else the default. */
+export async function windowFor({ base, model }, fetchImpl) {
+  try {
+    let hit = sizes.get(base)
+    if (!hit || Date.now() - hit.at > 3600000) {
+      const r = await fetchImpl(`${base}/models`)
+      const list = r.ok ? (await r.json()).data || [] : []
+      hit = { at: Date.now(), byModel: new Map(list.map((m) => [m.id, Number(m.context_length) || 0])) }
+      sizes.set(base, hit)
+    }
+    const n = hit.byModel.get(model)
+    if (n > 0) return n
+  } catch {}
+  return LOCAL.test(base) ? 8000 : DEFAULT_WINDOW
+}
