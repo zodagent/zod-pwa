@@ -1,43 +1,100 @@
+<div align="center">
+
 # Zod
 
-Zod is a local-first agent workspace that runs **in your browser**: chat, search and settings in one app, installed from the page as a web app. There is no server and no account. Your chats and settings are files kept in your browser, and the chat goes straight from your browser to the model provider you link.
+**The open source AI agent workspace that runs in your browser.**<br>
+No server. No account. Bring any model: OpenRouter, OpenAI, Ollama, LM Studio.
 
-**Open it:** https://zodagent.github.io/zod-pwa/ &nbsp;·&nbsp; [zodagent.com](https://www.zodagent.com)
+[![MIT license](https://img.shields.io/github/license/zodagent/zod-pwa?color=3d7de0)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/zodagent/zod-pwa/ci.yml?label=checks)](https://github.com/zodagent/zod-pwa/actions)
+[![Stars](https://img.shields.io/github/stars/zodagent/zod-pwa?style=flat&color=e8b84a)](https://github.com/zodagent/zod-pwa/stargazers)
+[![Daemon](https://img.shields.io/github/v/release/zodagent/zod-daemon?label=daemon&color=3fb97a)](https://github.com/zodagent/zod-daemon/releases)
 
-## What runs where
+### [**▶ Try it now**](https://zodagent.github.io/zod-pwa/) &nbsp;·&nbsp; [Website](https://www.zodagent.com) &nbsp;·&nbsp; [Docs](https://www.zodagent.com/resources/docs) &nbsp;·&nbsp; [Download the daemon](https://www.zodagent.com/resources/download)
+
+<a href="https://zodagent.github.io/zod-pwa/"><img src="docs/images/home.webp" alt="Zod: a chat with an agent on a blue camper van wallpaper" width="860"></a>
+
+</div>
+
+Zod is a local-first alternative to a hosted AI chat app. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
+
+## Why it is different
+
+- **A decision model drives the agent.** Most agents let one chat model both think and act. In Zod a small *decision model* ([Jev](https://openrouter.ai/docs/guides/community/jev) on the Decisions API) chooses every next step from a closed list, with probabilities, and a *writing model* only writes the words. Fewer wild tool calls, a visible "Decided: …" line for every step, and cheaper steps. No decision model set? The chat model decides, as in any agent.
+- **Safe by construction.** Anything that changes something asks first. In Auto mode a second check judges each change (safe, risk, on task) and doubtful ones still ask you. Text from web pages, files and commands is treated as data, never as orders.
+- **Nothing to host.** No server, no sign-in. Hosted on GitHub Pages; it also installs as an app from the browser.
+- **Small on purpose.** The goal is the smallest thing that works, so the project removes code as often as it adds it. See [CONTRIBUTING](.github/CONTRIBUTING.md).
+
+## What you can do
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/chat-allow.webp" alt="The agent asks before it acts"><br><b>Asks before it acts.</b> Every step shows as a line you can read; changes wait for your Allow.</td>
+<td width="50%"><img src="docs/images/routines.webp" alt="Routines that run on a schedule"><br><b>Routines.</b> Say it in a sentence; it runs on a timetable, even with the page closed (daemon).</td>
+</tr>
+<tr>
+<td><img src="docs/images/connectors.webp" alt="Connectors"><br><b>Connectors.</b> Add any MCP server through the daemon and the agent can use it.</td>
+<td><img src="docs/images/search.webp" alt="Search everything"><br><b>One search bar</b> across your chats, notes and settings.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/settings-theme.webp" alt="Themes and wallpapers"><br><b>Yours to shape.</b> Themes, wallpapers, languages (right-to-left too), and a backup you keep in a folder you choose.</td>
+</tr>
+</table>
+
+Also: background agents that look things up while you carry on, notes the agent keeps between chats, web search and page reading (with the daemon), and a status tool that tells the agent (and you) what is connected and running.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  you((You)) --> app["Zod app<br/>(this repo, in your browser)"]
+  app -- your key --> model["Your model provider"]
+  app <-- "pair once" --> daemon["Daemon (Go, MIT)<br/>files, terminal, routines, MCP"]
+  daemon <--> ext["Chrome extension (MIT)<br/>your own Chrome"]
+```
 
 | Part | What it is | Repository |
 |---|---|---|
-| **The app** (this repository) | the web app, a static site on GitHub Pages | open source (MIT) |
-| **The daemon** | a small Go program: browser tools, files and a terminal, scheduled routines, an MCP server, Docker | [zod-daemon](https://github.com/zodagent/zod-daemon) (MIT) |
+| **The app** | the web app, a static site on GitHub Pages | this repository (MIT) |
+| **The daemon** | one small Go program: browser tools, files, a terminal, scheduled routines, an MCP server, Docker | [zod-daemon](https://github.com/zodagent/zod-daemon) (MIT) |
 | **The Chrome extension** | the agent's hands in your own Chrome | [zod-browser-extension](https://github.com/zodagent/zod-browser-extension) (MIT) |
 
-The app on its own can chat with any OpenAI-compatible model (OpenRouter, OpenAI, Ollama, LM Studio and others) using a key you paste in Settings. The key stays in this browser. Whatever needs a computer (files, a shell, controlling Chrome, routines, connectors) belongs to the daemon, and the app says so where it is not available.
+The app works alone. Whatever needs a computer (files, a shell, Chrome, routines, connectors, backup to a folder) belongs to the daemon, and the app says so where it is missing.
 
-A browser asks the provider directly, so the provider has to allow requests from web pages: OpenRouter does; for a local model such as Ollama set `OLLAMA_ORIGINS` to this site's address.
+## Quick start
+
+1. **Open** https://zodagent.github.io/zod-pwa/ (use the install icon in Chrome or Edge to keep it as an app).
+2. **Link a model** in *Settings → Models*: a free [OpenRouter](https://openrouter.ai/keys) key works, or any OpenAI-compatible address such as Ollama or LM Studio. Optionally pick a *decision model* there too.
+3. **Optional, for the full thing:** install the daemon and the extension, then pair once.
+
+   ```bash
+   curl -fsSL https://github.com/zodagent/zod-daemon/releases/latest/download/install.sh | sh
+   zod-daemon open      # opens the app already paired
+   ```
+
+   Windows: `irm https://github.com/zodagent/zod-daemon/releases/latest/download/install.ps1 | iex`
+
+A browser asks the provider directly, so the provider has to allow requests from web pages. OpenRouter does; for a local model such as Ollama set `OLLAMA_ORIGINS` to this site's address.
 
 ## Run it yourself
 
 ```bash
 bun install
 bun run dev        # builds the site and serves it on http://127.0.0.1:8790
+bun run check      # lint, size/safety/type ratchets, knip, then the unit tests
 ```
 
 `bun run build` writes the static site to `dist/`, which is what GitHub Pages serves.
 
-## Checks
+## Contribute
 
-```bash
-bun run check      # lint, the size, safety and type ratchets, knip
-bun run test
-```
+Zod is open source under the [MIT license](LICENSE), and the best pull request **removes** something. Look for [good first issues](https://github.com/zodagent/zod-pwa/labels/good%20first%20issue), read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md), and ask anything in [Discussions](https://github.com/zodagent/zod-pwa/discussions). Report security problems as in [SECURITY](.github/SECURITY.md). Third-party material is listed in [THIRD_PARTY](THIRD_PARTY.md).
+
+If Zod is useful to you, a ⭐ helps other people find it.
+
+[![Star History Chart](https://api.star-history.com/svg?repos=zodagent/zod-pwa&type=Date)](https://star-history.com/#zodagent/zod-pwa&Date)
 
 ## Layout
 
-- `src/client/` the app: one three.js canvas, its screens, and `runtime/browser-hub/` (the files API in IndexedDB, the chat run, the chat socket) that answers the page's own requests
-- `src/shared/` code the app shares (chat markdown, schedules, shortcuts, the logger)
-- `buildScripts/` the build, a static server and the ratchets
-
-## Contributing and license
-
-Zod is open source under the [MIT license](LICENSE). The aim is the smallest thing that works: pull requests that remove code, steps or screens are as welcome as fixes. Read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md); report security problems as in [SECURITY](.github/SECURITY.md). Third-party material is listed in [THIRD_PARTY](THIRD_PARTY.md).
+- `src/client/runtime/browser-hub/`: answers the page's own requests in the browser: files (IndexedDB), the chat run, the decision harness, settings, backup.
+- `src/client/three/`: the screens (one canvas). `src/shared/`: code both share. `buildScripts/`: the build, a static server and the ratchets.
