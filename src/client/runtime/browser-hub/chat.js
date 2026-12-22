@@ -5,13 +5,17 @@
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
+import { compressMessages } from './compress.js'
 import { createDecider } from './decide.js'
 import { decisionOf, providerOf } from './provider.js'
+import { createZodTools, isZodTool, ZOD_TOOLS } from './zod-tools.js'
 
 const SYSTEM =
   "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. You have no tools unless they are listed with this request: without them you cannot open files, run commands, use the browser or run routines, and if asked for those you say they need the Zod daemon on their computer and give this link: [Install the Zod daemon](https://www.zodagent.com/resources/download). Once installed they pair it in Settings."
 const SYSTEM_TOOLS =
   "\n\nYou can use tools through the Zod daemon on the person's own computer: their Chrome (browser_*), their files (fs_*), a shell (shell_*) and routines (routine_*). Look before you act: call browser_snapshot before clicking or typing in a page, and list a folder before writing into it. Say in a few words what you are about to do. If a browser tool says Chrome is not connected, tell the person to install the Zod Chrome extension: [Install the extension](https://www.zodagent.com/resources/download). The person is asked before anything that changes something. If a tool fails, say so plainly and try another way or ask."
+const SYSTEM_MEMORY =
+  '\n\nYou can keep short notes between chats (memory_remember) and look them up (memory_recall); use them for what the person asks you to remember, and look before answering anything about their preferences. chats_search looks through earlier chats.'
 const SYSTEM_PLAN =
   '\n\nThe person is in Plan mode: do not act. Describe, step by step, what you would do and what you would need.'
 const MAX_STEPS = 12
@@ -109,6 +113,19 @@ export function createChatRunner({
   fetchImpl = (url, init = undefined) => fetch(url, init),
   agent = null,
 }) {
+  const zodTool = createZodTools({ files })
+  /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. */
+  const journal = async (runId, line) => {
+    const path = `journal/${runId}.md`
+    const old = (await files.read(path)) || ''
+    await files.write(path, `${old}${new Date().toISOString().slice(0, 19)} ${line}\n`.slice(-20000))
+  }
+  const journalOf = async (runId) =>
+    ((await files.read(`journal/${runId}.md`)) || '')
+      .split('\n')
+      .filter(Boolean)
+      .slice(-6)
+      .map((l) => ({ gist: l.slice(20) }))
   const active = new Map() // runId -> AbortController
   const pending = new Map() // confirmation id -> { resolve, runId }
 
@@ -198,11 +215,19 @@ export function createChatRunner({
       }
       emit(runId, { kind: 'tool_end', runId, mid, rid: id, patch })
       ctx.toolRuns.push({ id, name: call.name, status: patch.status, args, result: patch.result, at: row.at })
+      void journal(
+        runId,
+        `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(args), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,
+      )
       return ok ? clip(said, RESULT_KEEP) : `Error: ${said}`
     }
     const blocked = await gate(ctx, call, args)
     if (blocked) return end(false, blocked)
     try {
+      if (isZodTool(call.name)) {
+        const [ok, words] = await zodTool(call.name, args)
+        return end(ok, words)
+      }
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
       const r = await agent.link.call(call.name, args)
       return end(
@@ -217,12 +242,16 @@ export function createChatRunner({
 
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
   async function toolsFor(settings) {
-    if (!agent?.link.paired() || settings.planMode) return []
+    if (settings.planMode) return []
+    if (!agent?.link.paired()) return ZOD_TOOLS
     const mcp = await agent.link.tools()
-    return mcp.length ? [...openAiTools(mcp), ...ROUTINE_TOOLS] : []
+    return mcp.length ? [...openAiTools(mcp), ...ROUTINE_TOOLS, ...ZOD_TOOLS] : ZOD_TOOLS
   }
   const systemFor = (settings, tools) =>
-    SYSTEM + (tools.length ? SYSTEM_TOOLS : '') + (settings.planMode && agent?.link.paired() ? SYSTEM_PLAN : '')
+    SYSTEM +
+    SYSTEM_MEMORY +
+    (agent?.link.paired() && tools.length > ZOD_TOOLS.length ? SYSTEM_TOOLS : '') +
+    (settings.planMode && agent?.link.paired() ? SYSTEM_PLAN : '')
   const historyOf = (run) =>
     run.messages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim() && !m.error)
@@ -254,10 +283,38 @@ export function createChatRunner({
     }
 
     const tools = await toolsFor(settings)
-    const messages = [{ role: 'system', content: systemFor(settings, tools) }, ...historyOf(run)]
+    const system = { role: 'system', content: systemFor(settings, tools) }
+    const messages = await compressMessages({
+      messages: [system, ...historyOf(run)],
+      window: Number(settings.contextWindow) || undefined,
+      summarize: (text) => summarise({ base, model, key }, text, ctl.signal),
+    })
     const decider = tools.length ? deciderFor(settings) : null
     await respond(newState(runId, ctl, settings), run, { base, model, key }, messages, tools, decider)
     return finish(runId, run)
+  }
+
+  /** One plain, non-streamed answer from the chat model: the summary of the older part of a long chat. */
+  async function summarise({ base, model, key }, text, signal) {
+    const res = await fetchImpl(`${base}/chat/completions`, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Summarise this earlier part of a chat in under 300 words: what the person wants, what was decided, what was done (tools used and what they returned), and anything still open. Plain sentences, no preamble.',
+          },
+          { role: 'user', content: text },
+        ],
+      }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return (await res.json())?.choices?.[0]?.message?.content || ''
   }
 
   /** The model's turn of a run: its reply (with the steps it took) goes into the chat; a failure is said in words. */
@@ -435,10 +492,11 @@ export function createChatRunner({
    */
   async function converseDecided(st, provider, messages, tools, decider) {
     const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
-    const history = []
+    const history = await journalOf(st.runId) // what earlier turns of this chat already did
+    const before = history.length
     let last = null
     for (let step = 0; step < MAX_STEPS; step++) {
-      const d = await decideStep(st, decider, { objective, history, last, did: history.length > 0 }, tools)
+      const d = await decideStep(st, decider, { objective, history, last, did: history.length > before }, tools)
       if (!d) return converse(st, provider, messages, tools)
       if (d.op !== 'call') return speak(st, provider, messages, d.brief)
       const tool = tools.find((t) => t.function.name === d.name)

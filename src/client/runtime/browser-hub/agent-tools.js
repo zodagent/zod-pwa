@@ -17,6 +17,8 @@ const SAFE = new Set([
   'shell_read',
   'shell_list',
   'routine_list',
+  'memory_recall',
+  'chats_search',
 ])
 
 /** 'safe' (looks only) or 'change' (acts, saves, runs, deletes). Looking at history and bookmarks is safe; changing them is not. */

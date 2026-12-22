@@ -311,12 +311,13 @@ describe("the chat uses the daemon's tools", () => {
     expect(block.events.find((e) => e.event.kind === 'tool_end').event.patch.result).toContain('blocked')
   })
 
-  test('without a paired daemon there are no tools; a model that refuses tools answers without them; Stop ends a waiting approval', async () => {
+  test('without a paired daemon only Zods own tools (memory) are offered, no daemon ones; a model that refuses tools answers without them; Stop ends a waiting approval', async () => {
     const free = world({ turns: [[say('hi')]], paired: false })
     await link(free.hub)
     await post(free.hub, '/api/chat', { runId: 'r6', prompt: 'hi' })
     await done(free.hub)
-    expect(free.provider.bodies[0].tools).toBeUndefined()
+    const offered = free.provider.bodies[0].tools.map((t) => t.function.name)
+    expect(offered).toEqual(['memory_remember', 'memory_recall', 'memory_forget', 'chats_search'])
 
     const picky = world({
       turns: [
