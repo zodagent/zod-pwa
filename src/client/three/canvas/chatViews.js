@@ -8,6 +8,7 @@ import { plain } from './chatAsk.js'
 import { context } from './chatContext.js'
 import { headline, hintLine, listLines } from './chatMin.js'
 import { clip, note, start } from './chatSay.js'
+import { installHint } from './daemonNeeded.js'
 import { text } from './drawPrimitives.js'
 import { inlineField } from './inlineField.js'
 import { CX } from './mainLayout.js'
@@ -218,6 +219,7 @@ function routines(_b, X, c, width) {
       w,
       [
         { label: 'A routine is something I do on my own, on a timetable or when you ask.', dim: true },
+        ...installHint('Routines that run while this page is closed'),
         {
           label: 'New routine',
           on: true,

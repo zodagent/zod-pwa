@@ -1,6 +1,7 @@
 // Connectors (other MCP servers the person adds): the Zod daemon starts and speaks to them, so the browser only lists, connects and disconnects them
 // through the daemon's admin API. Their tools then come to the chat as daemon tools named <connector>__<tool>.
-const NEEDS_DAEMON = 'Connectors run on the Zod daemon: install it from the download page and pair it in Settings.'
+const NEEDS_DAEMON =
+  'Connectors run on the Zod daemon. Install it from https://www.zodagent.com/resources/download and pair it in Settings.'
 
 export function createConnectors({ link }) {
   const ask = async (method, path, body) => {

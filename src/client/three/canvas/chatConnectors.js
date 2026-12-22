@@ -3,6 +3,7 @@
 import { plain } from './chatAsk.js'
 import { hintLine, listLines } from './chatMin.js'
 import { note, start } from './chatSay.js'
+import { installHint } from './daemonNeeded.js'
 import { rect, text } from './drawPrimitives.js'
 import { hit } from './hitRegions.js'
 import { CX } from './mainLayout.js'
@@ -43,6 +44,7 @@ function connectors(_b, X, c, width) {
       yy,
       w,
       [
+        ...installHint('Connectors'),
         {
           label: 'Add a connector',
           on: true,

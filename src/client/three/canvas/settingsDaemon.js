@@ -1,6 +1,8 @@
 // Settings > Your browser > the Zod daemon: its download, and Start / Pause / Resume / Restart / Quit through the app's own server (/api/daemon).
 // The app talks to the daemon with the daemon's own token; the page never sees it.
+
 import { toast } from './chatActions.js'
+import { openDownload } from './daemonNeeded.js'
 
 const say = (j) => {
   if (!j.running) return j.installed ? 'The daemon is installed but not running.' : 'The daemon is not installed.'
@@ -50,10 +52,10 @@ const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: ()
 export const daemonRows = () => [
   {
     t: 'button',
-    l: 'Download the daemon',
+    l: 'Install the desktop daemon',
     d: 'A small open-source program that gives Zod and any MCP client your browser tools, with a command line. One command installs it.',
-    label: 'Open download',
-    fn: () => window.open('https://github.com/zodagent/zod-daemon#install', '_blank', 'noopener'),
+    label: 'Open the download page',
+    fn: openDownload,
   },
   {
     t: 'button',

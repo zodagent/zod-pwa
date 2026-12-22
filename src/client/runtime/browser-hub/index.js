@@ -16,7 +16,11 @@ import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
 export const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
 
 const json = (body, status = 200) => ({ status, json: body })
-const NOT_HERE = { ok: false, error: 'not available in the browser version: it needs the Zod daemon on a computer' }
+const NOT_HERE = {
+  ok: false,
+  error:
+    'This needs the Zod daemon on your computer. Install it from https://www.zodagent.com/resources/download, then pair it in Settings.',
+}
 const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
 
 export function createBrowserHub({
