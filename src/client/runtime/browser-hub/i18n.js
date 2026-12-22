@@ -22,7 +22,7 @@ export function parseDict(text) {
 }
 
 /** only a translation that is a short plain string for one of the labels that were asked for is kept */
-export function accept(asked, got) {
+function accept(asked, got) {
   const out = {}
   for (const k of asked) {
     const v = got[k]

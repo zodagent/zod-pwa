@@ -9,7 +9,6 @@
 // capabilities, as in routine_run) and receives the run's `input`. Pure: no files, no registry.
 import { parseSchedule } from './schedule.js'
 
-const MAX_SOURCE_CHARS = 20_000
 export const ROUTINE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
 // "when — what": an em dash (or an en dash, or a spaced hyphen) between the two
@@ -45,22 +44,3 @@ export const routineBody = (source) =>
     .replace(/;+$/, '')}\n)(input)`
 
 /** What is wrong with a routine file (its header or its code), or '' when it can be kept. Parsed, not run. */
-/** Languages a routine can be written in, by file extension: JavaScript runs in Zod's sandbox, the others as ordinary programs. */
-export const ROUTINE_EXT = ['js', 'py', 'sh', 'ts']
-
-export function routineProblem(source, ext = 'js') {
-  if (typeof source !== 'string' || !source.trim()) return 'the routine is empty'
-  if (source.length > MAX_SOURCE_CHARS)
-    return `the routine is ${source.length} characters; keep it under ${MAX_SOURCE_CHARS}`
-  const head = parseHeader(source)
-  if (head.error) return head.error
-  if (ext !== 'js') return '' // a program in another language is the host's to run; it is only checked when it runs
-  try {
-    // Parse, do not merely compile: under Bun `new vm.Script` accepts text that is not JavaScript. The source is scanned AS THE SANDBOX
-    // WRAPS IT, so what is kept is exactly what will run.
-    new Bun.Transpiler({ loader: 'js' }).scan(`(async function (zod, input) { 'use strict'\n${routineBody(source)}\n})`)
-    return ''
-  } catch (e) {
-    return `the routine does not compile: ${String(e?.message || e).slice(0, 160)}`
-  }
-}

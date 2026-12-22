@@ -2,13 +2,13 @@
 // with a button to the download page, until a daemon is paired. The state is asked of the hub once in a while.
 import { dirty } from './appState.js'
 
-export const DOWNLOAD_URL = 'https://www.zodagent.com/resources/download'
+const DOWNLOAD_URL = 'https://www.zodagent.com/resources/download'
 export const openDownload = () => window.open(DOWNLOAD_URL, '_blank', 'noopener')
 
 const S = { paired: null, ext: null, t: 0 }
 
 /** Whether a daemon is paired: true, false, or null while it is not known yet. */
-export function daemonPaired() {
+function daemonPaired() {
   if (!S.t || performance.now() - S.t > 15000) {
     S.t = performance.now() || 1
     fetch('/api/daemon')

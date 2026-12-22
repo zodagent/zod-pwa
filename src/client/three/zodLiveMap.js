@@ -279,66 +279,6 @@ export function updateView(s) {
   }
 }
 
-// ── activity: what the agent did in this chat, by kind of work (the old details panel's "steps") ─────────────────────────────────
-// a tool is known by its name (routine_run) or, in a saved chat, by the label it was shown with (Run_a_script, Plan)
-const KINDS = [
-  [/^mcp_/, 'Connectors'],
-  [/^(files_|look_at_files|read_a_file|write_a_file)/i, 'Files'],
-  [/^(script_|plan$|run_a_script|planning)/i, 'Plans'],
-  [/^(terminal_|run_a_command)/i, 'Terminal'],
-  [
-    /^(browser_|open_a_page|read_the_page|find_on_the_page|wait_for_the_page|go_to_a_page|list_browser_tabs|run_code_in_the_page)/i,
-    'Browser',
-  ],
-  [/^(web_|read_a_web_page|read_web_pages|search_the_web)/i, 'Web'],
-]
-/** The kind of work a tool name stands for. */
-function kindOfTool(name) {
-  const n = String(name || '')
-  for (const [re, label] of KINDS) if (re.test(n)) return label
-  const head = n.split('_')[0]
-  return head ? head.charAt(0).toUpperCase() + head.slice(1) : 'Tools'
-}
-/** "850ms", "4.2s", "2m 5s". */
-export function fmtMs(ms) {
-  const n = Math.round(Number(ms) || 0)
-  if (n < 1000) return `${n}ms`
-  if (n < 60000) return `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '')}s`
-  return `${Math.floor(n / 60000)}m ${Math.round((n % 60000) / 1000)}s`
-}
-/** `msgs` as the page keeps them (each reply has `tools`). Returns { steps, failed, totalMs, rows } with one row per kind, busiest first. */
-export function activityFrom(msgs) {
-  const by = new Map()
-  let steps = 0
-  let failed = 0
-  let totalMs = 0
-  for (const m of msgs || [])
-    for (const r of m.tools || []) {
-      const kind = kindOfTool(r.args?.tool || r.name)
-      const ms = Number(r.durationMs) || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0)
-      const bad = r.status === 'error'
-      const e = by.get(kind) || { kind, n: 0, failed: 0, ms: [] }
-      e.n++
-      if (bad) e.failed++
-      if (ms) e.ms.push(ms)
-      by.set(kind, e)
-      steps++
-      if (bad) failed++
-      totalMs += ms
-    }
-  const rows = [...by.values()]
-    .sort((a, b) => b.n - a.n)
-    .map((e) => ({
-      kind: e.kind,
-      n: e.n,
-      failed: e.failed,
-      pct: Math.round((e.n / (steps || 1)) * 100),
-      avgMs: e.ms.length ? e.ms.reduce((t, x) => t + x, 0) / e.ms.length : 0,
-      maxMs: e.ms.length ? Math.max(...e.ms) : 0,
-    }))
-  return { steps, failed, totalMs, rows }
-}
-
 // ── notifications: the bell's list, as the server keeps it ───────────────────────────────────────────────────────────────────────
 const LEVEL = { error: 'bad', warning: 'warn', success: 'ok', info: 'info' }
 /** `items` is `notifications.items` of the saved document (or of a state_patch). Newest first. */
@@ -362,9 +302,3 @@ export function notesFromItems(items) {
 }
 
 // ── the agent's to-do list for a chat, and what it changed in the work folder ─────────────────────────────────────────────────────────
-/** "2 of 5", and the share done for a thin bar. */
-export function todoProgress(list) {
-  const items = Array.isArray(list) ? list : []
-  const done = items.filter((t) => t?.status === 'done' || t?.status === 'completed').length
-  return { done, total: items.length, label: `${done} of ${items.length}` }
-}

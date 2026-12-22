@@ -30,7 +30,7 @@ function withExtensionHelp(name, r) {
 }
 
 /** What the person is told when the model did not answer (the server's wording). */
-export function whyFailed(e, base) {
+function whyFailed(e, base) {
   const m = String(e?.message || e || '')
   if (e?.name === 'AbortError') return 'it was stopped'
   if (/Failed to fetch|NetworkError|Load failed/i.test(m))

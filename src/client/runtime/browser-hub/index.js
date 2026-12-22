@@ -14,7 +14,7 @@ import { createUpdater } from './updates.js'
 import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
 
 /** The paths the page sends to its hub (the same pattern runtime/hub.js uses). */
-export const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
+const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
 
 const json = (body, status = 200) => ({ status, json: body })
 const NOT_HERE = {
@@ -359,7 +359,7 @@ class HubSocket {
   removeEventListener() {}
 }
 
-export async function installBrowserHub(win = window) {
+async function installBrowserHub(win = window) {
   if (win.__zodBrowserHub) return win.__zodBrowserHub
   const real = win.fetch.bind(win)
   let version = '0.0.0'

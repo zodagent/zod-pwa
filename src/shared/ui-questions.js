@@ -19,7 +19,7 @@ const strip = (words) =>
     .replace(/[.?!]+\s*$/, '')
 
 /** The sections of a request: "head: a, b, c" segments between semicolons or new lines; without them, one section (its head the part before a colon). */
-export function sectionsOf(words) {
+function sectionsOf(words) {
   const segs = strip(words)
     .split(/;|\n/)
     .map((x) => x.trim())
@@ -38,12 +38,6 @@ export function sectionsOf(words) {
   const sections = segs.map(cut).filter((s) => s.chunks.length)
   let n = 0
   return sections.map((s) => ({ ...s, chunks: s.chunks.slice(0, Math.max(0, MAX + 3 - n++ * 0)) })).slice(0, 6)
-}
-
-/** The title a request gives: what comes before the colon of a one-section request, else a plain one. */
-export function titleOf(words, fallback = 'A few questions') {
-  const s = sectionsOf(words)
-  return s.length === 1 && s[0].head ? cap(s[0].head) : fallback
 }
 
 const dataTitle = (words) =>
@@ -130,7 +124,7 @@ function fieldOf(group, type, label) {
  * which view. Round 'types': what kind of answer each question takes. `o.only`: 'form' or 'data'. `o.state`: the work so far (the harness) in place of
  * the person's sentence; `o.about`: what to look for in it.
  */
-export function uiQuestion(words, model, o = {}) {
+function uiQuestion(words, model, o = {}) {
   const about = o.about || 'the request',
     q = {}
   if (o.step === 'panels') {
@@ -188,7 +182,7 @@ export function uiQuestion(words, model, o = {}) {
 }
 
 /** The spec for a data view from the decision model's choices (null when the source is not in the catalog). */
-export function specFromAnswers(answers = {}, only, words = '') {
+function specFromAnswers(answers = {}, only, words = '') {
   if ((only || answers.kind?.choice) !== 'data') return null
   return validateSpec({
     kind: 'data',

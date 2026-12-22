@@ -23,7 +23,7 @@ const RETRY = /\b(429|500|502|503|504)\b/
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** The questions of one cycle. The options of `next` are the tools on offer, so the model can only pick what exists. */
-export function questionsFor(tools, did) {
+function questionsFor(tools, did) {
   const criteria = {}
   for (const t of tools.slice(0, 200)) criteria[t.function.name] = clip(t.function.description || t.function.name, 160)
   Object.assign(criteria, CONTROL)

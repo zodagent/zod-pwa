@@ -1,10 +1,10 @@
 // The wallpaper library's list, the same way the previous version made it: every picture of the public repository not-ayan/storage (under main/),
 // in one fixed shuffled order (seeded by the repository's tree id) so a page means the same pictures every time.
 export const WALL_TREE = 'https://api.github.com/repos/not-ayan/storage/git/trees/main?recursive=1'
-export const WALL_RAW = 'https://raw.githubusercontent.com/not-ayan/storage/main/'
+const WALL_RAW = 'https://raw.githubusercontent.com/not-ayan/storage/main/'
 export const WALL_SAMPLE = 'https://wallwidgy.vercel.app/api/wallpapers?count=10'
 
-export function shuffled(list, seed) {
+function shuffled(list, seed) {
   let s = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
   const rnd = () => {
     s = (s + 0x6d2b79f5) >>> 0

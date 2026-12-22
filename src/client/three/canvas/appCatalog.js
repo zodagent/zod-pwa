@@ -231,77 +231,19 @@ V.persist = () => {
   }, 350)
 }
 
-const dayMs = 86400000
-const nowTs = Date.now()
-
-if (!st.inst) st.inst = { filesystem: true, fetch: true, git: true }
+if (!st.inst) st.inst = {}
 
 if (!st.cnPol) st.cnPol = {}
 
 if (!st.custom) st.custom = []
 
-if (!st.routines)
-  st.routines = ZD.builtin.map((b, i) => ({
-    id: b.id,
-    title: b.title,
-    goal: b.goal,
-    mode: b.mode,
-    time: b.time || '',
-    weekday: b.weekday,
-    script: b.script,
-    on: i < 5,
-    builtin: true,
-    grants: [],
-  }))
+if (!st.routines) st.routines = [] // the real ones come from the daemon (liveRoutines)
 
-if (!st.runs) {
-  st.runs = []
-  const sched = st.routines.filter((r) => r.on)
-  let n = 0
-  for (let d = 12; d >= 0; d--)
-    sched.forEach((r, _i) => {
-      const dt = new Date(nowTs - d * dayMs),
-        wd = dt.getDay()
-      if (r.mode === 'weekly' && wd !== (r.weekday == null ? 1 : r.weekday)) return
-      if (r.mode === 'weekdays' && (wd === 0 || wd === 6)) return
-      if (r.mode === 'manual') return
-      dt.setHours(+(r.time || '9:00').split(':')[0], +(r.time || '9:00').split(':')[1] || 0, 0, 0)
-      if (dt.getTime() > nowTs) return
-      const bad = n++ % 11 === 7
-      st.runs.push({
-        id: `run${n}`,
-        rid: r.id,
-        title: r.title,
-        t: dt.getTime(),
-        status: bad ? 'failed' : 'ok',
-        ms: 400 + ((n * 137) % 2200),
-        result: bad
-          ? 'Connector “Slack” is not connected.'
-          : {
-              'builtin-briefing': 'Nothing needs you this morning.',
-              'builtin-health': 'Zod is healthy.',
-              'builtin-connectors': 'Every connector is connected.',
-              'builtin-routine-doctor': 'Every routine is running well.',
-              'builtin-weekly-review': '41 chats, 6 routines (5 run with no model).',
-            }[r.id] || 'Done.',
-        calls: ['records_find', 'routine_list'].slice(0, 1 + (n % 3)),
-      })
-    })
-  st.runs.sort((a, b) => b.t - a.t)
-}
+if (!st.runs) st.runs = []
 
 if (!st.pol) st.pol = {}
 
-if (!st.todos)
-  st.todos = {
-    c0: [
-      { t: 'Read the project and check git status', d: true },
-      { t: 'Run the checks you pick', d: true },
-      { t: 'Build the project', d: false },
-      { t: 'Choose where to deploy', d: false },
-      { t: 'Clean up old build folders', d: false },
-    ],
-  }
+if (!st.todos) st.todos = {}
 
 Object.assign(st, {
   cnTab: 'Installed',

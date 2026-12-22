@@ -6,8 +6,8 @@ import { libraryFromTree, WALL_SAMPLE, WALL_TREE } from '../../../shared/wallpap
 
 const PROXY = 'https://wsrv.nl/'
 const via = (url, w, q, out) => `${PROXY}?url=${encodeURIComponent(url)}&w=${w}&output=${out}&q=${q}`
-export const previewOf = (url) => via(url, 360, 70, 'webp')
-export const screenOf = (url) => via(url, 2560, 88, 'webp')
+const previewOf = (url) => via(url, 360, 70, 'webp')
+const screenOf = (url) => via(url, 2560, 88, 'webp')
 
 const STALE_MS = 7 * 24 * 60 * 60 * 1000
 const PARTIAL_MS = 10 * 60 * 1000

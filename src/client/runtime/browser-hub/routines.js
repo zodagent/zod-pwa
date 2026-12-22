@@ -7,7 +7,7 @@ const NEEDS_DAEMON =
   'Routines run on the Zod daemon. Pair this app with it in Settings > Your browser (zod-daemon open).'
 
 /** What the daemon runs for a routine: the routine's function, with `zod.<group>.<name>(args)` calling the daemon's tools (browser_tabs, fs_read, ...). */
-export function daemonScript(source) {
+function daemonScript(source) {
   return `import { tool, log } from 'zod-daemon'
 const zod = new Proxy({}, { get: (_t, group) => (group === 'call' ? tool : new Proxy({}, { get: (_g, name) => (args = {}) => tool(\`\${String(group)}_\${String(name)}\`, args) })) })
 async function __routine(input) {
@@ -19,7 +19,7 @@ log(typeof __result === 'string' ? __result : JSON.stringify(__result ?? null))
 }
 
 /** What is wrong with a routine file, or ''. The code is parsed (not run) the way the daemon will wrap it. */
-export function problemWith(source) {
+function problemWith(source) {
   if (typeof source !== 'string' || !source.trim()) return 'the routine is empty'
   if (source.length > 20000) return 'the routine is longer than 20,000 characters'
   const head = parseHeader(source)
