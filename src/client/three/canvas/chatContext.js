@@ -168,7 +168,7 @@ export function context(_b, X, c, width) {
           color: LIVE && !st.linked ? '#e5534b' : undefined,
           fn: () => G.chatPanel('settings', 'provider'),
         },
-        { label: `Decides: ${decide || 'the model above'}`, fn: () => G.chatPanel('settings', 'decision') },
+        { label: `Decides: ${decide || 'the model above'}`, fn: () => G.chatPanel('settings', 'provider') },
         ...(info.branch && (info.added || info.removed || info.files)
           ? [
               {

@@ -323,7 +323,7 @@ export function setSchema() {
           d: 'The model name your provider serves, for example openrouter/free.',
           key: 'llmModel',
           ph: 'openrouter/free',
-          show: () => st.linked && !modelChoices().length, // with the provider's list, the choice below replaces this field
+          show: () => !modelChoices().length, // with the provider's list, the choice below replaces this field
         },
         {
           t: 'select',
@@ -341,7 +341,7 @@ export function setSchema() {
             S.llmModel = v
             V.persist()
           },
-          show: () => st.linked && modelChoices().length > 0,
+          show: () => modelChoices().length > 0,
         },
         {
           t: 'toggle',
@@ -440,7 +440,7 @@ export function setSchema() {
         },
         {
           t: 'select',
-          l: 'Model',
+          l: 'Decision model',
           d: 'Decisions models first, then the rest. Type to search or enter your own.',
           get opts() {
             return modelChoices('decision')
@@ -454,7 +454,7 @@ export function setSchema() {
             S.decisionModel = v
             V.persist()
           },
-          show: () => decOn() && modelChoices('decision').length > 0,
+          show: () => modelChoices('decision').length > 0,
         },
         {
           t: 'button',
@@ -499,5 +499,21 @@ export function setSchema() {
       ],
     },
   ]
+  // one page for both models: the chat model, then the decision model under its own heading
+  const prov = secs.find((x) => x.id === 'provider'),
+    dec = secs.find((x) => x.id === 'decision')
+  if (prov && dec) {
+    prov.title = 'Models'
+    prov.desc =
+      'The chat model writes the words and programs; the decision model chooses what Zod does next. Pick each from its list or type a name.'
+    prov.tag = `${prov.tag} ${dec.tag}`
+    prov.rows = /** @type {any} */ ([
+      { t: 'sub', l: 'Chat model' },
+      ...prov.rows,
+      { t: 'sub', l: 'Decision model' },
+      ...dec.rows,
+    ])
+    secs.splice(secs.indexOf(dec), 1)
+  }
   return LIVE ? liveSetSecs(secs) : secs
 }
