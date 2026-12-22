@@ -4,7 +4,7 @@ import { dirty, st } from './appState.js'
 import { toast } from './chatActions.js'
 import { openDownload } from './daemonNeeded.js'
 import { confirmAct } from './settingsNetwork.js'
-import { V } from './shared.js'
+import { G, V } from './shared.js'
 
 const B = { v: null, t: 0, busy: '', dirs: [], dt: 0, dsig: '' }
 const GREEN = '#4ec27a'
@@ -131,6 +131,24 @@ export function backupRows() {
           key: 'backupFolder',
           ph: '~/Zod backup',
         },
+    ...(v?.paired
+      ? [
+          {
+            t: 'button',
+            l: 'Browse folders',
+            d: 'Look through the folders on this computer, open sub-folders, go back up, and choose one.',
+            label: 'Browse',
+            fn: () =>
+              G.browseFor?.('the backup', (path, home) => {
+                st.settings.backupFolder = home && path.startsWith(home) ? `~${path.slice(home.length)}` : path
+                V.persist()
+                toast(`Backups will go to ${st.settings.backupFolder}.`, null, 'success')
+                void load(true)
+                G.chatPanel('settings', 'backup')
+              }),
+          },
+        ]
+      : []),
     {
       t: 'button',
       l: 'Back up now',

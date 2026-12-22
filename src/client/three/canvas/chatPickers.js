@@ -8,18 +8,16 @@ import { headline, hintLine, listLines } from './chatMin.js'
 import { note } from './chatSay.js'
 import { folderLabel } from './composerPicks.js'
 import { installHint } from './daemonNeeded.js'
-import { text } from './drawPrimitives.js'
 import { shortModel } from './hitRegions.js'
 import { inlineField } from './inlineField.js'
 import { modelChoices } from './modelList.js'
-import { MONO } from './renderCore.js'
 import { G, V } from './shared.js'
 
 const base = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || String(p)
 const tidy = (p, home) => (home && String(p).startsWith(home) ? `~${String(p).slice(home.length)}` : String(p))
 
 /* ---------- the folder ---------- */
-const F = { data: null, loading: false, q: '', failed: false }
+const F = { data: null, loading: false, q: '', failed: false, pick: null }
 
 function look(path) {
   F.loading = true
@@ -41,6 +39,24 @@ function look(path) {
   )
 }
 
+/** Open the folder browser to choose a folder for something else (a backup): `fn(path, home)` gets the one chosen. */
+function browseFor(label, fn) {
+  Object.assign(F, { pick: { label, fn }, data: null, failed: false, q: '' })
+  look('')
+  G.chatPanel('folder')
+}
+G.browseFor = browseFor
+
+/** The path as clickable parts: each part goes to the folder up to it. */
+function crumbs(path) {
+  const sep = path.includes('\\') && !path.includes('/') ? '\\' : '/'
+  const parts = path.split(/[\\/]/).filter(Boolean)
+  return parts.map((name, i) => ({
+    name,
+    to: (sep === '/' ? '/' : '') + parts.slice(0, i + 1).join(sep) + (i === 0 && sep === '\\' ? sep : ''),
+  }))
+}
+
 function use(p) {
   projUse(p)
   V.persist()
@@ -56,10 +72,47 @@ function folder(_b, X, c, width) {
       here = j ? base(j.path) : '',
       dirs = j ? (j.dirs || []).filter((d) => !F.q || d.toLowerCase().includes(F.q.toLowerCase())) : [],
       has = st.proj || st.settings.workFolder
+    const pick = F.pick
     let yy =
-      y + headline(x, y, w, has ? `Working in ${folderLabel()}` : 'Working in no folder', has ? '#3fb97a' : '#55534e')
-    yy += hintLine(x, yy, w, [{ label: 'I can read and change files only inside this folder.', dim: true }], 'fpi')
-    if (has)
+      y +
+      headline(
+        x,
+        y,
+        w,
+        pick ? `Choose a folder for ${pick.label}` : has ? `Working in ${folderLabel()}` : 'Working in no folder',
+        pick || has ? '#3fb97a' : '#55534e',
+      )
+    yy += hintLine(
+      x,
+      yy,
+      w,
+      [
+        {
+          label: pick
+            ? 'Open a folder to look inside it, then use the one you want.'
+            : 'I can read and change files only inside this folder.',
+          dim: true,
+        },
+      ],
+      'fpi',
+    )
+    if (pick)
+      yy += hintLine(
+        x,
+        yy,
+        w,
+        [
+          {
+            label: 'Cancel',
+            fn: () => {
+              F.pick = null
+              dirty()
+            },
+          },
+        ],
+        'fpx',
+      )
+    if (has && !pick)
       yy += hintLine(
         x,
         yy,
@@ -79,7 +132,7 @@ function folder(_b, X, c, width) {
         'fpn',
       )
     yy += 6
-    if (st.projects.length)
+    if (st.projects.length && !pick)
       yy += listLines(
         x,
         yy,
@@ -116,14 +169,31 @@ function folder(_b, X, c, width) {
       )
       return yy - y
     }
-    text(tidy(j.path, j.home), x + 4, yy + 10, { size: 15, weight: 500, fam: MONO, color: '#d3d1cb', nb: 1 })
-    yy += 28
     yy += hintLine(
       x,
       yy,
       w,
       [
-        { label: `Use ${here}`, on: true, fn: () => projAdd(j.path) },
+        { label: '/', fn: () => look('/') },
+        ...crumbs(j.path).map((c) => ({ label: `${c.name} ›`, fn: () => look(c.to) })),
+      ],
+      'fpc',
+    )
+    yy += hintLine(
+      x,
+      yy,
+      w,
+      [
+        {
+          label: `Use ${here}`,
+          on: true,
+          fn: () => {
+            if (!pick) return projAdd(j.path)
+            F.pick = null
+            pick.fn(j.path, j.home)
+          },
+        },
+        { label: '~ Home', fn: () => look('') },
         ...(j.parent ? [{ label: '↑ Parent', fn: () => look(j.parent) }] : []),
         { label: F.q ? `${dirs.length} folders with “${F.q}”` : `${(j.dirs || []).length} folders here`, dim: true },
       ],
