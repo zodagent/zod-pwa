@@ -4,8 +4,9 @@ import { dirty, st } from './appState.js'
 import { toast } from './chatActions.js'
 import { openDownload } from './daemonNeeded.js'
 import { confirmAct } from './settingsNetwork.js'
+import { V } from './shared.js'
 
-const B = { v: null, t: 0, busy: '' }
+const B = { v: null, t: 0, busy: '', dirs: [], dt: 0, dsig: '' }
 const GREEN = '#4ec27a'
 const AMBER = '#d99a1f'
 
@@ -29,6 +30,30 @@ async function load(force) {
   dirty()
 }
 
+/** The sub-folders of a path, as the daemon lists them, written as ~/… when they are under the home folder. */
+async function dirsAt(path) {
+  try {
+    const r = await (await fetch(`/api/workspace/browse?path=${encodeURIComponent(path)}`)).json()
+    const tidy = (p) => (r.home && p.startsWith(r.home) ? `~${p.slice(r.home.length)}` : p)
+    return r.ok ? (r.dirs || []).map((d) => tidy(`${r.path.replace(/\/$/, '')}/${d}`)) : []
+  } catch {
+    return []
+  }
+}
+
+/** The folders to pick from: those in the home folder and in the folder above the one typed. */
+async function loadDirs() {
+  const typed = String(st.settings.backupFolder || '').trim()
+  const sig = `${typed}|${B.v?.paired}`
+  if (!B.v?.paired || (B.dsig === sig && performance.now() - B.dt < 15000)) return
+  B.dsig = sig
+  B.dt = performance.now() || 1
+  const parent = typed.replace(/[\\/][^\\/]*$/, '')
+  const lists = await Promise.all([dirsAt(''), parent && parent !== typed ? dirsAt(parent) : []])
+  B.dirs = [...new Set(lists.flat())].sort()
+  dirty()
+}
+
 async function act(name, path, done) {
   if (B.busy) return
   if (B.v && !B.v.paired) return toast(B.v.error || 'Backup needs the Zod daemon.', null, 'warning')
@@ -47,6 +72,7 @@ async function act(name, path, done) {
 
 export function backupRows() {
   void load()
+  void loadDirs()
   const v = B.v
   const rows = []
   if (!v) rows.push({ t: 'info', l: 'Backup', value: 'Checking…', valueColor: '#8c8a84', d: '' })
@@ -80,13 +106,31 @@ export function backupRows() {
           : 'Choose a folder below.',
     })
   rows.push(
-    {
-      t: 'input',
-      l: 'Backup folder',
-      d: 'A folder on this computer, for example ~/Zod backup (it is made if it is not there). Each backup is one file in it.',
-      key: 'backupFolder',
-      ph: '~/Zod backup',
-    },
+    v?.paired
+      ? {
+          t: 'select',
+          l: 'Backup folder',
+          d: 'Type to search the folders on this computer, or type a new path (it is made if it is not there). Each backup is one file in it.',
+          custom: true,
+          noun: 'folders',
+          key: 'backupFolder',
+          wide: true,
+          cap: 6,
+          opts: B.dirs,
+          get: () => st.settings.backupFolder || '',
+          set: (x) => {
+            st.settings.backupFolder = x
+            V.persist()
+            void load(true)
+          },
+        }
+      : {
+          t: 'input',
+          l: 'Backup folder',
+          d: 'A folder on this computer, for example ~/Zod backup.',
+          key: 'backupFolder',
+          ph: '~/Zod backup',
+        },
     {
       t: 'button',
       l: 'Back up now',

@@ -127,7 +127,7 @@ function toItem(r, key, idx) {
         field: {
           obj: draft(r, (q) => found(r, opts, now, q)),
           key: 'v',
-          placeholder: `Type to search ${opts.length} models`,
+          placeholder: `Type to search ${opts.length} ${r.noun || 'models'}`,
         },
         chips: typed
           ? [
