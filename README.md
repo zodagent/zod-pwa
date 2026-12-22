@@ -21,10 +21,27 @@ Zod is an open source, local-first alternative to a hosted AI chat app: an AI ag
 ## Why it is different
 
 - **Drawn like a game, not a web page.** The whole interface is one [three.js](https://threejs.org) canvas: the sidebar, the chat, the settings, the wallpaper (even video wallpapers) and the transitions are all drawn by a small render loop, the way a game engine draws a scene. It is unusual, it looks nothing like a typical chat app, and it stays smooth.
-- **A decision model drives the agent, so steps are fast and cheap.** Most agents let one big chat model both think and act, and pay big-model prices for every step. In Zod a small *decision model* ([Jev](https://openrouter.ai/docs/guides/community/jev) on the Decisions API) chooses every next step from a closed list, with probabilities, and the big *writing model* only writes the words. A decision is one short request: in our own benchmark it took about **0.46 s at the median** and Jev is priced at a few cents per *million* input tokens, with free output ([OpenRouter](https://openrouter.ai/docs/guides/features/decisions), the figure varies by provider). So the expensive model runs for far fewer tokens. We have not yet published a measured saving, so we do not quote one: run *Settings → Models → Test* to measure your own model. You also get a visible "Decided: …" line for every step. No decision model set? The chat model decides, as in any agent.
+- **A decision model drives the agent, so steps are fast and cheap.** Most agents let one big chat model both think and act, and pay big-model prices for every step. In Zod a small *decision model* ([Jev](https://openrouter.ai/docs/guides/community/jev) on the Decisions API) chooses every next step from a closed list, with probabilities, and the big *writing model* only writes the words. A decision is one short request: about **0.46 s at the median** in our own benchmark, and in an independent test [Jev cost 1/138 to 1/498 of a frontier chat model per decision](#benchmarks-why-a-decision-model) (with the catches listed there). So the expensive model runs for far fewer tokens. You also get a visible "Decided: …" line for every step. No decision model set? The chat model decides, as in any agent.
 - **Safe by construction.** Anything that changes something asks first. In Auto mode a second check judges each change (safe, risk, on task) and doubtful ones still ask you. Text from web pages, files and commands is treated as data, never as orders.
 - **Nothing to host.** No server, no sign-in. Hosted on GitHub Pages; it also installs as an app from the browser.
 - **Small on purpose.** The goal is the smallest thing that works, so the project removes code as often as it adds it. See [CONTRIBUTING](.github/CONTRIBUTING.md).
+
+## Benchmarks: why a decision model
+
+The decision steps of an agent are small, bounded choices, which is what a decision model like Jev is built for. These numbers are **not ours**: they come from an independent evaluation by [Vals AI](https://www.vals.ai/blogs/independent-evaluation-of-jev) (Jev 1.13, claim verification, 400 items) and from the open [jev-measured](https://github.com/WallerChen/jev-measured) reproduction.
+
+| Cost per 1,000 decisions (Vals AI) | |
+|---|---|
+| Jev | **$0.02** |
+| GPT-6 Luna | $0.10 |
+| Claude Sonnet 5.5 | $4.95 |
+| Claude Opus 5.5 | $9.64 |
+| GPT-6 Astra | $18.00 |
+
+- **Cost:** Vals AI measured Jev at about 1/138 the cost of Sonnet 5.5, 1/295 of Opus 5.5 and 1/498 of GPT-6 Astra on the same task. That is more than a 99% saving against frontier chat models. Jev's list price is $0.042 per million input tokens, with free output.
+- **Speed:** a single decision takes about 0.1 s at the model (Vals AI), and latency barely moves from 1 to 64 questions in a request (0.10 s to 0.12 s). At 32 questions Vals AI measured Jev's median at 194× lower than GPT-6 Astra's. Over the internet, from a laptop, the repository above measured 350 to 560 ms; in Zod's own benchmark a decision took about 0.46 s at the median.
+- **Accuracy:** on claim verification Jev scored 0.975, tied with GPT-6 Astra, GPT-6.1 Sol and GPT-6 Luna. On a legal-reasoning slice it came **last of twelve**. That is why Zod gives it only closed choices, fails closed on a missing or doubtful answer, and keeps a chat model for the writing and the hard thinking.
+- **The catches:** against cheap chat models the saving is far smaller (the repository measured them at only 1.4× to 1.7× Jev's cost for small models, 18× for one nano model). TypeSafe's own claim of "193.6× faster, 444.6× cheaper" is a vendor figure; Vals AI found the cost part holds up. In Zod you still pay your chat model for the words, so your total saving depends on how much of a run is decisions. Run *Settings → Models → Test* to measure your own model.
 
 ## What you can do
 
