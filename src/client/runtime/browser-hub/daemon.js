@@ -104,6 +104,10 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     discover,
     pair,
     unlink: forget,
+    /** Forget the tool list, so a connector just started shows its tools at once. */
+    dropToolCache() {
+      toolCache = null
+    },
     api,
     /** What this browser knows about the daemon: { running, paired, ... } (never throws). */
     async status() {

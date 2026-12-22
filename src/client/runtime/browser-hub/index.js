@@ -1,7 +1,9 @@
 // The browser hub: Zod with no server. The page asks '/api/...' and listens on the chat socket exactly as it does with a server; this answers
 // from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
 // needs a computer (files, shell, the browser, routines, connectors, backups) is not here: that is the daemon's job, and the page says so.
+import { createBackup } from './backup.js'
 import { createChatRunner } from './chat.js'
+import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
 import { createI18n } from './i18n.js'
 import { createMake } from './make.js'
@@ -79,6 +81,8 @@ export function createBrowserHub({
     agent: { link, routineTool: routines.tool },
   })
 
+  const backup = createBackup({ files, link })
+  const connectors = createConnectors({ link })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
   const make = createMake({
@@ -287,10 +291,16 @@ export function createBrowserHub({
         return json({ ok: true, ...(await updater.check()) })
       case '/api/updater/apply':
         return json(await updater.apply())
+      case '/api/backup/git':
+      case '/api/backup/git/link':
+      case '/api/backup/git/push':
+      case '/api/backup/git/pull':
+      case '/api/backup/git/unlink':
+        return json(await backup.route(path, body))
       case '/api/connectors':
-        return json({ ok: true, servers: [], wasOff: [] })
+        return json(await connectors.list())
       case '/api/connectors/catalog':
-        return json({ ok: true, mcp: [], apps: [] })
+        return json(await connectors.catalog())
       case '/api/workspace':
         return json({ ok: true, folder: '', name: '' })
       case '/api/schedules':
@@ -309,6 +319,8 @@ export function createBrowserHub({
       default:
         break
     }
+    const conn = /^\/api\/connectors\/([^/]+)\/(connect|disconnect)$/.exec(path)
+    if (conn && method === 'POST') return json(await connectors.op(decodeURIComponent(conn[1]), conn[2], body))
     if (path.startsWith('/api/'))
       return json(NOT_HERE, path.startsWith('/api/workspace') || path.startsWith('/api/backup') ? 200 : 404)
     return json({ ok: false, error: 'not found' }, 404)

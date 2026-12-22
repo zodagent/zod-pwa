@@ -80,6 +80,25 @@ function world({ turns = [], paired = true, decide = null } = {}) {
         paused: false,
         extension: { connected: true, version: '1.17.0' },
       })
+    if (u.pathname === '/api/daemon/connectors')
+      return Response.json({
+        ok: true,
+        servers: daemon.connected
+          ? [{ id: 'memory', name: 'Memory', status: 'connected', tools: [{ name: 'create' }] }]
+          : [],
+        catalog: [
+          {
+            id: 'memory',
+            name: 'Memory',
+            cat: 'Productivity',
+            desc: 'x',
+            transport: 'stdio',
+            added: !!daemon.connected,
+          },
+        ],
+      })
+    if (u.pathname === '/api/daemon/connectors/connect')
+      return void (daemon.connected = body.id) || Response.json({ ok: true })
     if (u.pathname === '/api/daemon/pause') return Response.json({ ok: true, paused: true })
     if (u.pathname === '/api/daemon/tasks/save') {
       daemon.saved.push(body)
