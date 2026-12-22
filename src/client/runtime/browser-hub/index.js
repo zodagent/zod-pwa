@@ -2,8 +2,11 @@
 // from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
 // needs a computer (files, shell, the browser, routines, connectors, backups) is not here: that is the daemon's job, and the page says so.
 import { createChatRunner } from './chat.js'
+import { createDaemonLink } from './daemon.js'
 import { createI18n } from './i18n.js'
-import { createCompleter, providerOf } from './provider.js'
+import { createMake } from './make.js'
+import { createCompleter, decisionOf, providerOf } from './provider.js'
+import { createRoutines } from './routines.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
 import { createUpdater } from './updates.js'
 import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
@@ -51,7 +54,10 @@ export function createBrowserHub({
   }
   const secretStore = {
     get: (k) => secrets.get?.(k) ?? secrets[k] ?? '',
-    set: (k, v) => (secrets.set ? secrets.set(k, v) : (secrets[k] = v)),
+    set: (k, v) => {
+      if (secrets.set) secrets.set(k, v)
+      else secrets[k] = v
+    },
   }
   const readSettings = async () => {
     try {
@@ -62,34 +68,113 @@ export function createBrowserHub({
   }
   let settingsCache = {}
   const refresh = async () => (settingsCache = await readSettings())
+  const link = createDaemonLink({ store: secretStore, fetchImpl })
+  const routines = createRoutines({ files, link })
   const runner = createChatRunner({
     files,
     getSettings: () => settingsCache,
     getKey: (k) => secretStore.get(k),
     emit,
     fetchImpl,
+    agent: { link, routineTool: routines.tool },
   })
 
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
+  const make = createMake({
+    complete,
+    fetchImpl,
+    settings: () => settingsCache,
+    provider: () => providerOf(settingsCache, secretStore.get('llmApiKey')),
+    decision: () => decisionOf(settingsCache, (k) => secretStore.get(k)),
+  })
   const linked = () => {
     const p = providerOf(settingsCache, secretStore.get('llmApiKey'))
     return { ready: p.ready, name: settingsCache.llmModel || 'openrouter/free', hasKey: !!p.key }
   }
 
-  async function models() {
+  /** GET /api/models: the models of the linked provider; ?for=decision lists the decision model's own address, those that answer with decisions first. */
+  async function models(search = '') {
     await refresh()
-    const base = String(settingsCache.llmBaseUrl || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
-    const key = secretStore.get('llmApiKey')
+    const forDecision = new URLSearchParams(search).get('for') === 'decision'
+    const cfg =
+      (forDecision && decisionOf(settingsCache, (k) => secretStore.get(k))) ||
+      providerOf(settingsCache, secretStore.get('llmApiKey'))
     try {
-      const r = await fetchImpl(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} })
+      const r = await fetchImpl(`${cfg.base}/models`, {
+        headers: cfg.key ? { authorization: `Bearer ${cfg.key}` } : {},
+      })
       if (!r.ok) return json({ ok: false, error: `the provider answered ${r.status}`, models: [] })
       const j = await r.json()
-      const list = (j.data || j.models || []).map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean)
-      return json({ ok: true, models: list })
+      const all = (j.data || j.models || []).map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean)
+      if (!forDecision) return json({ ok: true, models: all })
+      const own = [...(await make.decisionIds(cfg.base))]
+      return json({ ok: true, models: [...own, ...all.filter((id) => !own.includes(id))], decisions: own.length })
     } catch {
       return json({ ok: false, error: 'the provider could not be reached from this browser', models: [] })
     }
+  }
+
+  /** The terminal screen: the daemon's background commands, and stopping one. */
+  async function terminalRoute(path, body) {
+    if (!link.paired()) return json({ ok: true, enabled: false, processes: [], needs: 'pair' })
+    try {
+      if (path === '/api/terminal/stop') {
+        const r = await link.call('shell_stop', { id: String(body.id || '') })
+        return json({ ok: r.ok, ...(r.ok ? {} : { error: r.text }) })
+      }
+      const r = await link.call('shell_list')
+      const list = JSON.parse(r.text || '{}').commands || []
+      return json({
+        ok: true,
+        enabled: r.ok,
+        processes: list.map((c) => ({ id: c.id, command: c.command, pid: c.pid, running: c.running })),
+      })
+    } catch (e) {
+      return path === '/api/terminal/stop'
+        ? json({ ok: false, error: e.message })
+        : json({ ok: true, enabled: false, processes: [], error: e.message })
+    }
+  }
+
+  const daemonStatus = async () => {
+    const st = await link.status()
+    return json({ ok: true, installed: st.running || st.paired, ...st })
+  }
+  const daemonPair = async (body) => {
+    const r = await link.pair(body.code, body.port)
+    if (r.ok) void routines.pullRuns()
+    return json(r, r.ok ? 200 : 400)
+  }
+  const daemonUnlink = () => {
+    link.unlink()
+    return json({ ok: true })
+  }
+  const daemonStart = () =>
+    json(
+      {
+        ok: false,
+        error:
+          'a web page cannot start a program: run  zod-daemon start  in a terminal (or open Zod from the daemon: zod-daemon open)',
+      },
+      409,
+    )
+  const daemonControl = async (sub) => {
+    try {
+      return json(await link.api('POST', `/api/daemon/${sub}`))
+    } catch (e) {
+      return json({ ok: false, error: e.message }, 409)
+    }
+  }
+
+  /** The daemon's side of the app: status, pairing, pause and the like. */
+  async function daemonRoute(method, sub, body) {
+    if (method === 'GET' && sub === '') return daemonStatus()
+    if (method !== 'POST') return null
+    if (sub === 'pair') return daemonPair(body)
+    if (sub === 'unlink') return daemonUnlink()
+    if (sub === 'start') return daemonStart()
+    return ['pause', 'resume', 'restart', 'quit'].includes(sub) ? daemonControl(sub) : null
   }
 
   /** One request: returns { status, json } or { status, text }. */
@@ -129,6 +214,12 @@ export function createBrowserHub({
       if (w) return w
     }
 
+    if (path === '/api/terminal' || path === '/api/terminal/stop') return terminalRoute(path, body)
+    if (path === '/api/daemon' || path.startsWith('/api/daemon/')) {
+      const d = await daemonRoute(method, path.replace(/^\/api\/daemon\/?/, ''), body)
+      if (d) return d
+    }
+
     switch (path) {
       case '/api/bootstrap':
         return json({ ok: true, theme: 'cursor-dark', version, unified: '/api/unified', remote: false })
@@ -161,9 +252,9 @@ export function createBrowserHub({
       case '/api/stop':
         return json({ ok: true, stopped: runner.stop(String(body.runId || '')) })
       case '/api/confirm':
-        return json({ ok: true })
+        return json({ ok: runner.answer(String(body.id || ''), !!body.ok, String(body.choice || '')) })
       case '/api/models':
-        return models()
+        return models(search)
       case '/api/state': {
         if (method !== 'POST') return json({ ok: false, error: 'not found' }, 404)
         const doc = body || {}
@@ -204,19 +295,17 @@ export function createBrowserHub({
         return json({ ok: true, folder: '', name: '' })
       case '/api/schedules':
         return json({ ok: true, schedules: [] })
-      case '/api/daemon':
-        return json({ ok: true, running: false, installed: false })
-      case '/api/terminal':
-        return json({ ok: true, enabled: false, processes: [] })
+      case '/api/schedules/op':
+        return json(await routines.op(String(body.op || ''), body.ref, body))
       case '/api/i18n':
         await refresh()
         return json(await i18n(method, search, bodyText))
       case '/api/colors':
+        await refresh()
+        return json(await make.colors(search))
       case '/api/ui':
-        return json({
-          ok: false,
-          error: 'the model is not on the Decisions API: choose one (typesafe/jev) in Settings > Decision model',
-        })
+        await refresh()
+        return json(await make.ui(search))
       default:
         break
     }
@@ -225,7 +314,7 @@ export function createBrowserHub({
     return json({ ok: false, error: 'not found' }, 404)
   }
 
-  return { handle, emit, runner, sockets, files, refresh, updater, logs }
+  return { handle, emit, runner, sockets, files, refresh, updater, logs, link, routines }
 }
 
 // ── the page side: fetch and WebSocket answered from the hub ───────────────────────────────────────────
@@ -362,10 +451,33 @@ export async function installBrowserHub(win = window) {
     { signal: stop.signal },
   )
   hub.stop = () => stop.abort()
+  await pairFromAddress(win, hub)
+  watchRoutines(win, hub, stop.signal)
   win.__zodBrowserHub = hub
   win.__zodBrowserMode = true
   win.document.documentElement.dataset.browserHub = '1'
   return hub
+}
+
+/** `zod-daemon open` opens this page with a one-time code in the address (after the #, which no server ever sees): pair with it and clear the address. */
+async function pairFromAddress(win, hub) {
+  const hash = new URLSearchParams(win.location.hash.replace(/^#/, ''))
+  if (!hash.get('code')) return
+  const r = await hub.link.pair(hash.get('code'), hash.get('daemon'))
+  win.__zodDaemonPaired = r.ok
+  win.history.replaceState(null, '', win.location.pathname + win.location.search)
+}
+
+/** Runs the daemon did while this page was closed show up in the Routines screen: brought in now and whenever the tab comes back. */
+function watchRoutines(win, hub, signal) {
+  void hub.routines.pullRuns()
+  win.document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!win.document.hidden) void hub.routines.pullRuns()
+    },
+    { signal },
+  )
 }
 
 /** Use the browser hub when there is no server to talk to: on GitHub Pages or with ?hub=browser always, never with ?hub=server. */

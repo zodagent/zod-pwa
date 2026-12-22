@@ -10,6 +10,26 @@ export function providerOf(settings, key) {
   return { base, model, key: key || '', local, ready, reason: ready ? '' : reason }
 }
 
+const clean = (v) => String(v || '').trim()
+
+/**
+ * The decision model: its own address, model and key when Settings > Decision model sets any of them, else null (the linked model decides).
+ * The key of the linked model is used for it only when no separate address is given.
+ */
+export function decisionOf(settings, getKey) {
+  const own = clean(settings.decisionModel) || clean(settings.decisionBaseUrl) || clean(getKey('decisionApiKey'))
+  if (!own) return null
+  const baseOwn = clean(settings.decisionBaseUrl)
+  return providerOf(
+    {
+      ...settings,
+      llmBaseUrl: baseOwn || settings.llmBaseUrl,
+      llmModel: clean(settings.decisionModel) || settings.llmModel,
+    },
+    clean(getKey('decisionApiKey')) || (baseOwn ? '' : getKey('llmApiKey')),
+  )
+}
+
 /** One answer from the linked model, as text (for places that only need words back, such as translating labels). */
 export function createCompleter({ fetchImpl, getSettings, getKey }) {
   return async function complete(prompt, { system = '', timeoutMs = 90000 } = {}) {

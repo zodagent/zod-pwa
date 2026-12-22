@@ -1,16 +1,25 @@
 // A chat run inside the browser: the person's words go to their own model provider (an OpenAI-compatible address) and the answer streams back as
-// the same events the server's run engine emits, so the page draws it exactly as it draws a server run. The chat is saved as the same markdown
-// file (chats/<id>.md). No tools: files, shell, the browser and routines need the daemon or the app's server.
+// the same events the server's run engine emitted, so the page draws it exactly as it draws any run. The chat is saved as the same markdown file
+// (chats/<id>.md). With the Zod daemon paired, the model can also use tools (the person's Chrome, files, a shell, routines): each call shows as a step,
+// and anything that changes something asks first, as Settings > You and the agent say.
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
+import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
 import { providerOf } from './provider.js'
 
 const SYSTEM =
-  "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. In this version you have no tools: " +
-  'you cannot open files, run commands, use the browser or run routines. If asked for those, say they need the Zod daemon or the app on a computer.'
+  "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. You have no tools unless they are listed with this request: without them you cannot open files, run commands, use the browser or run routines, and if asked for those you say they need the Zod daemon on a computer (Settings > Your browser)."
+const SYSTEM_TOOLS =
+  "\n\nYou can use tools through the Zod daemon on the person's own computer: their Chrome (browser_*), their files (fs_*), a shell (shell_*) and routines (routine_*). Look before you act: call browser_snapshot before clicking or typing in a page, and list a folder before writing into it. Say in a few words what you are about to do. The person is asked before anything that changes something. If a tool fails, say so plainly and try another way or ask."
+const SYSTEM_PLAN =
+  '\n\nThe person is in Plan mode: do not act. Describe, step by step, what you would do and what you would need.'
+const MAX_STEPS = 12
+const RESULT_KEEP = 12000
 
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const rid = (p) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`
+const clip = (s, n) =>
+  String(s).length > n ? `${String(s).slice(0, n)}\n[cut: ${String(s).length - n} more characters]` : String(s)
 
 /** What the person is told when the model did not answer (the server's wording). */
 export function whyFailed(e, base) {
@@ -25,14 +34,75 @@ export function whyFailed(e, base) {
   return m.replace(/^HTTP \d{3}:?\s*/, '').slice(0, 160) || 'an unknown error'
 }
 
+/** One "data: {...}" line of a stream as an object, or null for anything else (a comment, [DONE], broken JSON). A provider's own error is thrown. */
+function parseLine(line) {
+  if (!line.startsWith('data:')) return null
+  const data = line.slice(5).trim()
+  if (!data || data === '[DONE]') return null
+  try {
+    const j = JSON.parse(data)
+    if (j.error) throw new Error(String(j.error.message || j.error))
+    return j
+  } catch (e) {
+    if (e instanceof SyntaxError) return null
+    throw e
+  }
+}
+
+/** The pieces of a tool call arrive in parts (its name, then its arguments, a bit at a time): put them together by their place. */
+function addToolParts(calls, parts) {
+  for (const tc of parts) {
+    const i = tc.index ?? 0
+    if (!calls[i]) calls[i] = { id: '', name: '', args: '' }
+    if (tc.id) calls[i].id = tc.id
+    if (tc.function?.name) calls[i].name += tc.function.name
+    if (tc.function?.arguments) calls[i].args += tc.function.arguments
+  }
+}
+
+/** Reads one streamed completion: text and thinking go to the handlers as they arrive; returns the whole text and any tool calls. */
+async function readTurn(res, { onText, onThink }) {
+  const reader = res.body.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  let text = ''
+  const calls = []
+  const take = (line) => {
+    const d = parseLine(line)?.choices?.[0]?.delta
+    if (!d) return
+    const think = d.reasoning || d.reasoning_content
+    if (think) onThink(String(think))
+    if (d.content) {
+      text += d.content
+      onText(d.content)
+    }
+    addToolParts(calls, d.tool_calls || [])
+  }
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    let i = buf.indexOf('\n')
+    while (i >= 0) {
+      take(buf.slice(0, i).trim())
+      buf = buf.slice(i + 1)
+      i = buf.indexOf('\n')
+    }
+  }
+  take(buf.trim())
+  return { text, calls: calls.filter((c) => c?.name) }
+}
+
 export function createChatRunner({
   files,
   getSettings,
   getKey,
   emit,
   fetchImpl = (url, init = undefined) => fetch(url, init),
+  agent = null,
 }) {
   const active = new Map() // runId -> AbortController
+  const pending = new Map() // confirmation id -> { resolve, runId }
 
   async function load(runId, prompt) {
     const text = await files.read(`chats/${runId}.md`)
@@ -52,26 +122,99 @@ export function createChatRunner({
     return files.write(`chats/${run.id}.md`, toMarkdown(run))
   }
 
+  function bubble(mid) {
+    return {
+      mid,
+      role: 'assistant',
+      text: '',
+      time: clock(),
+      streaming: true,
+      toolRuns: [],
+      senderId: 'assistant',
+      senderName: 'Zod',
+    }
+  }
+
   async function say(runId, run, text) {
     const mid = rid('a')
-    emit(runId, {
-      kind: 'msg_start',
-      runId,
-      msg: {
-        mid,
-        role: 'assistant',
-        text: '',
-        time: clock(),
-        streaming: true,
-        toolRuns: [],
-        senderId: 'assistant',
-        senderName: 'Zod',
-      },
-    })
+    emit(runId, { kind: 'msg_start', runId, msg: bubble(mid) })
     emit(runId, { kind: 'token', runId, mid, text })
     emit(runId, { kind: 'msg_end', runId, mid })
     run.messages.push({ mid, role: 'assistant', text, time: clock(), senderId: 'assistant', senderName: 'Zod' })
   }
+
+  /** Asks the person and waits for Allow or Deny (POST /api/confirm). */
+  function approve(runId, mid, text) {
+    const id = rid('c')
+    emit(runId, { kind: 'confirm', runId, mid, id, text })
+    return new Promise((resolve) => pending.set(id, { resolve, runId }))
+  }
+  function answer(id, ok, choice = '') {
+    const p = pending.get(id)
+    if (!p) return false
+    pending.delete(id)
+    emit(p.runId, { kind: 'confirm_resolved', runId: p.runId, id, ok: !!ok, choice })
+    p.resolve(!!ok)
+    return true
+  }
+
+  /** Whether a call may go ahead: '' to go on, or the reason it may not (blocked in Settings, or the person said no). */
+  async function gate({ runId, mid, settings, signal }, call, args) {
+    const risk = call.name === 'routine_list' ? 'safe' : isRoutineTool(call.name) ? 'change' : riskOf(call.name, args)
+    const perm = permissionFor(risk, settings)
+    if (perm === 'deny') return 'this kind of action is blocked in Settings > You and the agent'
+    if (perm === 'ask' && !(await approve(runId, mid, `Allow ${describeCall(call.name, args)}?`))) {
+      return signal.aborted ? 'the run was stopped' : 'the person did not allow it'
+    }
+    return ''
+  }
+
+  /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
+  async function useTool(ctx, call) {
+    const { runId, mid } = ctx
+    let args = {}
+    try {
+      args = JSON.parse(call.args || '{}') || {}
+    } catch {}
+    const id = call.id || rid('t')
+    const row = { id, name: call.name, status: 'running', args, startedAt: Date.now(), at: ctx.text.length }
+    ctx.start()
+    emit(runId, { kind: 'tool_start', runId, mid, run: { ...row } })
+    const end = (ok, said, extra = {}) => {
+      const patch = {
+        status: ok ? 'success' : 'error',
+        result: clip(said, 400),
+        durationMs: Date.now() - row.startedAt,
+        ...(said.length > 400 ? { detail: clip(said, RESULT_KEEP) } : {}),
+        ...extra,
+      }
+      emit(runId, { kind: 'tool_end', runId, mid, rid: id, patch })
+      ctx.toolRuns.push({ id, name: call.name, status: patch.status, args, result: patch.result, at: row.at })
+      return ok ? clip(said, RESULT_KEEP) : `Error: ${said}`
+    }
+    const blocked = await gate(ctx, call, args)
+    if (blocked) return end(false, blocked)
+    try {
+      if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
+      const r = await agent.link.call(call.name, args)
+      return end(r.ok, r.text || (r.image ? '(a picture was taken)' : '(done)'), r.image ? { image: r.image } : {})
+    } catch (e) {
+      return end(false, String(e?.message || e))
+    }
+  }
+
+  /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
+  async function toolsFor(settings) {
+    if (!agent?.link.paired() || settings.planMode) return []
+    const mcp = await agent.link.tools()
+    return mcp.length ? [...openAiTools(mcp), ...ROUTINE_TOOLS] : []
+  }
+  const systemFor = (settings, tools) =>
+    SYSTEM + (tools.length ? SYSTEM_TOOLS : '') + (settings.planMode && agent?.link.paired() ? SYSTEM_PLAN : '')
+  const historyOf = (run) =>
+    run.messages
+      .filter((m) => (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim() && !m.error)
+      .map((m) => ({ role: m.role, content: String(m.text) }))
 
   async function execute(runId, prompt, extra, ctl) {
     const run = await load(runId, prompt)
@@ -98,113 +241,133 @@ export function createChatRunner({
       return finish(runId, run)
     }
 
-    const history = run.messages
-      .filter((m) => (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim() && !m.error)
-      .map((m) => ({ role: m.role, content: String(m.text) }))
-    const mid = rid('a')
-    let text = ''
-    let started = false
-    const start = () => {
-      if (started) return
-      started = true
-      emit(runId, {
-        kind: 'msg_start',
-        runId,
-        msg: {
-          mid,
-          role: 'assistant',
-          text: '',
-          time: clock(),
-          streaming: true,
-          toolRuns: [],
-          senderId: 'assistant',
-          senderName: 'Zod',
-        },
-      })
-    }
+    const tools = await toolsFor(settings)
+    const messages = [{ role: 'system', content: systemFor(settings, tools) }, ...historyOf(run)]
+    await respond(newState(runId, ctl, settings), run, { base, model, key }, messages, tools)
+    return finish(runId, run)
+  }
+
+  /** The model's turn of a run: its reply (with the steps it took) goes into the chat; a failure is said in words. */
+  async function respond(st, run, provider, messages, tools) {
     try {
-      const res = await fetchImpl(`${base}/chat/completions`, {
+      await converse(st, provider, messages, tools)
+      if (!st.text.trim() && !st.toolRuns.length) throw new Error('the model returned an empty answer')
+      st.start()
+      emit(st.runId, { kind: 'msg_end', runId: st.runId, mid: st.mid })
+      run.messages.push(replyOf(st, provider.model))
+    } catch (e) {
+      if (st.started) emit(st.runId, { kind: 'msg_end', runId: st.runId, mid: st.mid })
+      if (st.text.trim() || st.toolRuns.length) run.messages.push(replyOf(st, provider.model))
+      if (e?.name !== 'AbortError')
+        await say(
+          st.runId,
+          run,
+          `The model did not answer: ${whyFailed(e, provider.base)}. Send it again in a moment, or pick another model in the box under the message.`,
+        )
+    }
+  }
+
+  /** What one run builds up as the model talks: the reply's text and id, whether its bubble is open, the steps taken. */
+  function newState(runId, ctl, settings) {
+    const st = {
+      runId,
+      mid: rid('a'),
+      settings,
+      signal: ctl.signal,
+      text: '',
+      started: false,
+      toolRuns: [],
+      start() {
+        if (st.started) return
+        st.started = true
+        emit(runId, { kind: 'msg_start', runId, msg: bubble(st.mid) })
+      },
+    }
+    return st
+  }
+  const replyOf = (st, model) => ({
+    mid: st.mid,
+    role: 'assistant',
+    text: st.text,
+    time: clock(),
+    senderId: 'assistant',
+    senderName: 'Zod',
+    model,
+    ...(st.toolRuns.length ? { toolRuns: st.toolRuns } : {}),
+  })
+
+  /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
+  async function requestTurn(st, { base, model, key }, messages, tools) {
+    const post = (withTools) =>
+      fetchImpl(`${base}/chat/completions`, {
         method: 'POST',
-        signal: ctl.signal,
+        signal: st.signal,
         headers: {
           'content-type': 'application/json',
           ...(key ? { authorization: `Bearer ${key}` } : {}),
           'x-title': 'Zod',
         },
-        body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: SYSTEM }, ...history] }),
+        body: JSON.stringify({ model, stream: true, messages, ...(withTools && tools.length ? { tools } : {}) }),
       })
-      if (!res.ok) {
-        let said = ''
-        try {
-          said = (await res.json())?.error?.message || ''
-        } catch {}
-        throw new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`)
-      }
-      const reader = res.body.getReader()
-      const dec = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += dec.decode(value, { stream: true })
-        let i
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i).trim()
-          buf = buf.slice(i + 1)
-          if (!line.startsWith('data:')) continue
-          const data = line.slice(5).trim()
-          if (!data || data === '[DONE]') continue
-          let j
-          try {
-            j = JSON.parse(data)
-          } catch {
-            continue
-          }
-          if (j.error) throw new Error(String(j.error.message || j.error))
-          const d = j.choices?.[0]?.delta
-          const think = d?.reasoning || d?.reasoning_content
-          if (think) {
-            start()
-            emit(runId, { kind: 'thinking', runId, mid, text: String(think) })
-          }
-          if (d?.content) {
-            start()
-            text += d.content
-            emit(runId, { kind: 'token', runId, mid, text: d.content })
-          }
-        }
-      }
-      if (!text.trim()) throw new Error('the model returned an empty answer')
-      emit(runId, { kind: 'msg_end', runId, mid })
-      run.messages.push({
-        mid,
-        role: 'assistant',
-        text,
-        time: clock(),
-        senderId: 'assistant',
-        senderName: 'Zod',
-        model,
-      })
-    } catch (e) {
-      if (started) emit(runId, { kind: 'msg_end', runId, mid })
-      if (text.trim())
-        run.messages.push({
-          mid,
-          role: 'assistant',
-          text,
-          time: clock(),
-          senderId: 'assistant',
-          senderName: 'Zod',
-          model,
-        })
-      if (e?.name !== 'AbortError')
-        await say(
-          runId,
-          run,
-          `The model did not answer: ${whyFailed(e, base)}. Send it again in a moment, or pick another model in the box under the message.`,
-        )
+    let res = await post(true)
+    let used = tools
+    if (!res.ok && tools.length && (res.status === 400 || res.status === 422)) {
+      used = [] // this model does not take tools: it answers without them
+      res = await post(false)
     }
-    return finish(runId, run)
+    if (!res.ok) {
+      let said = ''
+      try {
+        said = (await res.json())?.error?.message || ''
+      } catch {}
+      throw new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`)
+    }
+    return { res, tools: used }
+  }
+
+  /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
+  async function converse(st, provider, messages, tools) {
+    let offer = tools
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const turnReq = await requestTurn(st, provider, messages, offer)
+      offer = turnReq.tools
+      const sep = st.text && !/\s$/.test(st.text) && step > 0 ? '\n\n' : ''
+      let first = true
+      const turn = await readTurn(turnReq.res, {
+        onText: (t) => {
+          st.start()
+          const out = first ? sep + t : t
+          first = false
+          st.text += out
+          emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
+        },
+        onThink: (t) => {
+          st.start()
+          emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+        },
+      })
+      if (!turn.calls.length) break
+      const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
+      messages.push({
+        role: 'assistant',
+        content: turn.text || null,
+        tool_calls: calls.map((c) => ({
+          id: c.id,
+          type: 'function',
+          function: { name: c.name, arguments: c.args || '{}' },
+        })),
+      })
+      for (const c of calls) {
+        messages.push({ role: 'tool', tool_call_id: c.id, content: await useTool(st, c) })
+        if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+      }
+      if (step === MAX_STEPS - 1) {
+        const note = '\n\n(I stopped after several steps. Tell me to go on if you want me to continue.)'
+        st.text += note
+        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: note })
+      }
+    }
+    return offer
   }
 
   async function finish(runId, run) {
@@ -214,8 +377,10 @@ export function createChatRunner({
 
   return {
     running: () => [...active.keys()],
+    answer,
     stop(runId) {
       active.get(runId)?.abort()
+      for (const [id, p] of pending) if (p.runId === runId) answer(id, false)
       return active.has(runId)
     },
     /** Starts the run and returns at once; the events say how it goes. */
