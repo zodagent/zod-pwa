@@ -1,27 +1,12 @@
-# Zod Agent — pull-request and push checks.
-#
-# Deliberately small: install, unit tests, production build. The unit suite needs
-# no network and no real model: the offline engine routes by words alone, and the
-# few tests that exercise a linked model answer from a stub server on loopback.
-# CI therefore never touches a paid AI service.
-#
-# The e2e suite drives the real app in Chrome: the server boots, the built SPA
-# loads, the sidebar and the core surfaces render, and the console stays clean —
-# no provider is contacted (NODE_ENV=test), so it needs no network either.
-
-# GitHub FREE plan: private repos get a small monthly allowance of Actions minutes (macOS counts ten times, Windows twice). Nothing here builds the
-# desktop app: the app is built on our own computers (see RELEASING.md: `bun run ship`, `bun run release`), so CI is ONE small Linux job that
-# runs the same checks `ship` runs. The real-Chrome e2e suite runs on pull requests and by hand (Actions > ci > Run workflow), not on every push.
-# Doc-only changes do not start it.
-
+# Checks on every push and pull request: lint, the ratchets, unit tests and the production build. No network, no model, nothing paid.
 name: ci
 
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'LICENSE']
   pull_request:
-    paths-ignore: ['**.md', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
+    paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
 permissions:
@@ -32,79 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit-and-build:
-    name: unit tests + build
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
+      - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
-
-      - name: Install (frozen lockfile)
-        run: bun install --frozen-lockfile
-
-      - name: Lint and format (Biome)
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Lint and format
         run: bunx biome ci --diagnostic-level=error
-
-      - name: File-size ratchet
-        run: bun run check:size
-
-      - name: Leak and security ratchet (unpaired listeners, timers, observers; unsafe patterns; secrets; lint debt)
-        run: bun run check:safety
-
-      - name: Dependency advisories (high and above)
-        run: bun audit --audit-level=high || true
-
-      - name: Type-check ratchet (tsc, checkJs)
-        run: bun run check:types
-
-      - name: Dead files and unused dependencies (knip)
-        run: bun run knip
-
-      - name: Unit tests
-        run: bun run test:unit
-
-      - name: Production build
-        run: bun run build
-
-      - name: Release rules (changelog section, shell and content versions, content key)
-        run: bun run check:release
-
-      - name: The content update still builds (server, workers, UI, bridge; no keys needed)
-        run: bun run content:check
-
-      # Advisory only: advisories change without a commit, so one cannot make an old, green commit red retroactively.
-      # A real dependency change still has to pass the unit suite and the build above.
-      - name: Dependency advisories (advisory)
-        continue-on-error: true
-        run: bun audit || true
-
-  e2e-chrome:
-    name: e2e (real Chrome)
-    if: github.event_name != 'push' # pull requests and by hand; `bun run ship` runs the unit suite and the checks before every release
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.14
-
-      - name: Install (frozen lockfile)
-        run: bun install --frozen-lockfile
-
-      - name: Build (the e2e server serves the built SPA)
-        run: bun run build
-
-      - name: e2e
-        run: bun run test:e2e
-        env:
-          CHROME_PATH: /usr/bin/google-chrome # the runner's pre-installed Chrome
+      - run: bun run check:size
+      - run: bun run check:safety
+      - run: bun run check:types
+      - run: bun run knip
+      - run: bun test tests/unit
+      - run: bun run build

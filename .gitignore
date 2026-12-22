@@ -4,7 +4,7 @@ node_modules
 /models/
 /build/
 /app/
-/dist-desktop/
+/dist/
 /artifacts/
 /.build-cache/
 .claude/

@@ -24,7 +24,7 @@ export function whyFailed(e, base) {
   return m.replace(/^HTTP \d{3}:?\s*/, '').slice(0, 160) || 'an unknown error'
 }
 
-export function createChatRunner({ files, getSettings, getKey, emit, fetchImpl = (...a) => fetch(...a) }) {
+export function createChatRunner({ files, getSettings, getKey, emit, fetchImpl = (url, init) => fetch(url, init) }) {
   const active = new Map() // runId -> AbortController
 
   async function load(runId, prompt) {

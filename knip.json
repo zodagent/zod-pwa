@@ -1,21 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": [
-    "buildScripts/*.{js,mjs}",
-    "buildScripts/platform/*.mjs",
-    "electrobun.config.ts",
-    "src/client/three/boot.js",
-    "src/client/assets/sw.js",
-    "src/server/browser-server.js",
-    "src/server/desktop/computer/cli.js",
-    "src/server/desktop/electrobun-webview-bridge.js",
-    "src/server/main.js",
-    "src/server/shell.js",
-    "extension/chrome/*.js",
-    "tests/**/*.{js,mjs}"
-  ],
-  "project": ["src/**/*.js", "extension/**/*.js", "buildScripts/**/*.{js,mjs}", "tests/**/*.{js,mjs}"],
-  "ignore": ["src/client/assets/vendor/**", "src/zod/routines/**"],
-  "ignoreDependencies": ["three"],
-  "ignoreBinaries": ["netstat", "update-desktop-database", "glxinfo", "ditto", "zod-daemon"]
+  "entry": ["buildScripts/*.{js,mjs}", "src/client/three/boot.js", "src/client/assets/sw.js", "tests/**/*.{js,mjs}"],
+  "project": ["src/**/*.js", "buildScripts/**/*.{js,mjs}", "tests/**/*.{js,mjs}"],
+  "ignore": ["src/client/assets/vendor/**"]
 }

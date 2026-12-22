@@ -168,7 +168,7 @@ describe('a chat run in the browser', () => {
 
   test('stop ends a run that is waiting on the provider', async () => {
     const { hub, events } = setup(
-      (url, init) =>
+      (_url, init) =>
         new Promise((_res, rej) =>
           init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
         ),
@@ -182,5 +182,48 @@ describe('a chat run in the browser', () => {
     expect((await post(hub, '/api/stop', { runId: 'c2' })).json.stopped).toBe(true)
     await settle(hub)
     expect(events.at(-1).event).toEqual({ kind: 'run_state', runId: 'c2', active: false })
+  })
+})
+
+describe('update now', () => {
+  const versions = (v) => async () => Response.json(v)
+  test('says up to date for the same build, available for a newer one, and applies on request', async () => {
+    let applied = 0
+    const mk = (live) =>
+      createBrowserHub({
+        files: createFileStore(memoryAdapter()),
+        fetchImpl: versions(live),
+        version: '4.0.0',
+        build: 'b1',
+        applyUpdate: async () => void applied++,
+      })
+    const same = mk({ version: '4.0.0', build: 'b1' })
+    expect((await same.handle('POST', '/api/updater/check')).json).toMatchObject({
+      ok: true,
+      state: 'idle',
+      current: '4.0.0',
+    })
+    expect((await same.handle('GET', '/api/updater/status')).json.info).toBeNull()
+
+    const newer = mk({ version: '4.0.1', build: 'b2' })
+    expect((await newer.handle('GET', '/api/updater/status')).json.state).toBe('idle')
+    await newer.handle('POST', '/api/updater/check')
+    const s = (await newer.handle('GET', '/api/updater/status')).json
+    expect(s.state).toBe('available')
+    expect(s.info.version).toBe('4.0.1')
+    expect(newer.updater.available()).toBe(true)
+    expect((await newer.handle('POST', '/api/updater/apply')).json).toEqual({ ok: true })
+    expect(applied).toBe(1)
+  })
+
+  test('an unreachable site is said plainly and is not an update', async () => {
+    const h = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      fetchImpl: async () => new Response('', { status: 503 }),
+      build: 'b1',
+    })
+    const s = (await h.handle('POST', '/api/updater/check')).json
+    expect(s.state).toBe('idle')
+    expect(s.error).toBe('Could not reach the update server.')
   })
 })

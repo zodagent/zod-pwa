@@ -11,6 +11,6 @@
     "types": ["bun"],
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/server/**/*.js", "src/shared/**/*.js", "src/globals.d.ts"],
-  "exclude": ["node_modules", "dist-desktop", "build", "app", "**/*.test.js"]
+  "include": ["src/client/**/*.js", "src/shared/**/*.js", "src/globals.d.ts"],
+  "exclude": ["node_modules", "dist", "build", "app", "**/*.test.js"]
 }

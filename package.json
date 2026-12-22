@@ -1,70 +1,37 @@
 {
   "name": "zod-agent",
   "private": true,
-  "version": "3.3.17",
+  "version": "4.0.0",
   "type": "module",
   "packageManager": "bun@1.3.14",
   "scripts": {
-    "dev": "bun run buildScripts/dev-desktop.mjs",
     "setup": "bun install && bun run build",
-    "dev:browser": "bun run buildScripts/dev-browser.mjs",
     "build": "bun run buildScripts/build.js",
-    "build:win": "bun run buildScripts/build-platform.mjs win",
-    "build:mac": "bun run buildScripts/build-platform.mjs mac",
-    "build:linux": "bun run buildScripts/build-platform.mjs linux",
-    "build:desktop": "bun run build && bunx electrobun build && bun run sign",
-    "sign": "bun run buildScripts/sign.js",
-    "icons:make": "bun run buildScripts/make-icons.mjs",
-    "ship": "bun run buildScripts/ship.mjs",
-    "ship:shell": "bun run buildScripts/ship.mjs --shell",
-    "check:release": "bun run buildScripts/check-release.mjs",
-    "extension:pack": "bun run buildScripts/pack-extension.mjs",
-    "content:check": "bun run buildScripts/build-content.mjs --check --no-web",
-    "content:build": "bun run buildScripts/build-content.mjs",
-    "content:release": "bun run buildScripts/release.js --content-only",
-    "installer:art": "bun run buildScripts/make-installer-art.mjs",
-    "sign:notarize": "bun run buildScripts/sign.js --notarize",
-    "release": "bun run buildScripts/release.js",
-    "release:dry": "bun run buildScripts/release.js --dry",
-    "desktop": "bun run build:desktop && bun run buildScripts/run-desktop.mjs",
-    "clean": "rm -rf dist-desktop build artifacts app/mainview app/views/mainview *.AppImage",
+    "serve": "bun run buildScripts/serve.mjs",
+    "dev": "bun run build && bun run serve",
+    "clean": "rm -rf dist",
     "test:unit": "bun run buildScripts/test-unit.mjs",
-    "push:all": "bun run buildScripts/push-all.mjs",
     "prepare": "husky",
-    "test:e2e": "bun test tests/e2e --timeout 60000",
-    "bench:decision": "bun tests/bench/decision/run.mjs",
-    "bench:tools": "bun tests/bench/decision/tools.mjs",
     "lint": "biome lint",
     "format": "biome format --write",
     "check": "biome ci && bun run check:safety && bun run check:size && bun run check:types && knip",
     "check:size": "bun run buildScripts/check-size.mjs",
     "check:safety": "bun run buildScripts/check-safety.mjs",
-    "knip": "knip --include files,dependencies",
-    "check:types": "bun run buildScripts/check-types.mjs"
-  },
-  "dependencies": {
-    "zod": "^4.6.1"
+    "check:types": "bun run buildScripts/check-types.mjs",
+    "knip": "knip --include files,dependencies"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/bun": "1.4.4",
-    "electrobun": "1.18.1",
     "husky": "^9.1.7",
     "knip": "6.45.1",
     "lint-staged": "17.6.1",
-    "playwright": "^1.62.1",
-    "rcedit": "^5.0.2",
-    "sharp": "^0.35.3",
     "typescript": "7.0.2"
   },
-  "trustedDependencies": [
-    "@parcel/watcher"
-  ],
   "lint-staged": {
     "*.{js,mjs,ts,json}": [
       "biome check --write --no-errors-on-unmatched"
     ]
   },
-  "contentShellMin": "3.3.1",
   "license": "UNLICENSED"
 }

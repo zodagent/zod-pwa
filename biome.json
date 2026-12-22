@@ -8,7 +8,6 @@
   "files": {
     "includes": [
       "src/**",
-      "extension/**",
       "buildScripts/**",
       "tests/**",
       "*.json",
@@ -18,9 +17,7 @@
       "!**/*.md",
       "!src/client/public",
       "!src/client/assets/vendor",
-      "!**/fixtures",
-      "!extension/chrome/logo.js",
-      "!src/server/agent/extension-pack.js"
+      "!**/fixtures"
     ]
   },
   "formatter": {
@@ -170,8 +167,7 @@
         "src/client/assets/auth-offline.js",
         "src/client/assets/auth-avatar.js",
         "src/client/assets/auth-name.js",
-        "src/client/assets/mobile.js",
-        "extension/chrome/page.js"
+        "src/client/assets/mobile.js"
       ],
       "linter": {
         "rules": {
@@ -185,14 +181,7 @@
       }
     },
     {
-      "includes": [
-        "buildScripts/**",
-        "tests/**",
-        "src/server/core/logger.js",
-        "src/server/browser-server.js",
-        "src/server/agent/builtin-tools-probe.mjs",
-        "src/client/runtime/remote-logger.js"
-      ],
+      "includes": ["buildScripts/**", "tests/**", "src/shared/logger.js", "src/client/runtime/remote-logger.js"],
       "linter": {
         "rules": {
           "suspicious": {

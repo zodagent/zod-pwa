@@ -3,6 +3,7 @@
 // needs a computer (files, shell, the browser, routines, connectors, backups) is not here: that is the daemon's job, and the page says so.
 import { createChatRunner } from './chat.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
+import { createUpdater } from './updates.js'
 
 /** The paths the page sends to its hub (the same pattern runtime/hub.js uses). */
 export const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
@@ -13,12 +14,16 @@ const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
 
 export function createBrowserHub({
   files = createFileStore(memoryAdapter()),
-  secrets = {},
-  fetchImpl = (...a) => fetch(...a),
+  secrets = /** @type {any} */ ({}),
+  fetchImpl = (url, init) => fetch(url, init),
   version = '0.0.0',
+  build = '',
   origin = '',
+  applyUpdate = async () => {},
+  versionUrl = 'version.json',
 } = {}) {
   const sockets = new Set()
+  const updater = createUpdater({ fetchImpl, running: { version, build }, versionUrl, apply: applyUpdate })
   const emit = (runId, event) => {
     const data = JSON.stringify({ type: 'chat', runId, event })
     for (const s of sockets) s.deliver(data)
@@ -70,10 +75,9 @@ export function createBrowserHub({
   }
 
   /** One request: returns { status, json } or { status, text }. */
-  async function handle(method, pathname, search = '', bodyText = '') {
+  async function handle(method, pathname, _search = '', bodyText = '') {
     method = method.toUpperCase()
     const path = pathname.replace(/\/+$/, '') || '/'
-    const q = new URLSearchParams(search)
     let body = {}
     if (bodyText && !pathname.startsWith('/api/files/')) {
       try {
@@ -159,10 +163,11 @@ export function createBrowserHub({
       case '/api/network':
         return json({ ok: true, reachable: false, on: false, port: null, addresses: [], urls: [], idleMinutes: 30 })
       case '/api/updater/status':
-        return json({ state: 'idle', info: null, progress: 0, error: null, current: version })
+        return json(updater.status())
       case '/api/updater/check':
+        return json({ ok: true, ...(await updater.check()) })
       case '/api/updater/apply':
-        return json({ ok: false, error: 'this version updates itself: reload the page' })
+        return json(await updater.apply())
       case '/api/connectors':
         return json({ ok: true, servers: [], wasOff: [] })
       case '/api/connectors/catalog':
@@ -187,12 +192,15 @@ export function createBrowserHub({
     return json({ ok: false, error: 'not found' }, 404)
   }
 
-  return { handle, emit, runner, sockets, files, refresh }
+  return { handle, emit, runner, sockets, files, refresh, updater }
 }
 
 // ── the page side: fetch and WebSocket answered from the hub ───────────────────────────────────────────
 
 class HubSocket {
+  onopen = null
+  onmessage = null
+  onclose = null
   constructor(url, hub) {
     this.url = String(url)
     this.readyState = 0
@@ -224,8 +232,12 @@ export async function installBrowserHub(win = window) {
   if (win.__zodBrowserHub) return win.__zodBrowserHub
   const real = win.fetch.bind(win)
   let version = '0.0.0'
+  let build = ''
+  const versionUrl = new URL('version.json', win.document.baseURI).href
   try {
-    version = (await (await real(new URL('version.json', win.document.baseURI))).json()).version || version
+    const v = await (await real(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store' })).json()
+    version = v.version || version
+    build = v.build || ''
   } catch {}
   let secrets = {}
   try {
@@ -252,11 +264,22 @@ export async function installBrowserHub(win = window) {
     },
     fetchImpl: real,
     version,
+    build,
+    versionUrl,
     origin: win.location.origin,
+    applyUpdate: async () => {
+      try {
+        for (const k of await win.caches.keys()) await win.caches.delete(k)
+        const reg = await win.navigator.serviceWorker?.getRegistration()
+        await reg?.update()
+      } catch {}
+      win.location.reload()
+    },
   })
   await hub.refresh()
 
-  win.fetch = async (input, init = {}) => {
+  const w = /** @type {any} */ (win)
+  w.fetch = async (input, init = {}) => {
     const url = new URL(
       typeof input === 'string' || input instanceof URL ? String(input) : input.url,
       win.location.href,
@@ -278,12 +301,28 @@ export async function installBrowserHub(win = window) {
     return real(input, init)
   }
   const Native = win.WebSocket
-  win.WebSocket = function WebSocket(url, protocols) {
+  w.WebSocket = function WebSocket(url, protocols) {
     if (/\/zod-(chat|reload)(\?|$)/.test(String(url))) return new HubSocket(url, hub)
     return new Native(url, protocols)
   }
-  Object.assign(win.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
-  win.WebSocket.prototype = Native.prototype
+  Object.assign(w.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
+  w.WebSocket.prototype = Native.prototype
+  // look for a newer build every ten minutes and when the tab comes back; a tab nobody is looking at, with no chat answering, updates itself quietly
+  const stop = new AbortController()
+  const look = async () => {
+    await hub.updater.check()
+    if (hub.updater.available() && win.document.hidden && !hub.runner.running().length) void hub.updater.apply()
+  }
+  const timer = win.setInterval(look, 10 * 60 * 1000)
+  stop.signal.addEventListener('abort', () => win.clearInterval(timer))
+  win.document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!win.document.hidden) void hub.updater.check()
+    },
+    { signal: stop.signal },
+  )
+  hub.stop = () => stop.abort()
   win.__zodBrowserHub = hub
   win.__zodBrowserMode = true
   win.document.documentElement.dataset.browserHub = '1'
