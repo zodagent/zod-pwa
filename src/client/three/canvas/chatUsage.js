@@ -19,7 +19,6 @@ const RANGES = [
   ['A year', 52],
 ]
 const DAYCOL = ['#a855f7', '#3d7de0', '#14b8a6', '#84cc16', '#f59e0b', '#f97316', '#ec4899'] // Sun..Sat
-const CELL = 12
 const STEP = 15
 
 const dayKey = (t) => {
@@ -58,7 +57,7 @@ export function gather() {
 function usage(_b, X, c, width) {
   return plain(X, c, width, (x, y, w) => {
     const { chats, perDay, perWeekday, perChat, all, sent } = gather(),
-      weeksWanted = st.usageWeeks || 26,
+      weeksWanted = st.usageWeeks || 52, // a whole year by default
       busiest = [...perDay.entries()].sort((a, b) => b[1].n - a[1].n)[0],
       sel = st.usageDay && perDay.has(st.usageDay) ? st.usageDay : st.usageDay || null
     // the run of days in a row, ending today or yesterday
@@ -118,9 +117,13 @@ function usage(_b, X, c, width) {
     yy += 6
     if (!take()) return yy - y
     // the map
+    // the squares shrink (down to 6 px a week) so the whole range fits the width; only below that are fewer weeks shown
     const labelW = 30,
-      weeks = Math.max(8, Math.min(weeksWanted, Math.floor((w - 8 - labelW) / STEP))),
-      mapH = 22 + 7 * STEP + 24,
+      avail = w - 8 - labelW,
+      step = Math.min(STEP, Math.max(6, Math.floor(avail / weeksWanted))),
+      cell = Math.max(3, step - 3),
+      weeks = Math.max(8, Math.min(weeksWanted, Math.floor(avail / step))),
+      mapH = 22 + 7 * step + 24,
       today = new Date()
     today.setHours(0, 0, 0, 0)
     const start = new Date(today)
@@ -129,7 +132,7 @@ function usage(_b, X, c, width) {
     const gx = x + 4 + labelW,
       gy = yy + 24
     ;['Mon', '', 'Wed', '', 'Fri', '', ''].forEach((d, r) => {
-      if (d) text(d, x + 4, gy + r * STEP + CELL / 2, { size: 10.5, color: '#7d7b75', nb: 1 })
+      if (d) text(d, x + 4, gy + r * step + cell / 2, { size: 10.5, color: '#7d7b75', nb: 1 })
     })
     let tip = null,
       lastMonth = -1,
@@ -140,7 +143,7 @@ function usage(_b, X, c, width) {
       if (first.getMonth() !== lastMonth) {
         lastMonth = first.getMonth()
         if (col - lastLabel >= 3)
-          text(MONTH[lastMonth], gx + col * STEP, yy + 14, { size: 10.5, color: '#7d7b75', nb: 1 })
+          text(MONTH[lastMonth], gx + col * step, yy + 14, { size: 10.5, color: '#7d7b75', nb: 1 })
         lastLabel = col
       }
       for (let r = 0; r < 7; r++) {
@@ -149,12 +152,12 @@ function usage(_b, X, c, width) {
         if (d > today) continue
         const k = dayKey(d),
           n = perDay.get(k)?.n || 0,
-          cx = gx + col * STEP,
-          cy = gy + r * STEP,
+          cx = gx + col * step,
+          cy = gy + r * step,
           id = `usd${k}`,
           lv = n ? Math.max(1, Math.min(4, Math.ceil((4 * n) / mx))) : 0
-        rect(cx, cy, CELL, CELL, LEVEL[lv], { stroke: sel === k ? '#e8b84a' : undefined, sw: 1.5 })
-        hit(cx - 1, cy - 1, STEP, STEP, id, () => {
+        rect(cx, cy, cell, cell, LEVEL[lv], { stroke: sel === k ? '#e8b84a' : undefined, sw: 1.5 })
+        hit(cx - 1, cy - 1, step, step, id, () => {
           st.usageDay = sel === k ? null : k
           dirty()
         })
