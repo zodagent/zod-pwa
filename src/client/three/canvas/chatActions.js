@@ -8,19 +8,7 @@ import {
   runsFromHistory,
   serverSettings,
 } from '../zodLive.js'
-import {
-  conv,
-  dirty,
-  msgsOf,
-  projMove,
-  projOfConv,
-  projRemove,
-  projSaveScope,
-  projUse,
-  scopeProject,
-  select,
-  st,
-} from './appState.js'
+import { conv, dirty, msgsOf, projMove, projOfConv, projRemove, projUse, select, st } from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { recentAnchor } from './drawPrimitives.js'
@@ -111,14 +99,6 @@ export function projMenu(pj, x, y) {
         projUse(pj)
         V.persist()
         toast(`Working in ${pj.folder}`)
-      },
-    },
-    {
-      label: 'Folder settings',
-      ic: 'gear',
-      fn: () => {
-        projUse(pj)
-        G.openSettings()
       },
     },
     { label: 'Remove folder', ic: 'trash', danger: true, fn: () => projRemove(pj) },
@@ -301,7 +281,7 @@ if (LIVE) {
         dirty()
       }
       if (e.patch.crons) void liveRoutines()
-      if (e.patch.settings || e.patch.folderSettings) applyServerSettings(e.patch)
+      if (e.patch.settings) applyServerSettings(e.patch)
       if (e.patch.files && !st.busy && !G.ownWrite?.()) void liveHydrate() // a file changed outside the window (not by it): read the files again
       if (e.patch.chats) G.applyServerChats(e.patch.chats)
     }
@@ -382,13 +362,7 @@ export const serverChatIds = new Set()
 async function liveSyncSettings(now) {
   if (!LIVE || !sync.at) return
   liveModel()
-  // in a folder, st.settings is that folder's copy: it is kept in projects.json; the server's settings.json keeps the main ones (and which folder is in use)
-  const inFolder = !!scopeProject()
-  if (inFolder) {
-    projSaveScope()
-    V.persist()
-  }
-  const payload = () => (inFolder ? { ...st.main, workFolder: st.settings.workFolder } : serverSettings(st.settings))
+  const payload = () => serverSettings(st.settings)
   const cur = JSON.stringify(payload())
   if (cur === sync.at) return
   clearTimeout(liveSyncSettings.t)

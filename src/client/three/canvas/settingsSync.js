@@ -18,10 +18,7 @@ function restoreKey() {
 }
 
 export function takeServerSettings(patch) {
-  // a folder is open: it is its own vault. A change to its settings (the agent's) shows; a change to the main ones is kept for when it is left
-  if (patch.folderSettings) return void G.projTakeFolder?.(patch.folderSettings)
   const server = patch.settings
-  if (G.projTakeMain?.(server)) return
   const base = sync.at ? JSON.parse(sync.at) : {}
   const mine = serverSettings(st.settings)
   const keep = Object.keys(base).filter((k) => JSON.stringify(mine[k]) !== JSON.stringify(base[k]))

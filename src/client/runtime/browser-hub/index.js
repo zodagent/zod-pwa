@@ -285,8 +285,6 @@ export function createBrowserHub({
         }
         return json({ ok: true })
       case '/api/notifications/op':
-      case '/api/folder-settings':
-        return method === 'GET' ? json({ ok: true, settings: null }) : json({ ok: true })
       case '/api/network':
         return json({ ok: true, reachable: false, on: false, port: null, addresses: [], urls: [], idleMinutes: 30 })
       case '/api/updater/status':

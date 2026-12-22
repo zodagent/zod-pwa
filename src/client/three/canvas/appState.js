@@ -1,4 +1,4 @@
-import { displayFromServer, serverSettings } from '../zodLive.js'
+import { serverSettings } from '../zodLive.js'
 import { DATA } from './hitRegions.js'
 import { store } from './renderCore.js'
 import { G, V } from './shared.js'
@@ -26,8 +26,6 @@ export const st = {
   projOf: store.get('projOf', {}) || {},
   shortcuts: [], // the shortcuts added to the window (workspace/shortcuts.json)
   proj: '',
-  scope: '', // the folder whose own settings st.settings holds now ('' = the main settings)
-  main: null, // the main settings while a folder's are in use
   fold: {},
   smore: {}, // how many more chats each folder shows after its Load more row (keyed by folder)
   fmore: 0, // how many more folders the sidebar shows after its Load more row
@@ -242,8 +240,6 @@ export const projOfConv = (c) =>
 
 export function projUse(p) {
   st.proj = p ? p.id : ''
-  if (p && !p.auto) enterScope(p)
-  else leaveScope()
   if (p) {
     if (p.folder) st.settings.workFolder = p.folder // a project known only by its name (an older chat) keeps the folder that is set
     st.gfold[`p:${p.id}`] = false
@@ -268,105 +264,6 @@ export function projAdd(folder) {
   G.toast(`Folder: ${p.name}`)
   dirty()
   return p
-}
-
-// ── A folder's own settings ──
-// A folder keeps a full copy of the settings in itself, <folder>/.zod/settings.json (like .vscode), started from the main ones. While a folder is
-// the one in use, st.settings IS that copy: the Settings page, the look and every row work on it unchanged. st.main keeps the main settings meanwhile
-// (they are what settings.json holds; liveSyncSettings sends those, and the server lays the folder's copy over them for a chat in that folder).
-// The key and the folder path are never copied: they belong to the computer.
-const PRIVATE = /key|token|secret|password|^workFolder$/i
-// the custom theme (a few colours) and the pictures the person added (files kept by the server) are the folder's own too
-const own = (s) => ({
-  ...Object.fromEntries(Object.entries(serverSettings(s)).filter(([k]) => !PRIVATE.test(k))),
-  ...(s.customTheme ? { customTheme: s.customTheme } : {}),
-  ...(s.wallUploads?.length ? { wallUploads: s.wallUploads.filter((u) => !String(u).startsWith('data:')) } : {}),
-})
-const applyOwn = (v) => {
-  Object.assign(st.settings, v, displayFromServer(v))
-  st.settings.customTheme = v.customTheme // a folder without one has none: the last folder's does not follow
-  st.settings.wallUploads = v.wallUploads || []
-  st.uploads = st.settings.wallUploads.slice(0, 12)
-  G.applyLook?.()
-}
-let saved = '' // what the folder's file last got from here
-export const scopeProject = () => (st.scope ? st.projects.find((x) => x.id === st.scope) : null)
-
-/** The folder's settings now, written to its file when they changed. */
-export function projSaveScope() {
-  const p = scopeProject()
-  const text = JSON.stringify(own(st.settings))
-  if (!p || !G.LIVE || text === saved) return
-  saved = text
-  G.LIVE.saveFolderSettings(p.folder, JSON.parse(text)).catch(() => {
-    saved = ''
-  })
-}
-
-function leaveScope() {
-  if (!st.scope) return
-  if (scopeProject()) projSaveScope() // the folder may have left the list meanwhile (the projects were read again): the main settings still come back
-  applyOwn(st.main)
-  st.scope = ''
-  saved = ''
-}
-
-function enterScope(p) {
-  if (st.scope === p.id) return
-  leaveScope()
-  if (!p.folder || !G.LIVE) return
-  st.main = own(st.settings)
-  st.scope = p.id
-  saved = ''
-  // the file in the folder is the truth; a folder that has none yet starts as a copy of the main settings, which is then written to it
-  G.LIVE.folderSettings(p.folder).then(
-    (r) => {
-      if (st.scope !== p.id) return
-      if (r?.settings) {
-        saved = JSON.stringify(r.settings)
-        applyOwn({ ...st.main, ...r.settings })
-        G.liveSyncSettings?.()
-        dirty()
-      } else {
-        // no file yet: seed it from the main settings, but only when the folder's copy really is empty
-        saved = ''
-        projSaveScope()
-        G.toast(`${p.name} keeps its own settings, theme and wallpaper from now on`) // a new folder is its own vault: say so once
-      }
-    },
-    () => {},
-  )
-}
-
-const sameFolder = (a, b) => String(a || '').replace(/[\\/]+$/, '') === String(b || '').replace(/[\\/]+$/, '')
-
-/** The agent changed a setting in a folder's vault. If that folder is the one open here, its copy is now what the window shows. */
-function projTakeFolder({ folder, settings } = {}) {
-  const p = scopeProject()
-  if (!p || !settings || !sameFolder(p.folder, folder)) return false
-  applyOwn({ ...st.main, ...settings })
-  saved = JSON.stringify(own(st.settings)) // it came from the file: it is not written back
-  st.model = st.settings.llmModel || st.model
-  G.syncWall?.()
-  G.liveSyncSettings?.()
-  V.persist()
-  dirty()
-  return true
-}
-
-/** A change to the main settings (another window, or the agent outside any folder) while a folder is open: it goes to the main copy, not over the folder's. */
-function projTakeMain(patch) {
-  if (!scopeProject()) return false
-  Object.assign(st.main, own(patch))
-  return true
-}
-
-export function projResetScope() {
-  if (!scopeProject()) return
-  applyOwn(st.main)
-  projSaveScope()
-  G.liveSyncSettings?.(true)
-  dirty()
 }
 
 export function projRemove(p) {
@@ -439,7 +336,6 @@ V.persist = function persist() {
         ? Object.fromEntries(Object.entries(st.settings).filter(([k]) => !(k in serverSettings(st.settings))))
         : st.settings,
     )
-    if (scopeProject()) projSaveScope() // a folder's own settings file is written from here too, so a change in Settings is kept
     void G.liveSyncSettings()
     G.liveSyncProjects?.()
     if (G.LIVE && st.settings.llmApiKey !== undefined) store.set('llmKey', st.settings.llmApiKey) // the key is also kept in this browser, as asked
@@ -511,4 +407,4 @@ export function select(id, push = true) {
 /* ---- emoji, mentions, reactions ---- */
 
 Object.assign(G, { dirty, st })
-Object.assign(G, { projTakeFolder, projTakeMain, projAddFolder: projAdd, projUse })
+Object.assign(G, { projAddFolder: projAdd, projUse })

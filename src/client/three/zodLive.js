@@ -251,8 +251,6 @@ export function createLive({
     stop: (runId) => json('/api/stop', { runId }),
     answer: (id, ok, choice = '') => json('/api/confirm', { id, ok, choice }),
     running: () => json('/api/running'),
-    folderSettings: (folder) => json(`/api/folder-settings?folder=${encodeURIComponent(folder)}`),
-    saveFolderSettings: (folder, settings) => json('/api/folder-settings', { folder, settings }),
     updater: () => json('/api/updater/status'),
     checkUpdate: () => json('/api/updater/check', {}),
     applyUpdate: () => json('/api/updater/apply', {}),

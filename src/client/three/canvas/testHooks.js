@@ -68,7 +68,6 @@ export const chatTestHooks = {
   runningIds: () => [...RUNNING],
   // for tests: open a folder as a project (its own vault), and feed the window what the server pushes when the agent changes that folder's settings
   openFolder: (folder) => G.projAddFolder(folder),
-  folderPatch: (c) => G.projTakeFolder(c),
   leaveFolder: () => G.projUse(null),
   // a reply as the canvas draws it (for looking at markdown and for tests)
   // { stream: true } makes it a reply still arriving: typed out at an even pace with the cursor at its end, as a live run draws it

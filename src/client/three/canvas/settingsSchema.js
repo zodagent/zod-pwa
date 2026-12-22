@@ -1,4 +1,4 @@
-import { projById, projResetScope, st } from './appState.js'
+import { st } from './appState.js'
 import { LIVE, liveMode, setRight, toast, toggleTheme } from './chatActions.js'
 import { ZD } from './demoData.js'
 import { modelChoices, modelStatus, refreshModels } from './modelList.js'
@@ -31,32 +31,7 @@ export function setSchema() {
       V.persist()
     }
   const tg = (l, d, k, on = false) => ({ t: 'toggle', l, d, get: () => (on ? S[k] !== false : S[k]), set: set_(k) })
-  const scoped = projById(st.scope)
   const secs = [
-    ...(scoped
-      ? [
-          {
-            id: 'folder',
-            cat: 'FOLDER',
-            title: `Settings for ${scoped.name}`,
-            tag: 'folder',
-            desc: 'This folder has its own copy of every setting, started from the main settings. Chats here use it; the main settings and other folders are not changed.',
-            rows: [
-              {
-                t: 'button',
-                l: 'Start again from the main settings',
-                d: 'Replace this folder’s settings with a fresh copy of the main ones.',
-                label: 'Copy main',
-                key: 'fcopy',
-                fn: () => {
-                  projResetScope()
-                  toast(`${scoped.name} now has a copy of the main settings`)
-                },
-              },
-            ],
-          },
-        ]
-      : []),
     {
       id: 'theme',
       cat: 'APPEARANCE',
