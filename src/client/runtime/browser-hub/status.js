@@ -2,9 +2,19 @@
 // model that is linked, the daemon, Chrome's extension, the routines and what is running now, the connectors, the notes kept and the chats.
 import { decisionOf, providerOf } from './provider.js'
 
-export const STATUS_PARTS = ['all', 'app', 'model', 'daemon', 'extension', 'routines', 'connectors', 'memory']
+export const STATUS_PARTS = ['all', 'app', 'model', 'daemon', 'extension', 'routines', 'connectors', 'agents', 'memory']
 
-export function createStatus({ link, routines, connectors, updater, files, getSettings, getKey, version }) {
+export function createStatus({
+  link,
+  routines,
+  connectors,
+  agents = async () => [],
+  updater,
+  files,
+  getSettings,
+  getKey,
+  version,
+}) {
   const count = async (dir, ext) => (await files.list(dir)).filter((e) => !e.dir && e.name.endsWith(ext)).length
 
   async function app() {
@@ -105,6 +115,10 @@ export function createStatus({ link, routines, connectors, updater, files, getSe
   async function memory() {
     return { notes: await count('memory', '.md'), journals: await count('journal', '.md') }
   }
+  const agentsStatus = async () => {
+    const list = await agents()
+    return { working: list.filter((a) => a.state === 'working').length, agents: list.slice(-10) }
+  }
   const parts = {
     app,
     model: async () => model(),
@@ -112,6 +126,7 @@ export function createStatus({ link, routines, connectors, updater, files, getSe
     extension,
     routines: routinesStatus,
     connectors: connectorsStatus,
+    agents: agentsStatus,
     memory,
   }
 

@@ -21,6 +21,10 @@ const SAFE = new Set([
   'web_fetch',
   'web_search',
   'memory_recall',
+  'tools_search',
+  'llm_write',
+  'agent_list',
+  'agent_result',
   'chats_search',
 ])
 

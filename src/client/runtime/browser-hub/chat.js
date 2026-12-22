@@ -5,22 +5,17 @@
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
+import { createAgents } from './agents.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
 import { createHarness } from './harness.js'
+import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { readTurn, whyFailed } from './stream.js'
 import { createZodTools, isZodTool, ZOD_TOOLS } from './zod-tools.js'
 
-const SYSTEM =
-  "You are Zod, a helpful assistant running in the person's web browser. You answer in plain words. You have no tools unless they are listed with this request: without them you cannot open files, run commands, use the browser or run routines, and if asked for those you say they need the Zod daemon on their computer and give this link: [Install the Zod daemon](https://www.zodagent.com/resources/download). Once installed they pair it in Settings."
-const SYSTEM_TOOLS =
-  "\n\nYou can use tools through the Zod daemon on the person's own computer: their Chrome (browser_*), their files (fs_*), a shell (shell_*) and routines (routine_*). Look before you act: call browser_snapshot before clicking or typing in a page, and list a folder before writing into it. Say in a few words what you are about to do. If a browser tool says Chrome is not connected, tell the person to install the Zod Chrome extension: [Install the extension](https://www.zodagent.com/resources/download). The person is asked before anything that changes something. If a tool fails, say so plainly and try another way or ask."
-const SYSTEM_MEMORY =
-  '\n\nYou can keep short notes between chats (memory_remember) and look them up (memory_recall); use them for what the person asks you to remember, and look before answering anything about their preferences. chats_search looks through earlier chats.'
-const SYSTEM_PLAN =
-  '\n\nThe person is in Plan mode: do not act. Describe, step by step, what you would do and what you would need.'
 const MAX_STEPS = 12
+const SUB_BLOCKED = new Set(['agent_spawn', 'zod_set', 'memory_remember', 'memory_forget'])
 const RESULT_KEEP = 12000
 
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -45,6 +40,11 @@ export function createChatRunner({
   retryMs = 1500,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
+  const agents = createAgents({
+    files,
+    running: (id) => active.has(id),
+    start: (id, prompt) => startRun(id, prompt, { sub: true }),
+  })
   /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. Writes to one chat queue up, so parallel steps lose no line. */
   const queue = new Map()
   const journal = (runId, line) => {
@@ -141,7 +141,7 @@ export function createChatRunner({
    */
   async function gate(st, call, args) {
     const [perm, warn] = await permission(st, call, args)
-    if (perm === 'deny') return 'this kind of action is blocked in Settings > Chat and agent'
+    if (perm === 'deny') return warn || 'this kind of action is blocked in Settings > Chat and agent'
     if (
       perm === 'ask' &&
       !(await approve(st.runId, st.mid, `Allow ${describeCall(call.name, args)}?${warn ? ` (${warn})` : ''}`))
@@ -155,6 +155,8 @@ export function createChatRunner({
     const flagged = ruleFlag(call.name, args)
     let risk = call.name === 'routine_list' ? 'safe' : isRoutineTool(call.name) ? 'change' : riskOf(call.name, args)
     if (flagged && risk === 'safe') risk = 'change'
+    if (st.settings.subAgent && risk === 'change')
+      return ['deny', 'a background agent only looks: say what you would change instead']
     const perm = permissionFor(risk, st.settings)
     if (perm !== 'allow') return [perm, flagged]
     if (flagged) return ['ask', flagged]
@@ -193,7 +195,15 @@ export function createChatRunner({
     if (blocked) return end(false, blocked)
     try {
       if (isZodTool(call.name)) {
-        const [ok, words] = await zodTool(call.name, args)
+        const [ok, words] = await zodTool(call.name, args, {
+          st: ctx,
+          tools: ctx.tools,
+          setSettings: agent?.setSettings,
+          write: ({ style }) => llmWrite(ctx, style),
+          spawn: ({ task }) => agents.spawn({ task }, ctx.settings),
+          agents: async () => [true, JSON.stringify(await agents.list())],
+          agentResult: ({ id }) => agents.result({ id }),
+        })
         return end(ok, words)
       }
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
@@ -211,15 +221,18 @@ export function createChatRunner({
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
   async function toolsFor(settings) {
     if (settings.planMode) return []
-    if (!agent?.link.paired()) return ZOD_TOOLS
+    const own = settings.subAgent ? ZOD_TOOLS.filter((t) => !SUB_BLOCKED.has(t.function.name)) : ZOD_TOOLS // a background agent only looks
+    if (!agent?.link.paired()) return own
     const mcp = await agent.link.tools()
-    return mcp.length ? [...openAiTools(mcp), ...ROUTINE_TOOLS, ...ZOD_TOOLS] : ZOD_TOOLS
+    return mcp.length ? [...openAiTools(mcp), ...(settings.subAgent ? [] : ROUTINE_TOOLS), ...own] : own
   }
-  const systemFor = (settings, tools) =>
-    SYSTEM +
-    SYSTEM_MEMORY +
-    (agent?.link.paired() && tools.length > ZOD_TOOLS.length ? SYSTEM_TOOLS : '') +
-    (settings.planMode && agent?.link.paired() ? SYSTEM_PLAN : '')
+  const systemFor = (settings, harness) =>
+    chatPrompt({
+      harness: !!harness,
+      paired: !!agent?.link.paired(),
+      planMode: settings.planMode,
+      subAgent: settings.subAgent,
+    })
   const historyOf = (run) =>
     run.messages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim() && !m.error)
@@ -227,7 +240,11 @@ export function createChatRunner({
 
   async function execute(runId, prompt, extra, ctl) {
     const run = await load(runId, prompt)
-    const settings = { ...getSettings(), ...(extra?.model ? { llmModel: extra.model } : {}) }
+    const settings = {
+      ...getSettings(),
+      ...(extra?.model ? { llmModel: extra.model } : {}),
+      ...(extra?.sub ? { subAgent: true, yolo: false, planMode: false } : {}),
+    }
     const { base, model, key, ready } = providerOf(settings, getKey('llmApiKey'))
     const userMsg = {
       mid: rid('u'),
@@ -253,18 +270,33 @@ export function createChatRunner({
     const tools = await toolsFor(settings)
     const decider = tools.length ? deciderFor(settings) : null
     const st = newState(runId, ctl, settings)
-    const provider = { base, model, key }
-    const window = Number(settings.contextWindow) || (await windowFor(provider, fetchImpl))
-    const summarize = (text) => summarise(provider, text, ctl.signal)
-    let messages = [{ role: 'system', content: systemFor(settings, tools) }, ...historyOf(run)]
+    st.tools = tools
+    st.provider = { base, model, key }
+    const messages = await contextFor(
+      st,
+      [{ role: 'system', content: systemFor(settings, decider) }, ...historyOf(run)],
+      decider,
+    )
+    st.messages = messages
+    await respond(st, run, st.provider, messages, tools, decider)
+    return finish(runId, run)
+  }
+
+  /**
+   * What the chat model is given: the decision model first sets aside the earlier exchanges this request does not need, and what is still too long is
+   * summarised (now, and between steps when tool results pile up).
+   */
+  async function contextFor(st, all, decider) {
+    const window = Number(st.settings.contextWindow) || (await windowFor(st.provider, fetchImpl))
+    const summarize = (text) => summarise(st.provider, text, st.signal)
+    let messages = all
     if (decider) {
-      // the decision model chooses which earlier exchanges this request needs; the rest are set aside
       const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
       const picked = await selectContext({
         messages,
         objective,
         window,
-        relevance: (o, items) => decider.relevance(o, items, ctl.signal),
+        relevance: (o, items) => decider.relevance(o, items, st.signal),
       })
       messages = picked.messages
       if (picked.dropped)
@@ -273,18 +305,17 @@ export function createChatRunner({
           `Set aside ${picked.dropped} earlier exchange${picked.dropped === 1 ? '' : 's'} this request does not need`,
         )
     }
-    // what is still too long is summarised, now and between steps (tool results pile up)
     st.compact = async (ms) => {
       const out = await compressMessages({ messages: ms, window, summarize })
       if (out !== ms) ms.splice(0, ms.length, ...out)
     }
     messages = await compressMessages({ messages, window, summarize })
-    await respond(st, run, provider, messages, tools, decider)
-    return finish(runId, run)
+    st.messages = messages
+    return messages
   }
 
-  /** One plain, non-streamed answer from the chat model: the summary of the older part of a long chat. */
-  async function summarise({ base, model, key }, text, signal) {
+  /** One plain, non-streamed answer from the chat model. */
+  async function askModel({ base, model, key }, system, text, signal) {
     const res = await fetchImpl(`${base}/chat/completions`, {
       method: 'POST',
       signal,
@@ -293,17 +324,45 @@ export function createChatRunner({
         model,
         stream: false,
         messages: [
-          {
-            role: 'system',
-            content:
-              'Summarise this earlier part of a chat in under 300 words: what the person wants, what was decided, what was done (tools used and what they returned), and anything still open. Plain sentences, no preamble.',
-          },
+          { role: 'system', content: system },
           { role: 'user', content: text },
         ],
       }),
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return (await res.json())?.choices?.[0]?.message?.content || ''
+  }
+  const SUMMARISE =
+    'Summarise this earlier part of a chat in under 300 words: what the person wants, what was decided, what was done (tools used and what they returned), and anything still open. Plain sentences, no preamble.'
+  const summarise = (provider, text, signal) => askModel(provider, SUMMARISE, text, signal)
+
+  const STYLES = {
+    answer: "Answer the person's latest request in full, using what the steps returned.",
+    summarise: 'Summarise what the steps returned for the request, in a few lines.',
+    draft: 'Write the draft the request asks for.',
+    explain: 'Explain what the steps returned for the request, in plain words.',
+    translate: 'Translate what the request asks to be translated; keep names and numbers.',
+  }
+  /** The chat model as a tool: text written from the request and what the steps returned, handed back as the tool's result. */
+  async function llmWrite(st, style) {
+    const request = [...st.messages].reverse().find((m) => m.role === 'user')?.content || ''
+    const material = st.messages
+      .filter((m) => m.role === 'tool')
+      .slice(-4)
+      .map((m) => m.content)
+      .join('\n---\n')
+      .slice(0, 8000)
+    try {
+      const text = await askModel(
+        st.provider,
+        STYLES[style] || STYLES.answer,
+        `Request:\n${request}\n\nWhat the steps returned:\n${material || '(nothing yet)'}`,
+        st.signal,
+      )
+      return [!!text.trim(), text.trim() || 'the model wrote nothing']
+    } catch (e) {
+      return [false, `the model could not write it: ${String(e?.message || e).slice(0, 120)}`]
+    }
   }
 
   /** The model's turn of a run: its reply (with the steps it took) goes into the chat; a failure is said in words. */
@@ -473,19 +532,23 @@ export function createChatRunner({
       for (const [id, p] of pending) if (p.runId === runId) answer(id, false)
       return active.has(runId)
     },
-    /** Starts the run and returns at once; the events say how it goes. */
-    start(runId, prompt, extra = {}) {
-      if (active.has(runId)) return { ok: false, error: 'this chat is already answering' }
-      const ctl = new AbortController()
-      active.set(runId, ctl)
-      emit(runId, { kind: 'run_state', runId, active: true })
-      execute(runId, prompt, extra, ctl)
-        .catch((e) => emit(runId, { kind: 'error', runId, text: String(e?.message || e) }))
-        .finally(() => {
-          active.delete(runId)
-          emit(runId, { kind: 'run_state', runId, active: false })
-        })
-      return { ok: true }
-    },
+    start: startRun,
+    /** The background agents: [{ id, task, state }]. */
+    agents: () => agents.list(),
+  }
+
+  /** Starts the run and returns at once; the events say how it goes. */
+  function startRun(runId, prompt, extra = {}) {
+    if (active.has(runId)) return { ok: false, error: 'this chat is already answering' }
+    const ctl = new AbortController()
+    active.set(runId, ctl)
+    emit(runId, { kind: 'run_state', runId, active: true })
+    execute(runId, prompt, extra, ctl)
+      .catch((e) => emit(runId, { kind: 'error', runId, text: String(e?.message || e) }))
+      .finally(() => {
+        active.delete(runId)
+        emit(runId, { kind: 'run_state', runId, active: false })
+      })
+    return { ok: true }
   }
 }

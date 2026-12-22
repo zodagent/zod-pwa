@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
+import { ZOD_TOOLS } from '../../src/client/runtime/browser-hub/zod-tools.js'
 import { fromMarkdown } from '../../src/shared/chat-markdown.js'
 
 const PROVIDER = 'https://p.test/v1'
@@ -317,7 +318,7 @@ describe("the chat uses the daemon's tools", () => {
     await post(free.hub, '/api/chat', { runId: 'r6', prompt: 'hi' })
     await done(free.hub)
     const offered = free.provider.bodies[0].tools.map((t) => t.function.name)
-    expect(offered).toEqual(['zod_status', 'memory_remember', 'memory_recall', 'memory_forget', 'chats_search'])
+    expect(offered).toEqual(ZOD_TOOLS.map((t) => t.function.name))
 
     const picky = world({
       turns: [

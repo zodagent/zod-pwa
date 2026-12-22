@@ -13,9 +13,56 @@ const fn = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
 })
 
+import { searchTools } from './decide.js'
 import { STATUS_PARTS } from './status.js'
 
+// every setting the chat may change, as one choice: the decision model picks one name
+export const SETTINGS = {
+  'theme-dark': { theme: 'dark' },
+  'theme-light': { theme: 'light' },
+  'theme-auto': { theme: 'auto' },
+  'sound-on': { sound: true },
+  'sound-off': { sound: false },
+  'mode-ask': { yolo: false, planMode: false },
+  'mode-auto': { yolo: true, planMode: false },
+  'mode-plan': { yolo: false, planMode: true },
+}
+export const WRITE_STYLES = ['answer', 'summarise', 'draft', 'explain', 'translate']
+
 export const ZOD_TOOLS = [
+  fn(
+    'tools_search',
+    'Find the right tool among all of them (the daemon, connectors, Zod): say what you want to do. The tools it finds are offered for the next steps.',
+    { query: { type: 'string', description: 'What to do, in a few words.' } },
+    ['query'],
+  ),
+  fn(
+    'zod_set',
+    'Change one Zod setting: the theme, sound effects, or how the agent works (ask first, auto, plan).',
+    {
+      setting: { type: 'string', enum: Object.keys(SETTINGS) },
+    },
+    ['setting'],
+  ),
+  fn(
+    'llm_write',
+    'Have the chat model write text from the request and what the steps returned, as a step of its own (a summary of a page, a draft to save, a translation) before going on.',
+    { style: { type: 'string', enum: WRITE_STYLES } },
+    ['style'],
+  ),
+  fn(
+    'agent_spawn',
+    'Start a background agent on a task and carry on. It only looks (reads, searches, browses) and never changes anything; its answer is read later with agent_result.',
+    { task: { type: 'string', description: 'What it should find out or work out.' } },
+    ['task'],
+  ),
+  fn('agent_list', 'The background agents: what each is doing and whether it has finished.', {}),
+  fn(
+    'agent_result',
+    'What a finished background agent found (or that it is still working).',
+    { id: { type: 'string' } },
+    ['id'],
+  ),
   fn(
     'zod_status',
     "How Zod stands right now: the app and its mode, the linked chat and decision models, whether the daemon is running and paired, whether Chrome's extension is connected, every routine (on, running now, last run), the connectors, and the notes kept. Use it before saying something is or is not working.",
@@ -43,7 +90,15 @@ export const ZOD_TOOLS = [
 const NAMES = new Set(ZOD_TOOLS.map((t) => t.function.name))
 export const isZodTool = (name) => NAMES.has(name)
 /** Tools that only read. */
-export const ZOD_SAFE = new Set(['zod_status', 'memory_recall', 'chats_search'])
+export const ZOD_SAFE = new Set([
+  'zod_status',
+  'memory_recall',
+  'chats_search',
+  'tools_search',
+  'llm_write',
+  'agent_list',
+  'agent_result',
+])
 
 const MAX_NOTE = 2000
 
@@ -89,13 +144,32 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     return [true, hits.length ? hits.join('\n') : 'no earlier chat mentions that']
   }
   const zodStatus = async ({ part }) => [true, JSON.stringify(await status(part || 'all'), null, 1)]
+  const search = async ({ query }, ctx) => {
+    const found = searchTools(ctx.tools || [], query, 8)
+    if (!found.length) return [true, 'no tool matches that: say it differently']
+    if (ctx.st) ctx.st.pinned = [...new Set([...(ctx.st.pinned || []), ...found.map((t) => t.function.name)])] // offered from the next step on
+    return [true, found.map((t) => `${t.function.name}: ${t.function.description}`).join('\n')]
+  }
+  const setting = async ({ setting }, ctx) => {
+    const patch = SETTINGS[setting]
+    if (!patch) return [false, `no setting "${setting}"`]
+    await ctx.setSettings(patch)
+    return [true, `set ${setting}`]
+  }
+  const need = (what, fnName) => async (a, ctx) =>
+    ctx[fnName] ? ctx[fnName](a) : [false, `${what} is not available here`]
   const table = {
+    tools_search: search,
+    zod_set: setting,
+    llm_write: need('writing', 'write'),
+    agent_spawn: need('background agents', 'spawn'),
+    agent_list: need('background agents', 'agents'),
+    agent_result: need('background agents', 'agentResult'),
     zod_status: zodStatus,
     memory_remember: remember,
     memory_recall: recall,
     memory_forget: forget,
     chats_search: searchChats,
   }
-  /** Runs one tool: [ok, words]. */
-  return async (name, args) => table[name](args || {})
+  return async (name, args, ctx = {}) => table[name](args || {}, ctx)
 }

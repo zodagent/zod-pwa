@@ -79,11 +79,19 @@ export function createBrowserHub({
   const refresh = async () => (settingsCache = await readSettings())
   const link = createDaemonLink({ store: secretStore, fetchImpl })
   const routines = createRoutines({ files, link })
+  /** The chat changes a setting (zod_set): kept in the settings file, and the open page is told so it takes it in. */
+  const setSettings = async (patch) => {
+    const next = { ...(await readSettings()), ...patch }
+    await files.write('workspace/settings.json', JSON.stringify(next, null, 2))
+    await refresh()
+    emit('', { kind: 'state_patch', patch: { settings: next } })
+  }
   const connectors = createConnectors({ link })
   const status = createStatus({
     link,
     routines,
     connectors,
+    agents: () => runner.agents(),
     updater,
     files,
     getSettings: () => settingsCache,
@@ -97,7 +105,7 @@ export function createBrowserHub({
     emit,
     fetchImpl,
     retryMs: Math.min(retryMs, 1500),
-    agent: { link, routineTool: routines.tool, status },
+    agent: { link, routineTool: routines.tool, status, setSettings },
   })
 
   const folders = createFolders({ link })
