@@ -43,6 +43,16 @@ The decision steps of an agent are small, bounded choices, which is what a decis
 - **Accuracy:** on claim verification Jev scored 0.975, tied with GPT-6 Astra, GPT-6.1 Sol and GPT-6 Luna. On a legal-reasoning slice it came **last of twelve**. That is why Zod gives it only closed choices, fails closed on a missing or doubtful answer, and keeps a chat model for the writing and the hard thinking.
 - **The catches:** against cheap chat models the saving is far smaller (the repository measured them at only 1.4× to 1.7× Jev's cost for small models, 18× for one nano model). TypeSafe's own claim of "193.6× faster, 444.6× cheaper" is a vendor figure; Vals AI found the cost part holds up. In Zod you still pay your chat model for the words, so your total saving depends on how much of a run is decisions. Run *Settings → Models → Test* to measure your own model.
 
+## Data security
+
+- **No Zod server, no account.** Chats, notes and settings are files in your browser. Your model key stays in this browser and goes only to the provider you linked; backups never include keys. There are no analytics in the app.
+- **What does leave your browser:** your messages and tool results to your model provider; a short, trimmed slice of the conversation to your decision model's provider if you set one; the wallpaper list and version file from GitHub; wallpaper previews through wsrv.nl; and, if you install the daemon, the agent's web searches and page reads.
+- **The agent is kept in check.** Changes ask first; in Auto mode a second check (safe, risk, on task) sends doubtful ones to you; fixed rules always ask for secrets, destructive commands and long query strings; text from outside is treated as data and screened for hidden instructions; background agents can only look.
+- **The daemon** listens on 127.0.0.1, pairs with a one-time code, keeps its admin token in a private file, allows only the app's own address, has switches for file and shell access, and updates only to signed releases.
+- **Limits:** anyone with your browser profile can read what the browser stores, your provider sees what you send it, and a decision model can be wrong, which is why approvals and rules come first.
+
+The full version, with how to report a vulnerability, is on [zodagent.com/legal/security](https://www.zodagent.com/legal/security) and in [SECURITY](.github/SECURITY.md).
+
 ## What you can do
 
 <table>
