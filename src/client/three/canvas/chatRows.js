@@ -61,7 +61,7 @@ function toItem(r, key, idx) {
     base = { id, title: r.l, hint: r.d, boxed: true },
     on = (v) => String(r.get?.()) === String(v)
   if (r.t === 'sub') return { head: r.l }
-  if (r.t === 'info') return base
+  if (r.t === 'info') return r.value ? { ...base, value: r.value, valueColor: r.valueColor } : base
   if (r.t === 'toggle')
     return {
       ...base,

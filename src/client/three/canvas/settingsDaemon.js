@@ -55,17 +55,26 @@ async function pair(code) {
 
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })
 
-const dot = (on, wait) => (wait ? '◌' : on ? '●' : '○')
+const GREEN = '#4ec27a'
+const AMBER = '#d99a1f'
+const RED = '#e5534b'
+const state = (value, valueColor, d) => ({ value, valueColor, d })
 
-/** The three status lines: the daemon, Chrome's extension and the tools, each with a dot that is filled when it is up. */
+/** The status lines: each says how it stands in a coloured word (green up, amber half-way, red down) with the details under it. */
 function statusRows(j) {
-  if (!j) return [{ t: 'info', l: 'Daemon', d: '◌ Checking…' }]
+  if (!j) return [{ t: 'info', l: 'Daemon', ...state('Checking…', '#8c8a84', '') }]
   if (!j.running)
     return [
       {
         t: 'info',
         l: 'Daemon',
-        d: `${dot(false)} Not running. ${j.installed ? 'Start it: zod-daemon start' : 'It is not installed on this computer, or this page cannot see it.'}`,
+        ...state(
+          'Not running',
+          RED,
+          j.installed
+            ? 'Start it: zod-daemon start'
+            : 'It is not installed on this computer, or this page cannot see it.',
+        ),
       },
     ]
   if (!j.paired)
@@ -73,17 +82,22 @@ function statusRows(j) {
       {
         t: 'info',
         l: 'Daemon',
-        d: `${dot(true)} Running${j.version ? ` (${j.version})` : ''}, but this browser is not connected to it yet. Type its pairing code below, or run zod-daemon open.`,
+        ...state(
+          'Running, not connected',
+          AMBER,
+          `${j.version ? `Version ${j.version}. ` : ''}Type its pairing code below, or run zod-daemon open.`,
+        ),
       },
     ]
+  const ext = j.extension?.connected
   return [
-    { t: 'info', l: 'Daemon', d: `${dot(true)} Connected · version ${j.version} · port ${j.port}` },
+    { t: 'info', l: 'Daemon', ...state('Connected', GREEN, `Version ${j.version} · port ${j.port}`) },
     {
       t: 'info',
       l: 'Chrome extension',
-      d: j.extension?.connected
-        ? `${dot(true)} Connected${j.extension.version ? ` (extension ${j.extension.version})` : ''}`
-        : `${dot(false)} Not connected. Install the extension and keep Chrome open: it pairs by itself.`,
+      ...(ext
+        ? state('Connected', GREEN, j.extension.version ? `Extension ${j.extension.version}` : '')
+        : state('Not connected', AMBER, 'Install the extension and keep Chrome open: it pairs by itself.')),
     },
   ]
 }
