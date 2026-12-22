@@ -1,6 +1,7 @@
 // The browser hub: Zod with no server. The page asks '/api/...' and listens on the chat socket exactly as it does with a server; this answers
 // from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
 // needs a computer (files, shell, the browser, routines, connectors) is not here: that is the daemon's job, and the page says so.
+import { createBackup } from './backup.js'
 import { createBenchmark } from './benchmark.js'
 import { createChatRunner } from './chat.js'
 import { createConnectors } from './connectors.js'
@@ -86,6 +87,15 @@ export function createBrowserHub({
     await refresh()
     emit('', { kind: 'state_patch', patch: { settings: next } })
   }
+  const backup = createBackup({
+    files,
+    link,
+    getSettings: () => settingsCache,
+    onRestored: async () => {
+      await refresh()
+      emit('', { kind: 'state_patch', patch: { settings: settingsCache } })
+    },
+  })
   const connectors = createConnectors({ link })
   const status = createStatus({
     link,
@@ -322,6 +332,11 @@ export function createBrowserHub({
         return json({ ok: true, ...(await updater.check()) })
       case '/api/updater/apply':
         return json(await updater.apply())
+      case '/api/backup':
+      case '/api/backup/run':
+      case '/api/backup/restore':
+        await refresh()
+        return json(await backup.route(path, body))
       case '/api/connectors':
         return json(await connectors.list())
       case '/api/connectors/catalog':

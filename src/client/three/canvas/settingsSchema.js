@@ -287,6 +287,7 @@ export function setSchema() {
         },
       ],
     },
+    { id: 'backup', cat: 'DATA', title: 'Backup', tag: 'backup restore folder copy export', rows: [] },
     {
       id: 'provider',
       cat: 'MODELS',
@@ -499,6 +500,17 @@ export function setSchema() {
       ],
     },
   ]
+  // one page for how Zod looks: the theme, then the wallpaper under its own heading
+  const look = secs.find((x) => x.id === 'theme'),
+    wall = secs.find((x) => x.id === 'wallpaper')
+  if (look && wall) {
+    look.title = 'Theme and wallpaper'
+    look.desc =
+      'Colours, light or dark, and the picture behind Zod. Pictures come from WallWidgy and your choice is kept in this browser.'
+    look.tag = `${look.tag} ${wall.tag}`
+    look.rows = /** @type {any} */ ([...look.rows, { t: 'sub', l: 'WALLPAPER' }, ...wall.rows])
+    secs.splice(secs.indexOf(wall), 1)
+  }
   // one page for both models: the chat model, then the decision model under its own heading
   const prov = secs.find((x) => x.id === 'provider'),
     dec = secs.find((x) => x.id === 'decision')

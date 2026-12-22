@@ -46,7 +46,7 @@ describe('Zod and the chat model as tools', () => {
       true,
       'set theme-dark',
     ])
-    expect(seen).toEqual([{ theme: 'dark' }])
+    expect(seen).toEqual([{ appearance: 'dark' }]) // the page's "theme" is called appearance in the settings file
     expect((await run('zod_set', { setting: 'bogus' }, { setSettings: async () => {} }))[0]).toBe(false)
     expect(Object.keys(SETTINGS)).toContain('mode-plan')
     const enumOf = ZOD_TOOLS.find((t) => t.function.name === 'zod_set').function.parameters.properties.setting.enum
@@ -253,5 +253,83 @@ describe('which of the new tools ask first', () => {
     for (const n of ['tools_search', 'llm_write', 'agent_list', 'agent_result', 'zod_status'])
       expect(riskOf(n)).toBe('safe')
     for (const n of ['agent_spawn', 'zod_set', 'memory_remember']) expect(riskOf(n)).toBe('change')
+  })
+})
+
+describe('backup to a folder through the daemon', () => {
+  async function make({ paired = true, folderFiles = [], readBack = null } = {}) {
+    const { createBackup: build } = await import('../../src/client/runtime/browser-hub/backup.js')
+    const files = createFileStore(memoryAdapter())
+    await files.write('chats/a.md', '# a')
+    await files.write('workspace/settings.json', '{"appearance":"dark"}')
+    await files.write('cache/library.json', '[]')
+    await files.write('notes/leak.md', 'token: ghp_abcdefghijklmnopqrstuvwxyz0123456789')
+    const calls = []
+    let restored = 0
+    const link = {
+      paired: () => paired,
+      async call(name, args) {
+        calls.push([name, args])
+        if (name === 'fs_list')
+          return { ok: true, text: JSON.stringify({ entries: folderFiles.map((n) => ({ name: n, type: 'file' })) }) }
+        if (name === 'fs_read') return { ok: true, text: JSON.stringify({ content: readBack }) }
+        return { ok: true, text: '{}' }
+      },
+    }
+    const b = build({
+      files,
+      link,
+      getSettings: () => ({ backupFolder: '~/Zod backup' }),
+      onRestored: async () => void restored++,
+    })
+    return { b, files, calls, restored: () => restored }
+  }
+  test('without a paired daemon it says the daemon is needed and does nothing', async () => {
+    const { b, calls } = await make({ paired: false })
+    expect(await b.route('/api/backup', {})).toMatchObject({
+      ok: true,
+      paired: false,
+      error: expect.stringContaining('daemon'),
+    })
+    for (const p of ['/api/backup/run', '/api/backup/restore']) expect((await b.route(p, {})).error).toContain('daemon')
+    expect(calls).toEqual([])
+  })
+  test('a backup is one file with chats, notes and settings; caches and key-shaped files are left out', async () => {
+    const { b, calls } = await make()
+    const r = await b.route('/api/backup/run', {})
+    expect(r).toMatchObject({ ok: true, files: 2, skipped: 1 })
+    const [name, args] = calls.at(-1)
+    expect(name).toBe('fs_write')
+    expect(args.path).toMatch(/^~\/Zod backup\/zod-backup-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/)
+    expect(args.createDirs).toBe(true)
+    const doc = JSON.parse(args.content)
+    expect(Object.keys(doc.files).sort()).toEqual(['chats/a.md', 'workspace/settings.json'])
+    expect((await b.route('/api/backup/run', { folder: '' })).ok).toBe(true) // falls back to the saved folder
+  })
+  test('restore reads the newest backup and puts its files back; another kind of file is refused', async () => {
+    const doc = JSON.stringify({
+      app: 'zod',
+      made: 'x',
+      files: {
+        'chats/z.md': '# z',
+        'workspace/settings.json': '{"appearance":"light"}',
+        '../evil': 'no',
+        'cache/x': 'no',
+      },
+    })
+    const { b, files, restored } = await make({
+      folderFiles: ['zod-backup-2026-12-01-10-00.json', 'zod-backup-2026-12-20-09-30.json', 'notes.txt'],
+      readBack: doc,
+    })
+    const r = await b.route('/api/backup/restore', {})
+    expect(r).toMatchObject({ ok: true, file: 'zod-backup-2026-12-20-09-30.json', files: 2 })
+    expect(await files.read('chats/z.md')).toBe('# z')
+    expect(await files.read('workspace/settings.json')).toContain('light')
+    expect(await files.read('../evil')).toBeNull()
+    expect(restored()).toBe(1)
+    const other = await make({ folderFiles: ['zod-backup-2026-12-20-09-30.json'], readBack: '{"hello":1}' })
+    expect((await other.b.route('/api/backup/restore', {})).error).toContain('not a Zod backup')
+    const none = await make({ folderFiles: [] })
+    expect((await none.b.route('/api/backup/restore', {})).error).toContain('no Zod backup')
   })
 })

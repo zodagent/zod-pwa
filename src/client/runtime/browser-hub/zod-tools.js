@@ -18,9 +18,9 @@ import { STATUS_PARTS } from './status.js'
 
 // every setting the chat may change, as one choice: the decision model picks one name
 export const SETTINGS = {
-  'theme-dark': { theme: 'dark' },
-  'theme-light': { theme: 'light' },
-  'theme-auto': { theme: 'auto' },
+  'theme-dark': { appearance: 'dark' },
+  'theme-light': { appearance: 'light' },
+  'theme-auto': { appearance: 'auto' },
   'sound-on': { sound: true },
   'sound-off': { sound: false },
   'mode-ask': { yolo: false, planMode: false },
