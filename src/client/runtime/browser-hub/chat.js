@@ -5,7 +5,7 @@
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
-import { compressMessages, windowFor } from './compress.js'
+import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
 import { createHarness } from './harness.js'
 import { decisionOf, providerOf } from './provider.js'
@@ -251,14 +251,35 @@ export function createChatRunner({
     }
 
     const tools = await toolsFor(settings)
-    const system = { role: 'system', content: systemFor(settings, tools) }
-    const messages = await compressMessages({
-      messages: [system, ...historyOf(run)],
-      window: Number(settings.contextWindow) || (await windowFor({ base, model }, fetchImpl)),
-      summarize: (text) => summarise({ base, model, key }, text, ctl.signal),
-    })
     const decider = tools.length ? deciderFor(settings) : null
-    await respond(newState(runId, ctl, settings), run, { base, model, key }, messages, tools, decider)
+    const st = newState(runId, ctl, settings)
+    const provider = { base, model, key }
+    const window = Number(settings.contextWindow) || (await windowFor(provider, fetchImpl))
+    const summarize = (text) => summarise(provider, text, ctl.signal)
+    let messages = [{ role: 'system', content: systemFor(settings, tools) }, ...historyOf(run)]
+    if (decider) {
+      // the decision model chooses which earlier exchanges this request needs; the rest are set aside
+      const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
+      const picked = await selectContext({
+        messages,
+        objective,
+        window,
+        relevance: (o, items) => decider.relevance(o, items, ctl.signal),
+      })
+      messages = picked.messages
+      if (picked.dropped)
+        harness.showDecision(
+          st,
+          `Set aside ${picked.dropped} earlier exchange${picked.dropped === 1 ? '' : 's'} this request does not need`,
+        )
+    }
+    // what is still too long is summarised, now and between steps (tool results pile up)
+    st.compact = async (ms) => {
+      const out = await compressMessages({ messages: ms, window, summarize })
+      if (out !== ms) ms.splice(0, ms.length, ...out)
+    }
+    messages = await compressMessages({ messages, window, summarize })
+    await respond(st, run, provider, messages, tools, decider)
     return finish(runId, run)
   }
 
@@ -427,7 +448,13 @@ export function createChatRunner({
   function deciderFor(settings) {
     const d = decisionOf(settings, getKey)
     if (!d?.ready || !settings.decisionModel) return null
-    return createDecider({ baseUrl: d.base, model: d.model, apiKey: d.key, fetchImpl })
+    return createDecider({
+      baseUrl: d.base,
+      model: d.model,
+      apiKey: d.key,
+      fetchImpl,
+      thresholds: settings.decisionThresholds,
+    })
   }
 
   async function finish(runId, run) {
@@ -435,7 +462,8 @@ export function createChatRunner({
     emit(runId, { kind: 'done', runId })
   }
 
-  const { converseDecided } = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
+  const harness = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
+  const { converseDecided } = harness
 
   return {
     running: () => [...active.keys()],

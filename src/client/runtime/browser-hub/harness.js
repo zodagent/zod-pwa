@@ -173,6 +173,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     let last = null
     let recalled = false
     for (let step = 0; step < MAX_STEPS; step++) {
+      await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
       const d = await decideStep(st, decider, state, tools)
       if (!d) return converse(st, provider, messages, tools)
@@ -186,5 +187,5 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
   }
 
-  return { converseDecided }
+  return { converseDecided, showDecision }
 }

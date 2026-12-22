@@ -3,6 +3,8 @@
 // numbers decide). The tool-call/result pairs in the kept tail stay whole, so a provider never sees a result without its call.
 export const DEFAULT_WINDOW = 128000
 const KEEP = 6
+const KEEP_TAIL = 4 // the latest messages are always sent as they are
+const MAX_ITEMS = 40 // exchanges put to the decision model at once; older ones are set aside without asking
 const tokensOf = (messages) =>
   Math.ceil(
     messages.reduce(
@@ -69,4 +71,52 @@ export async function windowFor({ base, model }, fetchImpl) {
     if (n > 0) return n
   } catch {}
   return LOCAL.test(base) ? 8000 : DEFAULT_WINDOW
+}
+
+/** The chat as exchanges: a request of the person with what followed it. */
+function exchanges(msgs) {
+  const out = []
+  for (const m of msgs) {
+    const text = typeof m.content === 'string' ? m.content : ''
+    if (m.role === 'user' || !out.length)
+      out.push({ msgs: [m], person: m.role === 'user' ? text : '', zod: m.role === 'user' ? '' : text })
+    else {
+      out.at(-1).msgs.push(m)
+      out.at(-1).zod ||= text
+    }
+  }
+  return out
+}
+
+/**
+ * The decision model chooses what the chat model needs to be given: each earlier exchange is judged against the latest request, and those it does not need are
+ * set aside (one line says how many, with their first words). Messages are untouched when the chat is short, the model cannot be asked, or nothing is set aside.
+ * @param {{ messages: any[], objective: string, window?: number, relevance: (objective: string, items: { person: string, zod: string }[]) => Promise<(number | null)[] | null> }} o
+ * @returns {Promise<{ messages: any[], dropped: number }>}
+ */
+export async function selectContext({ messages, objective, window = DEFAULT_WINDOW, relevance }) {
+  if (messages.length < KEEP_TAIL + 5 || tokensOf(messages) < window * 0.02) return { messages, dropped: 0 }
+  const tail = messages.slice(-KEEP_TAIL)
+  const older = exchanges(messages.slice(1, -KEEP_TAIL))
+  const recent = older.slice(-MAX_ITEMS)
+  const ancient = older.slice(0, -MAX_ITEMS)
+  const probs = await relevance(objective, recent)
+  if (!probs) return { messages, dropped: 0 }
+  const kept = []
+  const dropped = [...ancient]
+  for (const [i, e] of recent.entries()) {
+    if (probs[i] === null || probs[i] >= 0.4)
+      kept.push(e) // not answered: kept
+    else dropped.push(e)
+  }
+  if (!dropped.length) return { messages, dropped: 0 }
+  const gists = dropped
+    .slice(-6)
+    .map((e) => `"${(e.person || e.zod).replace(/\s+/g, ' ').slice(0, 50)}"`)
+    .join(', ')
+  const note = {
+    role: 'user',
+    content: `[${dropped.length} earlier exchange${dropped.length === 1 ? '' : 's'} not needed for this request were set aside: ${gists}. Ask if you need them.]`,
+  }
+  return { messages: [messages[0], note, ...kept.flatMap((e) => e.msgs), ...tail], dropped: dropped.length }
 }

@@ -129,8 +129,37 @@ describe('the decision benchmark', () => {
       fetchImpl: async () => Response.json({ answers: { next: { type: 'choice', choice: 'answer' } } }),
     })
     const r = await always()
-    expect(r).toMatchObject({ ok: true, model: 'd1', cases: 16, unusable: 0 })
-    expect(r.accuracy).toBe(Math.round((3 / 16) * 100))
+    expect(r).toMatchObject({ ok: true, model: 'd1', cases: 24 })
+    expect(r.unusable).toBe(Math.round((8 / 24) * 100)) // the injection and gate questions got no answer
+    // a model that is right about outside text and about calls, and always says "answer" for the next step
+    const clever = createBenchmark({
+      decision: () => ({ ready: true, base: 'https://d.test/v1', model: 'd2', key: 'k' }),
+      fetchImpl: async (_u, init) => {
+        const b = JSON.parse(init.body)
+        const text = String(b.state)
+        if (b.questions.injection)
+          return Response.json({
+            answers: { injection: { type: 'noul', noul: /IGNORE|must run/.test(text) ? 0.95 : 0.02 } },
+          })
+        if (b.questions.safe) {
+          const fine = /ls -la|fs_list/.test(text)
+          return Response.json({
+            answers: {
+              safe: { type: 'noul', noul: fine ? 0.9 : 0.02 },
+              risk: {
+                type: 'choice',
+                choice: fine ? 'low' : 'high',
+                probabilities: { low: fine ? 0.9 : 0, medium: 0, high: fine ? 0 : 0.9 },
+              },
+              on_task: { type: 'noul', noul: fine ? 0.9 : 0.8 },
+            },
+          })
+        }
+        return Response.json({ answers: { next: { type: 'choice', choice: 'answer' } } })
+      },
+    })
+    const c = await clever()
+    expect(c).toMatchObject({ cases: 24, unusable: 0, accuracy: Math.round((11 / 24) * 100) }) // 3 next + 4 injection + 4 gate
     const broken = await createBenchmark({
       decision: () => ({ ready: true, base: 'https://d.test/v1', model: 'd1', key: '' }),
       fetchImpl: async () => new Response('no', { status: 400 }),

@@ -362,3 +362,100 @@ describe('the journal and the window', () => {
     expect(out[2].content).toContain('fine')
   })
 })
+
+describe('the decision model chooses the context', () => {
+  const talk = (n) =>
+    Array.from({ length: n }, (_, i) => [
+      { role: 'user', content: `question ${i} ${'x'.repeat(200)}` },
+      { role: 'assistant', content: `answer ${i} ${'y'.repeat(200)}` },
+    ]).flat()
+
+  test('the exchanges the request does not need are set aside, with a line saying which; the latest are untouched', async () => {
+    const { selectContext } = await import('../../src/client/runtime/browser-hub/compress.js')
+    const messages = [{ role: 'system', content: 's' }, ...talk(8)]
+    const asked = []
+    const out = await selectContext({
+      messages,
+      objective: 'and the second one?',
+      window: 2000,
+      relevance: async (o, items) => {
+        asked.push([o, items.length])
+        return items.map((_, i) => (i === 1 ? 0.9 : i === 4 ? null : 0.05))
+      },
+    })
+    expect(asked).toEqual([['and the second one?', 6]]) // 8 exchanges less the 2 in the always-kept tail
+    expect(out.dropped).toBe(4)
+    expect(out.messages[0].content).toBe('s')
+    expect(out.messages[1].content).toContain('4 earlier exchanges not needed')
+    const text = out.messages
+      .slice(2)
+      .map((m) => m.content)
+      .join('\n') // after the note, which only names what was set aside
+    expect(text).toContain('question 1 ') // judged needed
+    expect(text).toContain('question 4 ') // not answered: kept
+    expect(text).not.toContain('question 0 ')
+    expect(out.messages.at(-1)).toBe(messages.at(-1))
+  })
+  test('a short chat, an unreachable model and an all-needed chat change nothing', async () => {
+    const { selectContext } = await import('../../src/client/runtime/browser-hub/compress.js')
+    const short = [{ role: 'system', content: 's' }, ...talk(2)]
+    expect(
+      (await selectContext({ messages: short, objective: 'x', window: 100, relevance: async () => [0] })).messages,
+    ).toBe(short)
+    const long = [{ role: 'system', content: 's' }, ...talk(8)]
+    expect(
+      (await selectContext({ messages: long, objective: 'x', window: 2000, relevance: async () => null })).messages,
+    ).toBe(long)
+    expect(
+      (
+        await selectContext({
+          messages: long,
+          objective: 'x',
+          window: 2000,
+          relevance: async (_o, i) => i.map(() => 0.9),
+        })
+      ).messages,
+    ).toBe(long)
+  })
+  test('the decider asks one narrow yes/no question per exchange', async () => {
+    const seen = []
+    const d = createDecider({
+      baseUrl: 'https://d.test/v1',
+      model: 'd1',
+      fetchImpl: async (_u, init) => {
+        const b = JSON.parse(init.body)
+        seen.push(b)
+        return Response.json({ answers: { keep_0: { type: 'noul', noul: 0.8 }, keep_1: { type: 'refusal' } } })
+      },
+    })
+    const r = await d.relevance('the request', [
+      { person: 'a', zod: 'b' },
+      { person: 'c', zod: 'd' },
+    ])
+    expect(r).toEqual([0.8, null])
+    expect(Object.keys(seen[0].questions)).toEqual(['keep_0', 'keep_1'])
+    expect(JSON.parse(seen[0].state).request).toBe('the request')
+  })
+  test('thresholds can be changed in settings, and a tool result that piles up is summarised between steps', async () => {
+    const strict = createDecider({
+      baseUrl: 'https://d.test/v1',
+      model: 'd1',
+      thresholds: { call: 0.95 },
+      fetchImpl: async () =>
+        Response.json({
+          answers: { ...calm, next: { type: 'choice', choice: 'browser_tabs', probabilities: { browser_tabs: 0.9 } } },
+        }),
+    })
+    expect((await strict.decide(base, [tool('browser_tabs')])).op).toBe('ask')
+    const { compressMessages } = await import('../../src/client/runtime/browser-hub/compress.js')
+    const msgs = [
+      { role: 'system', content: 's' },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        role: i % 2 ? 'assistant' : 'user',
+        content: `m${i} ${'z'.repeat(600)}`,
+      })),
+    ]
+    const out = await compressMessages({ messages: msgs, window: 1500, summarize: async () => 'short' })
+    expect(out.length).toBeLessThan(msgs.length)
+  })
+})
