@@ -515,5 +515,16 @@ export function setSchema() {
     ])
     secs.splice(secs.indexOf(dec), 1)
   }
+  // one page for how a chat looks and how the agent behaves in it
+  const chat = secs.find((x) => x.id === 'chat'),
+    agent = secs.find((x) => x.id === 'approvals')
+  if (chat && agent) {
+    chat.title = 'Chat and agent'
+    chat.cat = 'AGENT'
+    chat.desc = 'How a reply is shown, what the agent may reach, and which actions ask first.'
+    chat.tag = `${chat.tag} ${agent.tag} agent`
+    chat.rows = /** @type {any} */ ([{ t: 'sub', l: 'IN THE CHAT' }, ...chat.rows, ...agent.rows])
+    secs.splice(secs.indexOf(agent), 1)
+  }
   return LIVE ? liveSetSecs(secs) : secs
 }
