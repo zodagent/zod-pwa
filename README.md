@@ -2,8 +2,8 @@
 
 # Zod
 
-**The open source AI agent workspace that runs in your browser.**<br>
-No server. No account. Bring any model: OpenRouter, OpenAI, Ollama, LM Studio.
+**The open source, local-first AI agent workspace and ChatGPT alternative that runs in your browser.**<br>
+No server. No account. Works with OpenRouter, OpenAI, Ollama and LM Studio, and uses MCP tools.
 
 [![MIT license](https://img.shields.io/github/license/zodagent/zod-pwa?color=3d7de0)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/zodagent/zod-pwa/ci.yml?label=checks)](https://github.com/zodagent/zod-pwa/actions)
@@ -16,7 +16,7 @@ No server. No account. Bring any model: OpenRouter, OpenAI, Ollama, LM Studio.
 
 </div>
 
-Zod is a local-first alternative to a hosted AI chat app. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
+Zod is an open source, local-first alternative to a hosted AI chat app: an AI agent with memory, background agents and MCP connectors, built for privacy. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
 
 ## Why it is different
 
@@ -85,6 +85,20 @@ bun run check      # lint, size/safety/type ratchets, knip, then the unit tests
 ```
 
 `bun run build` writes the static site to `dist/`, which is what GitHub Pages serves.
+
+## FAQ
+
+**Is Zod an open source ChatGPT alternative?** Yes: MIT licensed, bring your own model (OpenRouter, OpenAI, Ollama, LM Studio or any OpenAI-compatible address). The chat goes from your browser straight to it. There is no Zod server and no account.
+
+**Does it work with Ollama and local models?** Yes. Link the address in *Settings → Models*. For a local model, allow this site in the server's origin setting (for Ollama, `OLLAMA_ORIGINS`).
+
+**Does it support MCP?** Through the [daemon](https://github.com/zodagent/zod-daemon): it starts MCP servers as connectors and hands their tools to the agent, and it is itself an MCP server for Claude Code, Cursor and other MCP clients.
+
+**Can the agent use my browser and files?** With the daemon and the [Chrome extension](https://github.com/zodagent/zod-browser-extension): your own logged-in Chrome, your files and a terminal. Anything that changes something asks first.
+
+**Where are my chats and API key?** Chats, notes and settings are files in your browser. The key stays in this browser and goes only to the provider you linked. Backups go to a folder you choose, through the daemon.
+
+**What is the decision model?** An optional small model on the Decisions API (for example Jev) that picks each next step from a closed list while the chat model writes the words. Without one, the chat model decides.
 
 ## Contribute
 
