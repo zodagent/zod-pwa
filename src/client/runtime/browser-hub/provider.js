@@ -1,9 +1,11 @@
 // The model the person linked in Settings: an OpenAI-compatible address, a model name and a key (kept in this browser, never in the settings file).
+const OPENROUTER = 'https://openrouter.ai/api/v1'
+const DEFAULT_MODEL = 'openrouter/free' // what Settings shows, and what OpenRouter's free router is called
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.|10\.)/
 
 export function providerOf(settings, key) {
-  const base = String(settings.llmBaseUrl || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
-  const model = settings.llmModel || ''
+  const base = String(settings.llmBaseUrl || OPENROUTER).replace(/\/+$/, '')
+  const model = settings.llmModel || (base === OPENROUTER ? DEFAULT_MODEL : '') // Settings shows it as the default, so it counts as chosen
   const local = LOCAL.test(base)
   const ready = !!model && (!!key || local)
   const reason = !model ? 'no model is chosen' : 'there is no key for it'

@@ -2,7 +2,7 @@
 const RULES = [
   [
     /401|403|missing authentication|api key|unauthori[sz]ed|forbidden/i,
-    'The model provider refused the API key. Check it in Settings, under Model provider.',
+    'The model provider refused the API key. Check it in Settings, under Models.',
   ],
   [
     /429|rate.?limit|too many requests|quota|credits/i,

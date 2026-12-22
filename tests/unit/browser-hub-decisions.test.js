@@ -182,3 +182,13 @@ describe('the chat model list', () => {
     expect(seen.at(-1).auth).toBeUndefined()
   })
 })
+
+describe('the default chat model', () => {
+  test('a saved key with no model name chosen uses openrouter/free, as Settings shows; another address needs a name', async () => {
+    const { providerOf } = await import('../../src/client/runtime/browser-hub/provider.js')
+    expect(providerOf({}, 'k-key-key-key-key')).toMatchObject({ ready: true, model: 'openrouter/free' })
+    expect(providerOf({}, '').ready).toBe(false)
+    expect(providerOf({ llmBaseUrl: 'https://p.test/v1' }, 'k')).toMatchObject({ ready: false, model: '' })
+    expect(providerOf({ llmBaseUrl: 'http://127.0.0.1:11434/v1', llmModel: 'qwen' }, '').ready).toBe(true)
+  })
+})

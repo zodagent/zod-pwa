@@ -377,8 +377,8 @@ export function setSchema() {
           d: !LIVE
             ? 'Nothing is linked in the demo.'
             : S.decisionModel || S.decisionBaseUrl
-              ? 'If it cannot be reached, the Model above decides instead.'
-              : 'Nothing is set here, so the Model above decides. A small local model is faster and keeps the work on this computer.',
+              ? 'If it cannot be reached, the Chat model above decides instead.'
+              : 'Nothing is set here, so the Chat model above decides. A small local model is faster and keeps the work on this computer.',
         },
         {
           t: 'toggle',

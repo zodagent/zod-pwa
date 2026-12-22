@@ -277,7 +277,7 @@ export function createChatRunner({
       await say(
         runId,
         run,
-        `No model is linked${model ? ': there is no key for it' : ''}. [Link one in Settings › Model provider](#zod-search=in%3Amodel) (a free OpenRouter key works, or any OpenAI-compatible address such as Ollama or LM Studio) and send this again.`,
+        `No model is linked${model ? ': there is no key for it' : ''}. [Link one in Settings › Models](#zod-search=in%3Amodel) (a free OpenRouter key works, or any OpenAI-compatible address such as Ollama or LM Studio) and send this again.`,
       )
       return finish(runId, run)
     }

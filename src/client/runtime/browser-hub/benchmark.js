@@ -90,7 +90,7 @@ export function createBenchmark({ decision, fetchImpl }) {
       api: 'decisions',
       cases: CASES.length,
       accuracy: Math.round((right / CASES.length) * 100),
-      unusable,
+      unusable: Math.round((unusable / CASES.length) * 100), // a percentage, as Settings shows it
       p50: pct(times, 50),
       p95: pct(times, 95),
     }
