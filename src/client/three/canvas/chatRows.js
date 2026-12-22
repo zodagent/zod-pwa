@@ -114,6 +114,10 @@ function toItem(r, key, idx) {
     const opts = (r.opts || []).map(String),
       now = String(r.get()),
       MAX = 7
+    // what is being typed in the search box: the matches show under it at once, as you type
+    const typed = String(DRAFTS.get(r.l)?.v || '').trim(),
+      live = typed ? opts.filter((o) => o.toLowerCase().includes(typed.toLowerCase())).slice(0, MAX) : null,
+      liveChips = (live || []).map((o) => ({ label: o, on: o === now, fn: () => r.set(o) }))
     if (r.custom && r.key && opts.length > 14)
       return {
         ...base,
@@ -123,10 +127,14 @@ function toItem(r, key, idx) {
         field: {
           obj: draft(r, (q) => found(r, opts, now, q)),
           key: 'v',
-          placeholder: `Search ${opts.length} models, then Enter`,
+          placeholder: `Type to search ${opts.length} models`,
         },
-        chips: DRAFTS.get(r.l)?.v
-          ? [{ label: 'Use this name', on: true, fn: () => r.set(DRAFTS.get(r.l).v.trim()) }]
+        chips: typed
+          ? [
+              ...liveChips,
+              ...(live.length ? [] : [{ label: `No match for “${typed}”`, quiet: true }]),
+              { label: `Use “${typed}” as the name`, on: !live.length, fn: () => r.set(typed) },
+            ]
           : [],
       }
     const dots = (o) => r.swatch?.(o)?.dots,
@@ -141,13 +149,13 @@ function toItem(r, key, idx) {
     return {
       ...base,
       value: now,
-      chips: c,
+      chips: typed && opts.length > list.length ? liveChips : c,
       ...(opts.length > list.length
         ? {
             field: {
               obj: draft(r, (q) => found(r, opts, now, q)),
               key: 'v',
-              placeholder: `Search all ${opts.length}, then Enter`,
+              placeholder: `Type to search all ${opts.length}`,
             },
           }
         : {}),
