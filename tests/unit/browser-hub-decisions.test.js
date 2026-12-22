@@ -165,3 +165,20 @@ describe('the decision harness: parallel looks and evidence', () => {
     expect(alone.also).toEqual([])
   })
 })
+
+describe('the chat model list', () => {
+  test('is read from the provider without a key, so it can be searched and picked before one is saved', async () => {
+    const seen = []
+    const hub = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      fetchImpl: async (url, init = {}) => {
+        seen.push({ url: String(url), auth: init.headers?.authorization })
+        return Response.json({ data: [{ id: 'openrouter/free' }, { id: 'a/b' }] })
+      },
+    })
+    await hub.handle('POST', '/api/state', '', JSON.stringify({ settings: { llmBaseUrl: 'https://p.test/v1' } }))
+    const r = await hub.handle('GET', '/api/models')
+    expect(r.json).toEqual({ ok: true, models: ['openrouter/free', 'a/b'] })
+    expect(seen.at(-1).auth).toBeUndefined()
+  })
+})

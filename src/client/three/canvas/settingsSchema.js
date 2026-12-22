@@ -319,7 +319,7 @@ export function setSchema() {
         },
         {
           t: 'input',
-          l: 'Model',
+          l: 'Chat model',
           d: 'The model name your provider serves, for example openrouter/free.',
           key: 'llmModel',
           ph: 'openrouter/free',
@@ -327,7 +327,7 @@ export function setSchema() {
         },
         {
           t: 'select',
-          l: 'Model',
+          l: 'Chat model',
           d: 'Free ones first. Type to search or enter your own.',
           get opts() {
             return modelChoices()
@@ -432,7 +432,7 @@ export function setSchema() {
         },
         {
           t: 'input',
-          l: 'Model',
+          l: 'Decision model name',
           d: 'For example typesafe/jev-1.16 on OpenRouter, or qwen2.5:1.5b on Ollama. Fill in the key or address and the list appears.',
           key: 'decisionModel',
           ph: 'typesafe/jev-1.16',
