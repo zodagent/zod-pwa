@@ -1,9 +1,13 @@
 import { clearChatsLive } from './profilePage.js'
+import { daemonRows } from './settingsDaemon.js'
 import { liveNet, NET } from './settingsNetwork.js'
 
 export function liveSetSecs(secs) {
   liveNet()
   return secs.map((sec) => {
+    // the daemon's live status and controls go before the last row (Set it up)
+    if (sec.id === 'browser')
+      return { ...sec, rows: [...sec.rows.slice(0, -1), ...daemonRows(), ...sec.rows.slice(-1)] }
     if (sec.id === 'phone') {
       const n = NET.v,
         urls = n?.urls || []

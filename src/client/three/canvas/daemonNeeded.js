@@ -27,13 +27,13 @@ export function daemonPaired() {
 /** A hint-line item that sends the person to install the daemon; none when one is paired (or not known yet). */
 export const installHint = (what = 'This') =>
   daemonPaired() === false
-    ? [{ label: `${what} needs the Zod daemon on your computer. Install it`, on: true, fn: openDownload }]
+    ? [{ label: `${what}: install the Zod daemon on your computer first`, on: true, fn: openDownload }]
     : []
 
 /** A hint-line item for what needs the Chrome extension: shown when a daemon is paired but Chrome is not connected to it. */
 export const extensionHint = (what = 'This') => {
   daemonPaired()
   return S.paired && S.ext === false
-    ? [{ label: `${what} needs the Zod Chrome extension. Install it`, on: true, fn: openDownload }]
+    ? [{ label: `${what}: install the Zod Chrome extension first`, on: true, fn: openDownload }]
     : []
 }

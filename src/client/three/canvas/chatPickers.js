@@ -7,6 +7,7 @@ import { plain } from './chatAsk.js'
 import { headline, hintLine, listLines } from './chatMin.js'
 import { note } from './chatSay.js'
 import { folderLabel } from './composerPicks.js'
+import { installHint } from './daemonNeeded.js'
 import { text } from './drawPrimitives.js'
 import { shortModel } from './hitRegions.js'
 import { inlineField } from './inlineField.js'
@@ -18,7 +19,7 @@ const base = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || String(p)
 const tidy = (p, home) => (home && String(p).startsWith(home) ? `~${String(p).slice(home.length)}` : String(p))
 
 /* ---------- the folder ---------- */
-const F = { data: null, loading: false, q: '' }
+const F = { data: null, loading: false, q: '', failed: false }
 
 function look(path) {
   F.loading = true
@@ -26,12 +27,14 @@ function look(path) {
   LIVE?.browseFolders(path).then(
     (j) => {
       F.loading = false
+      F.failed = !j?.ok
       if (j?.ok) F.data = j
-      else note('danger', j?.error || 'I could not read that folder.')
+      else if (F.data || !/daemon/i.test(j?.error || '')) note('danger', j?.error || 'I could not read that folder.')
       dirty()
     },
     () => {
       F.loading = false
+      F.failed = true
       note('danger', 'I could not reach my server to read folders.')
       dirty()
     },
@@ -46,7 +49,7 @@ function use(p) {
 }
 
 function folder(_b, X, c, width) {
-  if (!F.data && !F.loading) look('')
+  if (!F.data && !F.loading && !F.failed) look('')
   return plain(X, c, width, (x, y, w) => {
     const j = F.data,
       join = (n) => `${j.path.replace(/\/$/, '')}/${n}`,
@@ -106,6 +109,8 @@ function folder(_b, X, c, width) {
                 : 'Folders need the Zod app running.',
             dim: true,
           },
+          ...(F.loading ? [] : installHint('Browsing folders')),
+          ...(F.failed && !F.loading ? [{ label: 'Try again', fn: () => look('') }] : []),
         ],
         'fpe',
       )

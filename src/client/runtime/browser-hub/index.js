@@ -4,6 +4,7 @@
 import { createChatRunner } from './chat.js'
 import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
+import { createFolders } from './folders.js'
 import { createI18n } from './i18n.js'
 import { createMake } from './make.js'
 import { createCompleter, decisionOf, providerOf } from './provider.js'
@@ -85,6 +86,7 @@ export function createBrowserHub({
   })
 
   const connectors = createConnectors({ link })
+  const folders = createFolders({ link })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
   const make = createMake({
@@ -297,6 +299,8 @@ export function createBrowserHub({
         return json(await connectors.list())
       case '/api/connectors/catalog':
         return json(await connectors.catalog())
+      case '/api/workspace/browse':
+        return json(await folders.browse(search))
       case '/api/workspace':
         return json({ ok: true, folder: '', name: '' })
       case '/api/schedules':

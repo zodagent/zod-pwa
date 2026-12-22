@@ -1,9 +1,7 @@
 import { projById, projResetScope, st } from './appState.js'
 import { LIVE, liveMode, setRight, toast, toggleTheme } from './chatActions.js'
-import { openDownload } from './daemonNeeded.js'
 import { ZD } from './demoData.js'
 import { modelChoices, modelStatus, refreshModels } from './modelList.js'
-import { daemonRows } from './settingsDaemon.js'
 import { liveSetSecs } from './settingsSections.js'
 import { G, V } from './shared.js'
 import { cap } from './sidebar.js'
@@ -221,14 +219,6 @@ export function setSchema() {
           'computerControl',
           true,
         ),
-        {
-          t: 'button',
-          l: 'Install the Chrome extension',
-          d: 'Lets the chat use your own Chrome: tabs, pages, forms. It needs the desktop daemon too. The download page has both.',
-          label: 'Open the download page',
-          fn: openDownload,
-        },
-        ...daemonRows(),
         {
           t: 'button',
           l: 'Set it up',

@@ -1,18 +1,27 @@
 // Settings > Your browser > the Zod daemon: its download, and Start / Pause / Resume / Restart / Quit through the app's own server (/api/daemon).
 // The app talks to the daemon with the daemon's own token; the page never sees it.
 
+import { dirty } from './appState.js'
 import { toast } from './chatActions.js'
 import { openDownload } from './daemonNeeded.js'
 
-const say = (j) => {
-  if (!j.running) return j.installed ? 'The daemon is installed but not running.' : 'The daemon is not installed.'
-  if (!j.paired) return 'The daemon is running here but this browser is not connected to it yet (Connect).'
-  const chrome = j.extension?.connected ? `Chrome connected (${j.extension.version})` : 'Chrome not connected'
-  return `Daemon ${j.version} on port ${j.port}: tools ${j.paused ? 'paused' : 'on'}, ${chrome}.`
+// What the daemon is doing now, asked of the hub every few seconds while this section is open: { running, paired, version, port, paused, extension }.
+const D = { v: null, t: 0 }
+async function load(force) {
+  if (!force && D.t && performance.now() - D.t < 4000) return
+  D.t = performance.now() || 1
+  try {
+    const j = await (await fetch('/api/daemon')).json()
+    D.v = j
+  } catch {
+    D.v = { running: false, paired: false, unreachable: true }
+  }
+  dirty()
 }
 
 async function ask(method, action) {
   try {
+    setTimeout(() => void load(true), 700) // show what the action did
     const r = await fetch(`/api/daemon${action ? `/${action}` : ''}`, { method })
     const j = await r.json()
     if (j.ok === false) return toast(j.error || 'The daemon did not answer.')
@@ -22,7 +31,6 @@ async function ask(method, action) {
     if (action === 'start') return toast(j.running ? 'The daemon is running.' : 'The daemon did not start.')
     if (action === 'pause') return toast('Daemon tools are paused.')
     if (action === 'resume') return toast('Daemon tools are on.')
-    toast(say(j))
   } catch {
     toast('Could not reach the app to ask the daemon.')
   }
@@ -42,6 +50,7 @@ async function connect() {
       })
     ).json()
     toast(j.ok ? 'Connected to the daemon.' : j.error || 'That did not work.')
+    void load(true)
   } catch {
     toast('Could not reach the app to pair.')
   }
@@ -49,26 +58,102 @@ async function connect() {
 
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })
 
-export const daemonRows = () => [
-  {
-    t: 'button',
-    l: 'Install the desktop daemon',
-    d: 'A small open-source program that gives Zod and any MCP client your browser tools, with a command line. One command installs it.',
-    label: 'Open the download page',
-    fn: openDownload,
-  },
-  {
-    t: 'button',
-    l: 'Connect to the daemon',
-    d: 'Lets the chat use your Chrome, your files and a terminal, and runs routines when this page is closed. Run zod-daemon open to do it in one click.',
-    label: 'Connect',
-    fn: () => void connect(),
-  },
-  row('Disconnect from the daemon', 'This browser forgets its access to the daemon.', 'Disconnect', 'POST', 'unlink'),
-  row('Daemon status', 'Is it running, and is Chrome connected to it?', 'Check', 'GET'),
-  row('Start the daemon', 'Starts it in the background if it is installed.', 'Start', 'POST', 'start'),
-  row('Pause daemon tools', 'Switches its tools off. The daemon keeps running.', 'Pause', 'POST', 'pause'),
-  row('Resume daemon tools', 'Switches its tools on again.', 'Resume', 'POST', 'resume'),
-  row('Restart the daemon', 'Stops it and starts a fresh copy.', 'Restart', 'POST', 'restart'),
-  row('Quit the daemon', 'Ends it. Start it again here or with zod-daemon start.', 'Quit', 'POST', 'quit'),
-]
+const dot = (on, wait) => (wait ? '◌' : on ? '●' : '○')
+
+/** The three status lines: the daemon, Chrome's extension and the tools, each with a dot that is filled when it is up. */
+function statusRows(j) {
+  if (!j) return [{ t: 'info', l: 'Daemon', d: '◌ Checking…' }]
+  if (!j.running)
+    return [
+      {
+        t: 'info',
+        l: 'Daemon',
+        d: `${dot(false)} Not running. ${j.installed ? 'Start it: zod-daemon start' : 'It is not installed on this computer, or this page cannot see it.'}`,
+      },
+    ]
+  if (!j.paired)
+    return [
+      {
+        t: 'info',
+        l: 'Daemon',
+        d: `${dot(true)} Running${j.version ? ` (${j.version})` : ''}, but this browser is not connected to it yet. Press Connect, or run zod-daemon open.`,
+      },
+    ]
+  return [
+    { t: 'info', l: 'Daemon', d: `${dot(true)} Connected · version ${j.version} · port ${j.port}` },
+    {
+      t: 'info',
+      l: 'Chrome extension',
+      d: j.extension?.connected
+        ? `${dot(true)} Connected${j.extension.version ? ` (extension ${j.extension.version})` : ''}`
+        : `${dot(false)} Not connected. Install the extension and keep Chrome open: it pairs by itself.`,
+    },
+  ]
+}
+
+export const daemonRows = () => {
+  void load()
+  const j = D.v
+  const up = !!j?.running
+  const paired = !!j?.paired
+  const extension = paired && !j.extension?.connected
+  return [
+    ...statusRows(j),
+    ...(!up
+      ? [
+          {
+            t: 'button',
+            l: 'Install the desktop daemon',
+            d: 'A small open-source program that gives Zod your Chrome, your files, a terminal and routines. One command installs it.',
+            label: 'Open the download page',
+            fn: openDownload,
+          },
+        ]
+      : []),
+    ...(extension
+      ? [
+          {
+            t: 'button',
+            l: 'Install the Chrome extension',
+            d: 'The daemon is here, but Chrome is not connected to it.',
+            label: 'Open the download page',
+            fn: openDownload,
+          },
+        ]
+      : []),
+    ...(up && !paired
+      ? [
+          {
+            t: 'button',
+            l: 'Connect to the daemon',
+            d: 'Type the code from zod-daemon pair, or run zod-daemon open and skip this.',
+            label: 'Connect',
+            fn: () => void connect(),
+          },
+        ]
+      : []),
+    ...(paired
+      ? [
+          {
+            t: 'toggle',
+            l: 'Daemon tools',
+            d: 'Off pauses every tool (Chrome, files, shell, routines); the daemon keeps running.',
+            get: () => !D.v?.paused,
+            set: (v) => {
+              if (D.v) D.v.paused = !v
+              void ask('POST', v ? 'resume' : 'pause')
+            },
+          },
+          row('Restart the daemon', 'Stops it and starts a fresh copy.', 'Restart', 'POST', 'restart'),
+          row('Quit the daemon', 'Ends it. Start it again with zod-daemon start.', 'Quit', 'POST', 'quit'),
+          row(
+            'Disconnect this browser',
+            'This browser forgets its access to the daemon.',
+            'Disconnect',
+            'POST',
+            'unlink',
+          ),
+        ]
+      : []),
+  ]
+}
