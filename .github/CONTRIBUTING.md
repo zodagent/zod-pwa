@@ -1,26 +1,32 @@
 # Contributing
 
-Zod is one self-describing object (`src/zod/`) and a small app to use it. Keep it that way: **if the object can handle a thing,
-it should not become its own subsystem.**
+Zod is open source (MIT) and small on purpose. **The best change removes code.** A pull request that deletes a feature nobody needs, a page, a setting or a
+step is as welcome as one that fixes a bug. Before adding something, ask whether the daemon, the decision model or an existing screen already does it.
 
-## Where a change goes
+## Run it
 
-| You want to… | Do this |
-| --- | --- |
-| Give Zod a new ability | A capability on the object (`src/zod/registry.js` exposes the capability registry). Declare its risk; the host enforces it. |
-| Add a program | An extension: one sandboxed program, `code.<id>`, through `zod.extend`. No new plugin system. |
-| Add a workspace | `zod.vaults.create(name)`. A vault is a full Zod object, not a server. |
-| Add a page | Draw it in `src/client/three/wall/` and name it in `src/shared/pages.js` so the agent can open it. |
-| Change what the agent is told | `src/zod/prompt.js` (it is bounded: depth and a character budget). |
-| Store something new | A small readable file: `state/<kind>/` for bookkeeping, `workspace/` for what a person reads, `private/` for a secret (see CLAUDE.md, "Where the data is"). No database, no migration. |
-| Add a domain | It does not go in core. A domain is an MCP connector or an extension. |
+```bash
+bun install
+bun run dev      # builds the site and serves it on http://127.0.0.1:8790
+bun run check    # lint, size, safety and type ratchets, knip, then the unit tests
+```
+
+## Where things live
+
+- `src/client/runtime/browser-hub/` answers the page's own `/api/...` calls in the browser: files (IndexedDB), the chat run, the decision harness, settings.
+- `src/client/three/canvas/` the screens (one canvas); `src/shared/` code both sides use.
+- The daemon and the Chrome extension are their own repositories (MIT).
 
 ## Ground rules
 
-- Plain JS ESM. No new framework, no state library.
-- Comments say why, not what. Keep files under 600 lines (`bun run check:size`).
-- Checks must stay green: `bun run check`, `bun run test:unit`, and `bun run test:e2e` for anything the canvas draws.
-- Never print or commit anything under `~/.zod/`. Releases go through `bun run ship` only (see [[RELEASING]]).
-- Throwaway servers use ports 19000+ with their own `HOME` and data folder; the real app uses 8790-8999.
+- Plain JS (ESM). No new framework and no state library. Comments say why, not what.
+- Files stay under 600 lines. The ratchets (`check:size`, `check:safety`, `check:types`) may not get worse.
+- Every change comes with a test that fails without it. No live model calls in tests: use a fake provider.
+- Keys and tokens live only in `localStorage`; never log, commit or send them anywhere but the provider the person linked.
+- No new dependency without a reason in the pull request.
 
-See also: [[CODE_OF_CONDUCT]], [[SECURITY]], [[CLAUDE]].
+## Pull requests
+
+Small, one purpose, with *what* and *why*. Say how many lines the change adds or removes. By contributing you agree your work is released under the MIT license.
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go to [SECURITY.md](SECURITY.md), never to a public issue.

@@ -20,7 +20,7 @@ body:
       label: Steps to reproduce
       placeholder: |
         1. bun install && bun run build
-        2. bun run src/server/browser-server.js
+        2. bun run dev
         3. ...
     validations:
       required: true
@@ -53,7 +53,7 @@ body:
     attributes:
       label: How do you run Zod?
       options:
-        - Browser (bun run src/server/browser-server.js)
+        - Browser
         - Desktop app
     validations:
       required: true

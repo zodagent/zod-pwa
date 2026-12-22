@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or idea you want to talk through
-    url: https://github.com/zodagent/zodagent/discussions
+    url: https://github.com/zodagent/zod-pwa/discussions
     about: Open a discussion instead of an issue — design conversations live there.
   - name: Security vulnerability
-    url: https://github.com/zodagent/zodagent/blob/main/.github/SECURITY.md
+    url: https://github.com/zodagent/zod-pwa/blob/main/.github/SECURITY.md
     about: Report privately by email, never as a public issue.

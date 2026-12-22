@@ -8,7 +8,7 @@ Zod is a local-first agent workspace that runs **in your browser**: chat, search
 
 | Part | What it is | Repository |
 |---|---|---|
-| **The app** (this repository) | the web app, a static site on GitHub Pages | public, all rights reserved |
+| **The app** (this repository) | the web app, a static site on GitHub Pages | open source (MIT) |
 | **The daemon** | a small Go program: browser tools, files and a terminal, scheduled routines, an MCP server, Docker | [zod-daemon](https://github.com/zodagent/zod-daemon) (MIT) |
 | **The Chrome extension** | the agent's hands in your own Chrome | [zod-browser-extension](https://github.com/zodagent/zod-browser-extension) (MIT) |
 
@@ -38,6 +38,6 @@ bun run test
 - `src/shared/` code the app shares (chat markdown, schedules, shortcuts, the logger)
 - `buildScripts/` the build, a static server and the ratchets
 
-## License
+## Contributing and license
 
-Public, but **not open source**: all rights reserved. You can read the code; you may not copy, change, redistribute or build a product from it without written permission. See [LICENSE](LICENSE).
+Zod is open source under the [MIT license](LICENSE). The aim is the smallest thing that works: pull requests that remove code, steps or screens are as welcome as fixes. Read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md); report security problems as in [SECURITY](.github/SECURITY.md). Third-party material is listed in [THIRD_PARTY](THIRD_PARTY.md).
