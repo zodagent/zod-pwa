@@ -115,7 +115,15 @@ G.restoreChats = (list) => {
 
 /** The person pressed a suggested answer that Zod handles itself: it shows as their message, then it runs. */
 G.answer = (chip) => {
-  msgsOf(st.sel).push({ r: 'u', t: chip.label, ts: Date.now(), local: true })
+  const msgs = msgsOf(st.sel)
+  // the screen this answer opens is already the last message: show it, do not stack a second one
+  if (chip.key && msgs.at(-1)?.panelKey === chip.key) {
+    st.stick = true
+    st.chatSc = Infinity
+    dirty()
+    return
+  }
+  msgs.push({ r: 'u', t: chip.label, ts: Date.now(), local: true })
   chip.run()
   st.stick = true
   st.chatSc = Infinity

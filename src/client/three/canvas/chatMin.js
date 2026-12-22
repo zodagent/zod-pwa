@@ -15,24 +15,48 @@ export function hintLine(x, y, w, items, id, right = false) {
   let hx = right && total <= w ? x + w - total : x,
     hy = y
   items.forEach((it, i) => {
-    const tw = mw(it.label, 12.5, it.on ? 600 : 500),
+    const wt = it.on ? 600 : 500,
       key = `${id}${i}`
-    if (hx + tw > x + w && hx > x) {
+    // a label wider than the line is broken into lines of its own (a small screen)
+    const lines = mw(it.label, 12.5, wt) > w ? wrapLabel(it.label, w, wt) : [it.label]
+    if (hx > x && hx + mw(lines[0], 12.5, wt) > x + w) {
       hx = x
       hy += 22
     }
     const hv = H_(key)
-    text(it.label, hx, hy + 8, {
-      size: 12.5,
-      weight: it.on ? 600 : 500,
-      color: it.on ? '#e8b84a' : hv ? '#ffffff' : it.color || (it.dim ? '#6f6d68' : '#8c8a84'),
-      nb: 1,
+    lines.forEach((ln, k) => {
+      const tw = mw(ln, 12.5, wt),
+        lx = k ? x : hx,
+        ly = hy + k * 22
+      text(ln, lx, ly + 8, {
+        size: 12.5,
+        weight: wt,
+        color: it.on ? '#e8b84a' : hv ? '#ffffff' : it.color || (it.dim ? '#6f6d68' : '#8c8a84'),
+        nb: 1,
+      })
+      if (hv && it.fn) rect(lx, ly + 17, tw, 1, '#ffffff', { opacity: 0.6 })
+      if (it.fn) hit(lx - 4, ly - 4, tw + 12, 24, `${key}_${k}`, it.fn)
     })
-    if (hv && it.fn) rect(hx, hy + 17, tw, 1, '#ffffff', { opacity: 0.6 })
-    if (it.fn) hit(hx - 4, hy - 4, tw + 12, 24, key, it.fn)
-    hx += tw + 20
+    const last = lines.at(-1)
+    hy += (lines.length - 1) * 22
+    hx = (lines.length > 1 ? x : hx) + mw(last, 12.5, wt) + 20
   })
   return hy - y + 24
+}
+
+/** A label broken into lines no wider than w, at spaces. */
+function wrapLabel(label, w, wt) {
+  const lines = []
+  let cur = ''
+  for (const word of String(label).split(' ')) {
+    const next = cur ? `${cur} ${word}` : word
+    if (cur && mw(next, 12.5, wt) > w) {
+      lines.push(cur)
+      cur = word
+    } else cur = next
+  }
+  if (cur) lines.push(cur)
+  return lines
 }
 
 /** A short list, one line each: { mark, text, sub, dim, action: { label, fn, danger } }; a small head above it. Returns the height. */

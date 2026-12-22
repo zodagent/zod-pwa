@@ -73,6 +73,8 @@ function chatPanel(kind, only, said) {
   if (kind === 'context') liveWorkspace(true)
   if (kind === 'folder') G.refreshFolder?.()
   const msgs = msgsOf(id)
+  const key = `${kind}:${only || '*'}`
+  if (msgs.at(-1)?.panelKey === key) return showLast() // the same screen is already the last message: pressing again does not stack another
   msgs.push({ r: 'u', t: said || p.ask, ts: now, local: true })
   if (kind === 'settings' && !only) return overview()
   msgs.push({
@@ -83,15 +85,32 @@ function chatPanel(kind, only, said) {
     model: st.model,
     follow: p.follow,
     local: true,
+    panelKey: key,
   })
   st.stick = true
   st.chatSc = Infinity
   dirty()
 }
 
-/** Zod says one message at once (no typing out): the answers it can give are under it. */
-function say1(t, follow) {
-  msgsOf(st.sel).push({ r: 'a', t, thinking: false, ts: Date.now(), model: st.model, follow, local: true })
+/** The screen asked for is already the last message: bring it into view instead of adding it again. */
+function showLast() {
+  st.stick = true
+  st.chatSc = Infinity
+  dirty()
+}
+
+/** Zod says one message at once (no typing out): the answers it can give are under it. `key` names the screen, so it is not stacked twice in a row. */
+function say1(t, follow, key = '') {
+  msgsOf(st.sel).push({
+    r: 'a',
+    t,
+    thinking: false,
+    ts: Date.now(),
+    model: st.model,
+    follow,
+    local: true,
+    ...(key ? { panelKey: key } : {}),
+  })
   st.stick = true
   st.chatSc = Infinity
   dirty()
@@ -126,6 +145,7 @@ function overview() {
   say1(
     `Here are your settings, by what they do. Press a tile to see and change that group, or just tell me in your own words, for example *make it light* or *turn the sound off*, and I will do it and say what I did.\n\n${fence('zod-tiles')}`,
     [],
+    'settings:*',
   )
 }
 
@@ -144,7 +164,7 @@ function tilesCard(_b, X, c, width) {
       title: g.title,
       sub: g.id === 'provider' && LIVE && !st.linked ? 'Needs a model: not linked yet' : standing(g),
       warn: g.id === 'provider' && LIVE && !st.linked,
-      fn: () => G.answer({ label: g.title, run: () => group(g.id) }),
+      fn: () => G.answer({ label: g.title, key: `settings:${g.id}`, run: () => group(g.id) }),
     }))
   return plain(X, c, width, (x, y, w) => {
     const h = ask(
@@ -206,10 +226,13 @@ function group(id) {
   say1(
     `${fence('zod-settings', { section: id })}\n${id === 'theme' ? `${fence('zod-themes')}\n` : ''}Press any answer and I change it at once, then tell you. Where to next?`,
     [
-      { label: '← All settings', run: overview },
-      { label: `Next: ${next.title}`, run: () => group(next.id) },
-      ...(prev.id !== next.id ? [{ label: `Back: ${prev.title}`, run: () => group(prev.id) }] : []),
+      { label: '← All settings', key: 'settings:*', run: overview },
+      { label: `Next: ${next.title}`, key: `settings:${next.id}`, run: () => group(next.id) },
+      ...(prev.id !== next.id
+        ? [{ label: `Back: ${prev.title}`, key: `settings:${prev.id}`, run: () => group(prev.id) }]
+        : []),
     ],
+    `settings:${id}`,
   )
 }
 
