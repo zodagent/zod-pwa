@@ -231,14 +231,6 @@ export const kTokens = (n) =>
 // ── learning: proposals to accept or dismiss, and what Zod has kept ───────────────────────────────────────────────────────────────
 /** One row per proposal (a new routine Zod suggests), in the shape the Learning page draws. */
 
-// ── your data: export and clear, from the saved document (the one the server keeps) ───────────────────────────────────────────────
-/** The saved document as a download: everything, but never the model key. */
-export function exportable(data) {
-  const doc = JSON.parse(JSON.stringify(data || {}))
-  if (doc.settings) delete doc.settings.llmApiKey
-  return { app: 'zod', ...doc }
-}
-
 // ── the Zod object: every call the AI can make, who decides, and what each one takes ──────────────────────────────────────────────
 /** How the page words a call's risk. */
 /** The server says 'off'; the page says 'deny'. '' is "its own rule". */

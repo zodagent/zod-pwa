@@ -1,8 +1,3 @@
-// Moving and resizing the frameless desktop window.
-// The window has no native title bar or edges (titleBarStyle: 'hidden'), so the page does both itself: a press on an empty part of the top bar
-// moves the window (a double click there maximizes or restores it), and a press on the outer few pixels resizes it from that edge or corner.
-// Every change goes through the shell's own calls (winGetFrame, winSetFrame), which every system has, so this is a content update.
-import { st } from './appState.js'
 import { NATIVE } from './chatActions.js'
 import { cv, pick } from './inputAndLoop.js'
 import { BAR, CURSOR, edgeAt, resizeFrame } from './windowGeometry.js'
@@ -30,7 +25,7 @@ function flush() {
 }
 
 function onDown(e) {
-  if (e.button !== 0 || !bridge() || st.play) return
+  if (e.button !== 0 || !bridge()) return
   const edge = edgeAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)
   let kind = edge
   if (!kind) {
@@ -67,7 +62,7 @@ function onDown(e) {
 function onMove(e) {
   const d = drag
   if (!d) {
-    if (!bridge() || st.play) return
+    if (!bridge()) return
     const edge = edgeAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)
     if (edge) cv.style.cursor = CURSOR[edge]
     return
@@ -94,7 +89,7 @@ function onUp(e) {
 }
 
 function onDouble(e) {
-  if (!bridge() || st.play || e.clientY > BAR) return
+  if (!bridge() || e.clientY > BAR) return
   if (edgeAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) return
   const r = pick(e.clientX, e.clientY)
   if (r && (r.fn || r.drag || r.kb || r.slider)) return

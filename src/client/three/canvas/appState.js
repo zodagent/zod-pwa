@@ -92,7 +92,6 @@ export const st = {
   installed: {},
   openFiles: {},
   openChanges: {},
-  play: false,
   fps: 60,
   hist2: [],
 }

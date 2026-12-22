@@ -1,16 +1,14 @@
-import { dirty, st } from './appState.js'
+import { st } from './appState.js'
 import { depthBusy, renderDepth, updateDepth } from './depth.js'
 import { brailleTick, build, spinner, stepRuler, stepScroll } from './inputAndLoop.js'
 import { drawFocusRing } from './keyNav.js'
 import { followLanguage } from './language.js'
 import { updateWall } from './markdownParser.js'
-import { morphBusy, renderMorph, updateMorph } from './morph.js'
 import { conf } from './overlays.js'
-import { GLOWT, playG, stepAnim } from './renderCore.js'
+import { GLOWT, stepAnim } from './renderCore.js'
 import { V } from './shared.js'
 import { ATS, LCUR } from './themes.js'
 import { stepVideoWall, wall } from './wallpaper.js'
-import { playStep, renderHeroes, updateConfetti, updatePointer } from './zodPlay.js'
 
 function frame(now) {
   if (now - V.lastT < 14.5) {
@@ -26,7 +24,6 @@ function frame(now) {
     st.fps = V.fN / V.fAcc
     V.fAcc = 0
     V.fN = 0
-    if (st.play) dirty()
   }
   GLOWT.value = ((now / 1000) * 0.12) % 1
   if (stepAnim(dt)) st.dirty = true
@@ -40,16 +37,11 @@ function frame(now) {
     st._bt = performance.now() - t0
     st._bn = (st._bn || 0) + 1
   }
-  if (st.play) playStep(dt)
-  updateConfetti(dt)
   updateDepth(dt)
-  updateMorph(dt, now)
   updateWall(dt)
   brailleTick()
   drawFocusRing()
   stepVideoWall(now)
-  updatePointer(dt, now)
-  playG.visible = st.play
   followLanguage() // a right-to-left language mirrors the whole window
   /* render on demand: only draw when something can look different; otherwise the canvas keeps the last frame.
      A 500 ms heartbeat guards against any animation this list does not know about. */
@@ -64,7 +56,6 @@ function frame(now) {
     wasDirty ||
     lcMoving ||
     st.dirty ||
-    st.play ||
     st.vid ||
     conf.live ||
     st.busy ||
@@ -76,7 +67,6 @@ function frame(now) {
     spinner.visible ||
     wall.parMv ||
     depthBusy() ||
-    morphBusy() ||
     Object.keys(ATS).length > 0 ||
     !frame._z ||
     now - (frame._rt || 0) > 500
@@ -84,8 +74,6 @@ function frame(now) {
     frame._rt = now
     V.renderer.clear()
     renderDepth(V.renderer)
-    renderHeroes(now / 1000)
-    renderMorph(V.renderer) // Morph, on top of everything
     if (!frame._z) {
       frame._z = 1
       const bz = document.getElementById('zboot')

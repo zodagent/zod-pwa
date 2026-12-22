@@ -42,7 +42,7 @@ function place(g, lay, f) {
 
 /** Each frame: ease the pointer's sway, and put the camera and the three layers where they belong. */
 export function updateDepth(dt) {
-  const still = !!G.reduced?.() || !st.mouseIn || st.play || !st.mouse,
+  const still = !!G.reduced?.() || !st.mouseIn || !st.mouse,
     tx = still ? 0 : clamp((st.mouse[0] / V.W - 0.5) * 2, -1, 1),
     ty = still ? 0 : clamp((st.mouse[1] / V.H - 0.5) * 2, -1, 1),
     k = 1 - Math.exp(-dt * 4)

@@ -38,13 +38,6 @@ export const PLACES = [
     'The folder, the model, what the agent can reach, what is running, and what went to the model with each message.',
     ['The work folder.', 'Models and modes.', 'Files and tasks.'],
   ],
-  [
-    'Profile',
-    'users',
-    'You and your account',
-    'Your name, plan, preferences, devices and data. Everything about you in one place.',
-    ['Edit who you are.', 'See your plan and usage.', 'Export or clear your data.'],
-  ],
 ]
 
 export const placeInfo = (n) => PLACES.find((p) => p[0] === n)

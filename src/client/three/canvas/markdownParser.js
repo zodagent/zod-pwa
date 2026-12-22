@@ -100,7 +100,7 @@ export function updateWall(dt) {
               : [cx0, hi[1], -1]
       }
     const slots = []
-    const hb = AN.hbx && AN.hba && !st.drag && !st.play ? AN.hba.v : 0
+    const hb = AN.hbx && AN.hba && !st.drag ? AN.hba.v : 0
     if (AN.hbx && hb > 0.02) slots.push([AN.hbx.v, AN.hby.v, AN.hbw.v, AN.hbh.v, hb])
     const sr =
         st.sbDock && !st.sbMini && AN.sbk && AN.sbk.v > 0.95 && st.view === 'chat' && st.sideRows

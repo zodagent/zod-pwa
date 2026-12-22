@@ -490,24 +490,6 @@ export function drawOverlay() {
   }
 }
 
-export function drawPlayHud() {
-  rect(0, 0, V.W, V.H, '#000000', { opacity: 0.8 })
-  V.regions = []
-  text('Zod Play', V.W / 2, 46, { size: 22, weight: 600, color: '#f1efe9', align: 'c' })
-  text(
-    'Drag and throw cards   ·   Double-click to shatter   ·   Hold Shift and drag across a card to melt it   ·   Space shatters all   ·   R resets',
-    V.W / 2,
-    78,
-    { size: 13, color: '#a3a19b', align: 'c' },
-  )
-  const hv = H_('pclose')
-  rect(V.W - 112, 22, 88, 34, hv ? '#33332f' : '#262625', { r: 17, stroke: '#454543' })
-  text('Close  Esc', V.W - 68, 39, { size: 13, weight: 500, color: '#e3e1db', align: 'c' })
-  hit(V.W - 112, 22, 88, 34, 'pclose', G.stopPlay)
-  text(`${Math.round(st.fps)} fps`, 24, 39, { size: 13, fam: MONO, color: st.fps > 50 ? '#4ec27a' : '#f59e0b' })
-  text(`${G.play.live} pixels`, 24, 60, { size: 12, fam: MONO, color: '#8c8a84' })
-}
-
 /* ---------- effects: confetti, cursor glow, 3D hero ---------- */
 export const CONF = 500,
   conf = {

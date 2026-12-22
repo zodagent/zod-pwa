@@ -70,11 +70,10 @@ export const scene = new THREE.Scene()
 
 export const ui = new THREE.Group(),
   fx = new THREE.Group(),
-  playG = new THREE.Group(),
   pnl = new THREE.Group(), // depth layer 1: the panels that come forward (side panels, pop-ups) with the dimming behind them
   top = new THREE.Group() // depth layer 2: what is always in front of them (menus, hover, ripples)
 
-scene.add(ui, playG, fx, pnl, top)
+scene.add(ui, fx, pnl, top)
 
 /** The groups meshes are drawn into, by V.LAYER (0 = the page itself, 1 = panels, 2 = in front of the panels). */
 export const LAYERS = [ui, pnl, top]

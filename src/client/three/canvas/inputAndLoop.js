@@ -10,7 +10,7 @@ import { drawHandles, drawSplitGrip, scrim } from './handles.js'
 import { hit, icon } from './hitRegions.js'
 import { drawHeader, drawHeaderRight, drawMain } from './mainLayout.js'
 import { drawModal, drawSearchPage } from './modals.js'
-import { drawOverlay, drawPlayHud, drawSideRail, menuState } from './overlays.js'
+import { drawOverlay, drawSideRail, menuState } from './overlays.js'
 import { appPage } from './pages.js'
 import { AN, anim, DPR, ELB, easeBack, fx, LAYERS, SH, SHL, setCamView, setClip, withFx } from './renderCore.js'
 import { clearSelect, drawSelection, startSelect } from './selectText.js'
@@ -18,73 +18,10 @@ import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
 import { drawSide } from './sidebar.js'
 import { clamp, layout } from './uiControls.js'
-import { dust, play } from './zodPlay.js'
-
-const bodyAt = (x, y) => {
-  for (let i = play.bodies.length - 1; i >= 0; i--) {
-    const b = play.bodies[i]
-    if (!b.dust && Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2) return b
-  }
-  return null
-}
-
-function playDown(e) {
-  const x = cx(e),
-    y = e.clientY
-  st.mouse = [x, y]
-  play.down = true
-  play.shift = e.shiftKey
-  const r = pick(x, y)
-  if (r?.fn) {
-    r.fn()
-    return
-  }
-  const b = bodyAt(x, y),
-    now = performance.now()
-  if (b && now - play.lastTap < 320 && play.lastB === b) {
-    dust(b, false)
-    play.grab = null
-    play.lastTap = 0
-    return
-  }
-  play.lastTap = now
-  play.lastB = b
-  if (b && !e.shiftKey) {
-    play.grab = { b, ox: x - b.x, oy: y - b.y }
-    play.bodies.push(play.bodies.splice(play.bodies.indexOf(b), 1)[0])
-    b.mesh.renderOrder = 1e6 + 20
-  }
-}
 
 let prevRight = false
 let prevPm = false
 const PANEL_MODALS = ['settings', 'wallpaper', 'shortcuts', 'models', 'connector']
-
-export function playMove(e) {
-  st.mouse = [cx(e), e.clientY]
-  play.shift = e.shiftKey
-  const r = pick(cx(e), e.clientY)
-  cv.style.cursor = r ? 'pointer' : play.grab ? 'grabbing' : bodyAt(cx(e), e.clientY) ? 'grab' : 'default'
-  if (play.down && e.shiftKey && !play.grab) {
-    const b = bodyAt(cx(e), e.clientY)
-    if (b) dust(b, true)
-  }
-  const id = r ? r.id : null
-  if (id !== st.hover) {
-    st.hover = id
-    dirty()
-  }
-}
-
-export function playUp() {
-  play.down = false
-  if (play.grab) {
-    const b = play.grab.b
-    b.vx = clamp(b.vx, -3200, 3200)
-    b.vy = clamp(b.vy, -3200, 3200)
-    play.grab = null
-  }
-}
 
 /* ---------- build / loop ---------- */
 const BRL = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
@@ -367,7 +304,6 @@ export function build() {
   st.attC = [] /* attractor list is unused while the liquid slots are disabled */
   drawRipples()
   V.LAYER = 0
-  if (st.play) drawPlayHud()
   if (!st.busy) spinner.visible = false
 }
 
@@ -446,11 +382,6 @@ cv.addEventListener('pointerdown', (e) => {
     return
   }
   st.down = true
-  if (st.play) {
-    cv.setPointerCapture(e.pointerId)
-    playDown(e)
-    return
-  }
   const r = pick(cx(e), e.clientY),
     touch = e.pointerType !== 'mouse'
   // a press outside the notifications, settings, wallpapers or shortcuts panel puts it away (a press on a row that opens one of them, or on the

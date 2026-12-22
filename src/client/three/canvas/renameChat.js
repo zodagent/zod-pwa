@@ -13,7 +13,7 @@ import {
   toggleTheme,
 } from './chatActions.js'
 import { goHome, openWall } from './homePage.js'
-import { applyDrag, cv, focusSink, pick, playMove, playUp, ti } from './inputAndLoop.js'
+import { applyDrag, cv, focusSink, pick, ti } from './inputAndLoop.js'
 import { newChat } from './newChat.js'
 import { goPage } from './pageWidgets.js'
 import { dragSelect, textAt } from './selectText.js'
@@ -27,10 +27,6 @@ import { clamp } from './uiControls.js'
 cv.addEventListener('pointermove', (e) => {
   const x = cx(e),
     y = e.clientY
-  if (st.play) {
-    playMove(e)
-    return
-  }
   st.mouse = [x, y]
   if (st.drag) {
     applyDrag(x, y)
@@ -97,10 +93,6 @@ cv.addEventListener('pointerleave', () => {
 
 cv.addEventListener('pointerup', (e) => {
   st.down = false
-  if (st.play) {
-    playUp()
-    return
-  }
   const p = V.press
   V.press = null
   st.pressId = null
@@ -142,7 +134,6 @@ cv.addEventListener('pointercancel', () => {
   V.press = null
   st.drag = null
   st.dragConv = null
-  if (st.play) playUp()
 })
 
 cv.addEventListener('pointerleave', () => {
@@ -262,7 +253,6 @@ function quickMenu(x, y) {
 
 cv.addEventListener('contextmenu', (e) => {
   e.preventDefault()
-  if (st.play) return
   const r = pick(cx(e), e.clientY)
   if (r?.ctx) {
     r.ctx()
@@ -322,7 +312,6 @@ cv.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault()
-    if (st.play) return
     const dyW = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY
     // sideways over a table (Shift with the wheel, or a trackpad swipe) moves its columns
     const tb = String(st.hover || '')

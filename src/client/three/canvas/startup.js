@@ -37,7 +37,6 @@ import './keyNav.js'
 import { chatTestHooks } from './testHooks.js'
 import { applyLook } from './themes.js'
 import { loadList, setVideoWall, setWall, uploadWall, wall } from './wallpaper.js'
-import { burst, dust, play, playStep, resetPlay, startPlay, stopPlay } from './zodPlay.js'
 
 Object.assign(G, {
   runShortcut,
@@ -51,18 +50,7 @@ addEventListener('keydown', (e) => {
   const k = e.key,
     ctrl = e.ctrlKey || e.metaKey,
     lk = k.toLowerCase()
-  if (st.play) {
-    if (k === 'Escape') stopPlay()
-    else if (lk === 'r') resetPlay()
-    else if (k === ' ') {
-      e.preventDefault()
-      play.bodies.forEach((b) => {
-        dust(b, false)
-      })
-    }
-    return
-  }
-  const mine = !st.play && (ctrl || e.altKey) ? (st.shortcuts || []).find((x) => x.keys === comboOf(e)) : null
+  const mine = ctrl || e.altKey ? (st.shortcuts || []).find((x) => x.keys === comboOf(e)) : null
   if (mine) {
     e.preventDefault()
     runShortcut(mine)
@@ -413,10 +401,6 @@ addEventListener('keydown', (e) => {
   dirty()
 })
 
-addEventListener('keyup', (e) => {
-  if (st.play && e.key === 'Shift') play.shift = false
-})
-
 // coming back to the window: the field that has the keyboard shows its cursor again
 addEventListener('focus', () => {
   if (st.kb) {
@@ -531,11 +515,6 @@ window.zod = {
   st,
   DATA,
   redraw: dirty,
-  play: startPlay,
-  playState: play,
-  step: playStep,
-  dust,
-  burst,
   setWall,
   openWall,
   wall,

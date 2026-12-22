@@ -340,7 +340,7 @@ function flow(blocks, c) {
           ic: ic === 'copy' && justCopied(gid + ic) ? 'check' : ic,
           id: gid + ic,
           on: (ic === 'up' && m.fb === 'up') || (ic === 'down' && m.fb === 'down'),
-          fn: (ix, iy) => {
+          fn: (_ix, _iy) => {
             if (ic === 'copy') copyText(m.t)
             else if (ic === 'list') G.showPayload(m)
             else if (ic === 'layers') G.chatPanel('context')
@@ -357,7 +357,6 @@ function flow(blocks, c) {
             } else {
               m.fb = m.fb === ic ? null : ic
               V.persist()
-              if (m.fb === 'up') G.burst(ix + 20, iy, 14)
               toast(m.fb ? 'Thanks for the feedback' : 'Feedback removed')
             }
           },
@@ -506,7 +505,6 @@ function flow(blocks, c) {
           const w = text(l, ox, oy, { size: 13, color: H_(`fb${l}`) ? '#ffffff' : '#c3c1bb' })
           hit(ox - 6, oy - 14, w + 14, 28, `fb${l}`, () => {
             st.fbDone = true
-            if (l === 'Good') G.burst(ox + w / 2, oy + V.OY, 40)
             dirty()
             setTimeout(() => {
               st.hide.feedback = true

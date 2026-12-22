@@ -198,19 +198,11 @@ export function goPage(v) {
   }
   st.pageSc = 0
   st.menu = null
-  if (PANEL_PAGES.includes(v)) {
-    // these pages open as a side panel over whatever is open (like the wallpapers and settings), not as a page that replaces it
-    st.modal = { type: 'page', view: v, t0: performance.now() }
-    dirty()
-    return
-  }
   st.view = v
   st.modal = null
   if (!st.sbDock) st.sidebar = false
   dirty()
 }
-
-const PANEL_PAGES = ['Profile']
 
 const PAGE_LIST = [
   ['Connectors', 'plug', 'MCP servers and the tools the agent can use'],
