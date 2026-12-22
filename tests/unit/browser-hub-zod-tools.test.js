@@ -117,3 +117,24 @@ describe('zod_status', () => {
     expect((await run('zod_status', { part: 'extension' }))[1]).toContain('1.17.0')
   })
 })
+
+describe('the decision benchmark', () => {
+  test('scores a fake decision model on the same questions, and says when none is set', async () => {
+    const { createBenchmark } = await import('../../src/client/runtime/browser-hub/benchmark.js')
+    const none = await createBenchmark({ decision: () => null, fetchImpl: async () => new Response('{}') })()
+    expect(none.ok).toBe(false)
+    // a model that always says "answer": right on the 3 cases where that is the step, wrong elsewhere, never unusable
+    const always = createBenchmark({
+      decision: () => ({ ready: true, base: 'https://d.test/v1', model: 'd1', key: 'k' }),
+      fetchImpl: async () => Response.json({ answers: { next: { type: 'choice', choice: 'answer' } } }),
+    })
+    const r = await always()
+    expect(r).toMatchObject({ ok: true, model: 'd1', cases: 16, unusable: 0 })
+    expect(r.accuracy).toBe(Math.round((3 / 16) * 100))
+    const broken = await createBenchmark({
+      decision: () => ({ ready: true, base: 'https://d.test/v1', model: 'd1', key: '' }),
+      fetchImpl: async () => new Response('no', { status: 400 }),
+    })()
+    expect(broken.ok).toBe(false)
+  })
+})

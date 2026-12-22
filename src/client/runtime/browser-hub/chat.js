@@ -498,30 +498,57 @@ export function createChatRunner({
     for (let step = 0; step < MAX_STEPS; step++) {
       const d = await decideStep(st, decider, { objective, history, last, did: history.length > before }, tools)
       if (!d) return converse(st, provider, messages, tools)
-      if (d.op !== 'call') return speak(st, provider, messages, d.brief)
+      if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
       const tool = tools.find((t) => t.function.name === d.name)
       const args = d.args || (await writeArgs(st, provider, messages, tool))
-      const call = { id: `call_${step}`, name: d.name, args: JSON.stringify(args) }
-      messages.push({
-        role: 'assistant',
-        content: null,
-        tool_calls: [{ id: call.id, type: 'function', function: { name: call.name, arguments: call.args } }],
-      })
-      const out = await useTool(st, call)
-      messages.push({ role: 'tool', tool_call_id: call.id, content: out })
-      if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
-      const ok = !out.startsWith('Error: ')
-      history.push({ gist: `${d.name} ${clip(call.args, 80)} -> ${ok ? 'ok' : 'failed'}` })
-      last = { ok, text: clip(out, 300) }
+      const calls = [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
+        id: `call_${step}_${i}`,
+        name: c.name,
+        args: JSON.stringify(c.args),
+      }))
+      last = await runCalls(st, messages, calls, history)
     }
     return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
+  }
+
+  /** Whether a tool only looks and needs no arguments, so it may run beside another. */
+  const readsOnly = (tools) => (name) => {
+    const t = tools.find((x) => x.function.name === name)
+    return !!t && riskOf(name) === 'safe' && !(t.function.parameters?.required || []).length
+  }
+
+  /** What the steps of this turn returned, to put under the brief of a report: the claim "done" comes with its evidence. */
+  const withEvidence = (brief, steps) =>
+    steps.length
+      ? `${brief}\nWhat the steps returned (cite it, do not invent more):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
+      : brief
+
+  /** One cycle's tool calls, side by side (the looking ones need no approval): they are answered together in the transcript. Returns the last result. */
+  async function runCalls(st, messages, calls, history) {
+    messages.push({
+      role: 'assistant',
+      content: null,
+      tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args } })),
+    })
+    const outs = await Promise.all(calls.map((c) => useTool(st, c)))
+    let last = null
+    calls.forEach((c, i) => {
+      messages.push({ role: 'tool', tool_call_id: c.id, content: outs[i] })
+      const ok = !outs[i].startsWith('Error: ')
+      history.push({
+        gist: `${c.name} ${clip(c.args, 80)} -> ${ok ? 'ok' : 'failed'}: ${clip(outs[i].replace(/\s+/g, ' '), 100)}`,
+      })
+      last = { ok, text: clip(outs[i], 300) }
+    })
+    if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+    return last
   }
 
   /** The decision model's choice for this cycle (null when it gave none); the same step four times in a row is reported instead of run again. */
   async function decideStep(st, decider, state, tools) {
     let d = null
     try {
-      d = await decider.decide(state, tools, st.signal)
+      d = await decider.decide(state, tools, st.signal, readsOnly(tools))
     } catch (e) {
       if (st.signal.aborted) throw e
     }

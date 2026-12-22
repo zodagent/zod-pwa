@@ -121,3 +121,47 @@ describe('the decision model (the Decisions API)', () => {
     expect((await hub.handle('GET', '/api/models', '')).json.models).toEqual(['chat/a', 'jev/1', 'chat/b'])
   })
 })
+
+describe('the decision harness: parallel looks and evidence', () => {
+  test('two looking tools run in one cycle, and the report carries what the steps returned', async () => {
+    const { createDecider } = await import('../../src/client/runtime/browser-hub/decide.js')
+    const tool = (n) => ({
+      type: 'function',
+      function: { name: n, description: n, parameters: { type: 'object', properties: {} } },
+    })
+    const d = createDecider({
+      baseUrl: 'https://d.test/v1',
+      model: 'd1',
+      fetchImpl: async () =>
+        Response.json({
+          answers: {
+            next: {
+              type: 'choice',
+              choice: 'zod_status',
+              probabilities: { zod_status: 0.6, routine_list: 0.35, browser_tabs: 0.05 },
+            },
+            done: { type: 'noul', noul: 0 },
+            more_to_do: { type: 'noul', noul: 1 },
+            needs_person: { type: 'noul', noul: 0 },
+            can_continue: { type: 'noul', noul: 1 },
+            stuck: { type: 'noul', noul: 0 },
+          },
+        }),
+    })
+    const tools = [tool('zod_status'), tool('routine_list'), tool('browser_tabs')]
+    const r = await d.decide(
+      { objective: 'how is everything?', history: [], last: null, did: false },
+      tools,
+      undefined,
+      (n) => n !== 'browser_tabs',
+    )
+    expect(r).toMatchObject({ op: 'call', name: 'zod_status', also: ['routine_list'] })
+    const alone = await d.decide(
+      { objective: 'x', history: [], last: null, did: false },
+      tools,
+      undefined,
+      (n) => n === 'zod_status',
+    )
+    expect(alone.also).toEqual([])
+  })
+})

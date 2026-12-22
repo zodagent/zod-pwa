@@ -23,7 +23,7 @@ const RETRY = /\b(429|500|502|503|504)\b/
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** The questions of one cycle. The options of `next` are the tools on offer, so the model can only pick what exists. */
-function questionsFor(tools, did) {
+export function questionsFor(tools, did) {
   const criteria = {}
   for (const t of tools.slice(0, 200)) criteria[t.function.name] = clip(t.function.description || t.function.name, 160)
   Object.assign(criteria, CONTROL)
@@ -206,7 +206,7 @@ export function createDecider(cfg) {
    * One cycle. `state` = { objective, history: [{gist}], last, did }. Returns one decision:
    * { op: 'call', name, args|null } | { op: 'answer', brief } | { op: 'ask', brief } | null (the model gave no usable answer).
    */
-  async function decide(state, tools, signal) {
+  async function decide(state, tools, signal, readsOnly = (_name) => false) {
     const r = await post(
       {
         model: cfg.model,
@@ -227,7 +227,15 @@ export function createDecider(cfg) {
     const t = tools.find((x) => x.function.name === a.choice)
     if (t) {
       const args = await extractArgs(t, state.objective, signal)
-      return { op: 'call', name: a.choice, args, why: whyOf(cfg.model, a.choice, p) }
+      // other looking-only tools that need no arguments and are nearly as likely are run in the same cycle, side by side
+      const also = readsOnly(a.choice)
+        ? Object.entries(a.probabilities || {})
+            .filter(([n, q]) => n !== a.choice && Number(q) >= 0.3 && readsOnly(n))
+            .sort((x, y) => Number(y[1]) - Number(x[1]))
+            .slice(0, 2)
+            .map(([n]) => n)
+        : []
+      return { op: 'call', name: a.choice, args, also, why: whyOf(cfg.model, a.choice, p) }
     }
     return choiceDecision(a.choice, state, whyOf(cfg.model, a.choice, p))
   }

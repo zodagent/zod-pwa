@@ -1,6 +1,7 @@
 // The browser hub: Zod with no server. The page asks '/api/...' and listens on the chat socket exactly as it does with a server; this answers
 // from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
 // needs a computer (files, shell, the browser, routines, connectors) is not here: that is the daemon's job, and the page says so.
+import { createBenchmark } from './benchmark.js'
 import { createChatRunner } from './chat.js'
 import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
@@ -98,6 +99,10 @@ export function createBrowserHub({
   })
 
   const folders = createFolders({ link })
+  const benchmark = createBenchmark({
+    decision: () => decisionOf(settingsCache, (k) => secretStore.get(k)),
+    fetchImpl,
+  })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
   const make = createMake({
@@ -115,7 +120,9 @@ export function createBrowserHub({
   /** GET /api/models: the models of the linked provider; ?for=decision lists the decision model's own address, those that answer with decisions first. */
   async function models(search = '') {
     await refresh()
-    const forDecision = new URLSearchParams(search).get('for') === 'decision'
+    const forWhat = new URLSearchParams(search).get('for')
+    if (forWhat === 'benchmark') return json(await benchmark())
+    const forDecision = forWhat === 'decision'
     const cfg =
       (forDecision && decisionOf(settingsCache, (k) => secretStore.get(k))) ||
       providerOf(settingsCache, secretStore.get('llmApiKey'))
