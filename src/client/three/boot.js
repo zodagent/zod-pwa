@@ -4,6 +4,7 @@
 // window.zodDesktop, and the chat stream connects. Then canvasApp.js builds the scene.
 import './splashLogo.js' // the splash's own logo, before anything else loads
 import { initApiClient } from '../runtime/api-client.js'
+import { maybeInstallBrowserHub } from '../runtime/browser-hub/index.js'
 import { initChatClient } from '../runtime/chat-client.js'
 import { installHubFetch } from '../runtime/hub.js'
 import { installRemoteLogger } from '../runtime/remote-logger.js'
@@ -13,6 +14,8 @@ import { installRemoteLogger } from '../runtime/remote-logger.js'
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
   navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {})
 
+// no Zod server to talk to (GitHub Pages, a plain static server): the page answers its own requests from the browser
+await maybeInstallBrowserHub()
 installRemoteLogger()
 installHubFetch()
 await initApiClient()

@@ -13,7 +13,7 @@
 // electrobun-webview-bridge.js) to learn this server's port; every method
 // installed below is real HTTP/WS.
 
-import { createLogger } from '../../server/core/logger.js'
+import { createLogger } from '../../shared/logger.js'
 import { connectRemoteLogger } from './remote-logger.js'
 
 const log = createLogger('ApiClient')

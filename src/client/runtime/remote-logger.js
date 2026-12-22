@@ -13,7 +13,7 @@
 // Logs made before the hub connection is ready (most of boot) are buffered
 // and flushed once `window.zodDesktop` has a real `raw`-capable surface.
 
-import { setRemoteSink } from '../../server/core/logger.js'
+import { setRemoteSink } from '../../shared/logger.js'
 
 const MAX_BUFFER = 500
 let buffer = []

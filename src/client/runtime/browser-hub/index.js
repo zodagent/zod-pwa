@@ -1,0 +1,308 @@
+// The browser hub: Zod with no server. The page asks '/api/...' and listens on the chat socket exactly as it does with a server; this answers
+// from the browser itself. Chats and settings are files kept in IndexedDB, a chat run goes straight to the person's own model provider, and what
+// needs a computer (files, shell, the browser, routines, connectors, backups) is not here: that is the daemon's job, and the page says so.
+import { createChatRunner } from './chat.js'
+import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
+
+/** The paths the page sends to its hub (the same pattern runtime/hub.js uses). */
+export const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
+
+const json = (body, status = 200) => ({ status, json: body })
+const NOT_HERE = { ok: false, error: 'not available in the browser version: it needs the Zod daemon on a computer' }
+const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
+
+export function createBrowserHub({
+  files = createFileStore(memoryAdapter()),
+  secrets = {},
+  fetchImpl = (...a) => fetch(...a),
+  version = '0.0.0',
+  origin = '',
+} = {}) {
+  const sockets = new Set()
+  const emit = (runId, event) => {
+    const data = JSON.stringify({ type: 'chat', runId, event })
+    for (const s of sockets) s.deliver(data)
+  }
+  const secretStore = {
+    get: (k) => secrets.get?.(k) ?? secrets[k] ?? '',
+    set: (k, v) => (secrets.set ? secrets.set(k, v) : (secrets[k] = v)),
+  }
+  const readSettings = async () => {
+    try {
+      return JSON.parse((await files.read('workspace/settings.json')) || '{}') || {}
+    } catch {
+      return {}
+    }
+  }
+  let settingsCache = {}
+  const refresh = async () => (settingsCache = await readSettings())
+  const runner = createChatRunner({
+    files,
+    getSettings: () => settingsCache,
+    getKey: (k) => secretStore.get(k),
+    emit,
+    fetchImpl,
+  })
+
+  const linked = () => {
+    const base = String(settingsCache.llmBaseUrl || 'https://openrouter.ai/api/v1')
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.|10\.)/.test(base)
+    return {
+      ready: !!settingsCache.llmModel && (!!secretStore.get('llmApiKey') || local),
+      name: settingsCache.llmModel || 'openrouter/free',
+      hasKey: !!secretStore.get('llmApiKey'),
+    }
+  }
+
+  async function models() {
+    await refresh()
+    const base = String(settingsCache.llmBaseUrl || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
+    const key = secretStore.get('llmApiKey')
+    try {
+      const r = await fetchImpl(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} })
+      if (!r.ok) return json({ ok: false, error: `the provider answered ${r.status}`, models: [] })
+      const j = await r.json()
+      const list = (j.data || j.models || []).map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean)
+      return json({ ok: true, models: list })
+    } catch {
+      return json({ ok: false, error: 'the provider could not be reached from this browser', models: [] })
+    }
+  }
+
+  /** One request: returns { status, json } or { status, text }. */
+  async function handle(method, pathname, search = '', bodyText = '') {
+    method = method.toUpperCase()
+    const path = pathname.replace(/\/+$/, '') || '/'
+    const q = new URLSearchParams(search)
+    let body = {}
+    if (bodyText && !pathname.startsWith('/api/files/')) {
+      try {
+        body = JSON.parse(bodyText)
+      } catch {
+        body = {}
+      }
+    }
+
+    // the one files API
+    if (pathname.startsWith('/api/files/') || path === '/api/files') {
+      const rel = pathname.slice('/api/files'.length).split('/').filter(Boolean).map(decodeURIComponent).join('/')
+      if (method === 'GET' && pathname.endsWith('/')) return json({ ok: true, entries: await files.list(rel) })
+      if (method === 'GET') {
+        const t = await files.read(rel)
+        return t === null ? { status: 404, text: '' } : { status: 200, text: t }
+      }
+      if (method === 'PUT') {
+        await files.write(rel, bodyText)
+        if (rel === 'workspace/settings.json') await refresh()
+        return json({ ok: true })
+      }
+      if (method === 'DELETE') {
+        await files.remove(rel)
+        return json({ ok: true })
+      }
+    }
+
+    switch (path) {
+      case '/api/bootstrap':
+        return json({ ok: true, theme: 'cursor-dark', version, unified: '/api/unified', remote: false })
+      case '/api/unified':
+        await refresh()
+        return json({
+          ok: true,
+          origin,
+          version,
+          boot: 'browser',
+          app: {
+            base: `${origin}/api`,
+            namespaces: ['bootstrap', 'state', 'chat', 'stop', 'running', 'confirm', 'version', 'unified'],
+            pages: [],
+          },
+          model: linked(),
+          websockets: [],
+          defaults: {},
+          browser: true,
+        })
+      case '/api/running':
+        return json({ ok: true, runIds: runner.running() })
+      case '/api/chat': {
+        if (method !== 'POST') return json({ ok: false, error: 'not found' }, 404)
+        await refresh()
+        const { runId, prompt, ...extra } = body
+        if (!runId || typeof prompt !== 'string') return json({ ok: false, error: 'a chat and words are needed' }, 400)
+        return json(runner.start(String(runId), prompt, extra))
+      }
+      case '/api/stop':
+        return json({ ok: true, stopped: runner.stop(String(body.runId || '')) })
+      case '/api/confirm':
+        return json({ ok: true })
+      case '/api/models':
+        return models()
+      case '/api/state': {
+        if (method !== 'POST') return json({ ok: false, error: 'not found' }, 404)
+        const doc = body || {}
+        const rest = { ...(doc.settings || {}) }
+        for (const k of SECRET_KEYS) {
+          if (k in rest) {
+            if (rest[k]) secretStore.set(k, rest[k])
+            delete rest[k]
+          }
+        }
+        await files.write('workspace/settings.json', JSON.stringify(rest, null, 2))
+        if (doc.projects) await files.write('workspace/projects.json', JSON.stringify(doc.projects))
+        await refresh()
+        return json({ ok: true })
+      }
+      case '/api/log':
+      case '/api/notifications/op':
+      case '/api/folder-settings':
+        return method === 'GET' ? json({ ok: true, settings: null }) : json({ ok: true })
+      case '/api/network':
+        return json({ ok: true, reachable: false, on: false, port: null, addresses: [], urls: [], idleMinutes: 30 })
+      case '/api/updater/status':
+        return json({ state: 'idle', info: null, progress: 0, error: null, current: version })
+      case '/api/updater/check':
+      case '/api/updater/apply':
+        return json({ ok: false, error: 'this version updates itself: reload the page' })
+      case '/api/connectors':
+        return json({ ok: true, servers: [], wasOff: [] })
+      case '/api/connectors/catalog':
+        return json({ ok: true, mcp: [], apps: [] })
+      case '/api/workspace':
+        return json({ ok: true, folder: '', name: '' })
+      case '/api/schedules':
+        return json({ ok: true, schedules: [] })
+      case '/api/daemon':
+        return json({ ok: true, running: false, installed: false })
+      case '/api/terminal':
+        return json({ ok: true, enabled: false, processes: [] })
+      case '/api/wallpaper/library':
+        return json({ ok: true, total: 0, ready: 0, offset: 0, items: [] })
+      case '/api/i18n':
+        return json({ ok: false, reason: 'unknown language' })
+      default:
+        break
+    }
+    if (path.startsWith('/api/'))
+      return json(NOT_HERE, path.startsWith('/api/workspace') || path.startsWith('/api/backup') ? 200 : 404)
+    return json({ ok: false, error: 'not found' }, 404)
+  }
+
+  return { handle, emit, runner, sockets, files, refresh }
+}
+
+// ── the page side: fetch and WebSocket answered from the hub ───────────────────────────────────────────
+
+class HubSocket {
+  constructor(url, hub) {
+    this.url = String(url)
+    this.readyState = 0
+    this.hub = hub
+    hub.sockets.add(this)
+    setTimeout(() => {
+      if (this.readyState !== 0) return
+      this.readyState = 1
+      this.onopen?.({ type: 'open' })
+    }, 0)
+  }
+  deliver(data) {
+    if (this.readyState === 1) this.onmessage?.({ data })
+  }
+  send() {}
+  close() {
+    if (this.readyState === 3) return
+    this.readyState = 3
+    this.hub.sockets.delete(this)
+    this.onclose?.({ code: 1000, type: 'close' })
+  }
+  addEventListener(t, fn) {
+    this[`on${t}`] = fn
+  }
+  removeEventListener() {}
+}
+
+export async function installBrowserHub(win = window) {
+  if (win.__zodBrowserHub) return win.__zodBrowserHub
+  const real = win.fetch.bind(win)
+  let version = '0.0.0'
+  try {
+    version = (await (await real(new URL('version.json', win.document.baseURI))).json()).version || version
+  } catch {}
+  let secrets = {}
+  try {
+    const raw = win.localStorage.getItem('zod-browser:secrets')
+    if (raw) secrets = JSON.parse(raw)
+  } catch {}
+  const adapter = (() => {
+    try {
+      return win.indexedDB ? idbAdapter() : memoryAdapter()
+    } catch {
+      return memoryAdapter()
+    }
+  })()
+  const hub = createBrowserHub({
+    files: createFileStore(adapter),
+    secrets: {
+      get: (k) => secrets[k] || '',
+      set: (k, v) => {
+        secrets[k] = v
+        try {
+          win.localStorage.setItem('zod-browser:secrets', JSON.stringify(secrets))
+        } catch {}
+      },
+    },
+    fetchImpl: real,
+    version,
+    origin: win.location.origin,
+  })
+  await hub.refresh()
+
+  win.fetch = async (input, init = {}) => {
+    const url = new URL(
+      typeof input === 'string' || input instanceof URL ? String(input) : input.url,
+      win.location.href,
+    )
+    if (url.origin === win.location.origin && HUB_PATH.test(url.pathname)) {
+      const method = init.method || (typeof input === 'object' && input.method) || 'GET'
+      let body = init.body
+      if (body === undefined && typeof input === 'object' && input.text) body = await input.clone().text()
+      const r = await hub.handle(
+        method,
+        url.pathname,
+        url.search,
+        typeof body === 'string' ? body : body ? String(body) : '',
+      )
+      if (r.text !== undefined)
+        return new Response(r.text, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'content-type': 'application/json' } })
+    }
+    return real(input, init)
+  }
+  const Native = win.WebSocket
+  win.WebSocket = function WebSocket(url, protocols) {
+    if (/\/zod-(chat|reload)(\?|$)/.test(String(url))) return new HubSocket(url, hub)
+    return new Native(url, protocols)
+  }
+  Object.assign(win.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
+  win.WebSocket.prototype = Native.prototype
+  win.__zodBrowserHub = hub
+  win.__zodBrowserMode = true
+  win.document.documentElement.dataset.browserHub = '1'
+  return hub
+}
+
+/** Use the browser hub when there is no server to talk to: on GitHub Pages or with ?hub=browser always, never with ?hub=server. */
+export async function maybeInstallBrowserHub(win = window) {
+  if (typeof win === 'undefined' || !win.location?.protocol.startsWith('http')) return null
+  const search = win.location.search
+  if (/[?&]hub=server\b/.test(search)) return null
+  const forced = /[?&]hub=browser\b/.test(search) || /\.github\.io$/.test(win.location.hostname)
+  if (!forced) {
+    try {
+      const r = await win.fetch('/api/bootstrap', { signal: AbortSignal.timeout(2500) })
+      if ((await r.json())?.ok) return null // a Zod server answered: the page works as it always did
+    } catch {
+      /* no server: the browser hub */
+    }
+  }
+  return installBrowserHub(win)
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { redact } from '../../src/server/core/redact.js'
+import { redact } from '../../src/shared/redact.js'
 
 describe('keys and tokens never reach a log', () => {
   test('provider keys, bearer tokens and secret-named fields are masked', () => {
