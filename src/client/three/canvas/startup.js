@@ -12,7 +12,7 @@ import {
   toast,
   toggleTheme,
 } from './chatActions.js'
-import { composerSugg, slashAll, startEdit } from './composerAndMarkdown.js'
+import { composerSugg, sgMove, slashAll, startEdit } from './composerAndMarkdown.js'
 import { openFolderPicker } from './folderInline.js'
 import { DATA } from './hitRegions.js'
 import { goHome, homeSend, navStep, openWall, typedHint } from './homePage.js'
@@ -338,7 +338,8 @@ addEventListener('keydown', (e) => {
       return
     }
     if (key === 'input') {
-      const sg0 = (st.view === 'Home' ? composerSugg() : st.cg?.sg || [])[0]
+      const sgs = st.view === 'Home' ? composerSugg() : st.cg?.sg || [],
+        sg0 = sgs[Math.min(st.sgi || 0, sgs.length - 1)]
       if (sg0 && (sg0.k === 'ment' || sg0.a !== st.input.trim())) {
         st.input = sg0.ins
         st.caret = true
@@ -368,6 +369,15 @@ addEventListener('keydown', (e) => {
   } else if (k === 'ArrowUp' && key === 'palette') {
     e.preventDefault()
     st.palSel = Math.max(0, st.palSel - 1)
+  } else if (
+    (k === 'ArrowUp' || k === 'ArrowDown') &&
+    key === 'input' &&
+    !st.pick &&
+    st.input &&
+    composerSugg().length
+  ) {
+    e.preventDefault()
+    sgMove(k === 'ArrowDown' ? 1 : -1, composerSugg().length)
   } else if (k === 'ArrowUp' && key === 'input') {
     e.preventDefault()
     if (!st.input) {

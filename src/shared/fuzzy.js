@@ -25,3 +25,17 @@ export function fuzzy(query, items, text = (x) => x, n = 8) {
     .slice(0, n)
     .map((x) => x[0])
 }
+
+/** Which letters of `text` the typed `query` matched (the same greedy walk as fuzzyScore): a Set of positions, to highlight them. */
+export function fuzzyIdx(query, text) {
+  const q = String(query).toLowerCase().replace(/\s+/g, '')
+  const t = String(text).toLowerCase()
+  const out = new Set()
+  let qi = 0
+  for (let i = 0; i < t.length && qi < q.length; i++) {
+    if (t[i] !== q[qi]) continue
+    out.add(i)
+    qi++
+  }
+  return qi < q.length ? new Set() : out
+}

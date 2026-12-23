@@ -1,3 +1,4 @@
+import { fuzzyIdx } from '../../../shared/fuzzy.js'
 import { conv, dirty, H_, msgsOf, st } from './appState.js'
 import { flip, runsRtl } from './bidi.js'
 import { caretSlot, drawInputLines, shapeshifter } from './caret.js'
@@ -231,9 +232,20 @@ export const slashAll = () =>
       .flatMap((k) => k.commands.map((c) => [`/${c}`, k.title])),
   )
 
+/** What was typed after the / or @ that opens the list. */
+const typedQuery = () => /[/@]([^\s@/]*)$/.exec(st.input)?.[1] || ''
+
+/** The row of the / or @ list that Enter takes: the first, until the arrow keys move it (typing sends it back to the first). */
+export function sgMove(by, n) {
+  st.sgi = (st.sgi || 0) + by
+  if (st.sgi < 0) st.sgi = n - 1
+  if (st.sgi >= n) st.sgi = 0
+}
+
 export function composerSugg() {
   if (st.pick) return pickRows()
   const v = st.input
+  if (st.sgq !== v) Object.assign(st, { sgq: v, sgi: 0 })
   if (!v) return []
   if (v[0] === '/' && !/\s/.test(v))
     return slashAll()
@@ -410,9 +422,18 @@ export function drawComposer() {
     sg.forEach((it, i) => {
       const yy = g.top + 8 + i * 30,
         id = `sg${i}`
-      const lit = H_(id) || it.hot
+      const lit = H_(id) || it.hot || (!st.pick && i === (st.sgi || 0))
       if (lit) rect(cl + 12, yy + 7, 2, 16, '#e8b84a') // the one that Enter takes: a thin gold mark, no box
-      text(it.a, cl + 20, yy + 15, { size: 14, color: lit ? '#e8b84a' : '#d3d1cb', fam: it.k === 'cmd' ? MONO : SANS })
+      const fam = it.k === 'cmd' ? MONO : SANS,
+        hot = fuzzyIdx(typedQuery(), it.a.slice(1)) // the letters you typed, brighter and underlined by a bold weight
+      text(it.a, cl + 20, yy + 15, { size: 14, color: lit ? '#e8b84a' : '#d3d1cb', fam })
+      for (const k of hot)
+        text(it.a[k + 1], cl + 20 + mw(it.a.slice(0, k + 1), 14, 400, fam), yy + 15, {
+          size: 14,
+          weight: 700,
+          color: '#ffffff',
+          fam,
+        })
       if (it.on) icon('check', cl + cw2 - 30, yy + 15, 14, '#4ec27a', 2)
       text(it.b, cl + 20 + Math.max(120, mw(it.a, 14, 400, it.k === 'cmd' ? MONO : SANS) + 20), yy + 15, {
         size: 13,
