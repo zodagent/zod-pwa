@@ -7,7 +7,10 @@ async function waitOut(first, again, st, retryMs, show) {
   for (let n = 0; (res.status === 429 || res.status === 503) && n < 4 && !st.signal.aborted; n++) {
     const told = Number(res.headers?.get?.('retry-after')) || 0
     const wait = Math.min(told > 0 ? told * 1000 : retryMs * 2 ** n, 20000)
-    show(st, `The provider is busy (${res.status}): trying again in ${secs(wait)}`, false, 0, { verb: 'Waiting' })
+    if (n === 0)
+      show(st, `The provider is busy (${res.status}): waiting and trying again, up to four times`, false, 0, {
+        verb: 'Waiting',
+      }) // one row, not one per try
     await new Promise((r) => setTimeout(r, wait))
     res = await again()
   }
