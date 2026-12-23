@@ -16,6 +16,8 @@ No server. No account. Works with OpenRouter, OpenAI, Ollama and LM Studio, and 
 
 </div>
 
+**Sponsors.** Zod is free, MIT-licensed and built in the open. If your company uses it, or wants an AI agent workspace that keeps its data in the browser, please [sponsor the work](mailto:contact@zodagent.com?subject=Sponsoring%20Zod): your logo goes here and on [zodagent.com](https://www.zodagent.com).
+
 Zod is an open source, local-first alternative to a hosted AI chat app: an AI agent with memory, background agents and MCP connectors, built for privacy. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
 
 <p align="center"><img src="docs/demo.gif" alt="A real run in Zod: the decision model scores each step, flags the delete as high risk and waits for Allow" width="860"><br><sub>A real run: Jev scores every step, checks the delete, calls it high risk (96%) and waits for your Allow.</sub></p>
@@ -133,6 +135,12 @@ bun run check      # lint, size/safety/type ratchets, knip, then the unit tests
 ## Contribute
 
 Zod is open source under the [MIT license](LICENSE), and the best pull request **removes** something. Look for [good first issues](https://github.com/zodagent/zod-pwa/labels/good%20first%20issue), read [CONTRIBUTING](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md), and ask anything in [Discussions](https://github.com/zodagent/zod-pwa/discussions). Report security problems as in [SECURITY](.github/SECURITY.md). Third-party material is listed in [THIRD_PARTY](THIRD_PARTY.md).
+
+## Sponsors
+
+Zod is built by a small team and stays small on purpose. Sponsors pay for the time to keep it that way: signed daemon releases, the benchmarks, security fixes and the removal of code nobody needs.
+
+**Your company could be here.** Companies that sponsor get their logo and a link in this README and on the website's home page. To sponsor, or to ask what is possible, write to [contact@zodagent.com](mailto:contact@zodagent.com?subject=Sponsoring%20Zod). Individuals can help just as much with a ⭐, a bug report or a pull request.
 
 If Zod is useful to you, a ⭐ helps other people find it.
 
