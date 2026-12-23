@@ -167,6 +167,29 @@ export function questionsFor(tools, { did = false, memory = false, injection = f
 }
 
 const isEnum = (v) => Array.isArray(v?.enum) && v.enum.length > 1
+const pct = (p) => `${Math.round(Number(p) * 100)}%`
+/** What the model scored, as a line: the step choices best first, then each yes/no judgment (injection, stuck, done, ...). */
+export function scoreText(answers = {}) {
+  const next = answers.next?.probabilities
+  const steps = Object.entries(next || {})
+    .sort((x, y) => Number(y[1]) - Number(x[1]))
+    .slice(0, 3)
+    .map(([n, p]) => `${n} ${pct(p)}`)
+  const checks = Object.entries(answers)
+    .filter(([k, a]) => a?.type === 'noul' && !/^(can_continue|more_to_do|safe|on_task)$/.test(k))
+    .map(([k, a]) => `${k.replace(/_/g, ' ')} ${pct(a.noul)}`)
+  return [steps.join(' · '), checks.join(' · ')].filter(Boolean).join(' | ')
+}
+/** The gate's three answers as a line. */
+export function gateScores(answers = {}) {
+  const part = (label, a) => (a?.type === 'noul' ? `${label} ${pct(a.noul)}` : '')
+  const risk =
+    answers.risk?.type === 'choice'
+      ? `risk ${answers.risk.choice} ${pct(answers.risk.probabilities?.[answers.risk.choice] ?? 0)}`
+      : ''
+  return [part('safe', answers.safe), risk, part('on task', answers.on_task)].filter(Boolean).join(' · ')
+}
+
 const whyOf = (model, what, p) => `${model}: ${what} ${Math.round(p * 100)}%`
 
 /** The typed questions that read a tool's plain arguments off the request. */
@@ -367,6 +390,11 @@ export function createDecider(cfg) {
    * { op: 'call', name, args|null, also } | { op: 'answer', brief } | { op: 'ask', brief } | null (no usable answer: the caller says so and falls back).
    */
   async function decide(state, tools, signal, readsOnly = (_name) => false) {
+    const box = {}
+    const out = await choose(box, state, tools, signal, readsOnly)
+    return out ? { ...out, scores: box.scores } : out
+  }
+  async function choose(box, state, tools, signal, readsOnly) {
     const offered = shortlist(tools, state.objective, state.history, 24, state.pinned)
     const r = await post(
       {
@@ -389,6 +417,7 @@ export function createDecider(cfg) {
       },
       signal,
     )
+    box.scores = scoreText(r.answers)
     const th = { ...T, ...cfg.thresholds }
     const judged = verdictOf(r.answers || {}, state, cfg.model, th)
     if (judged) return judged
@@ -426,7 +455,7 @@ export function createDecider(cfg) {
   /**
    * The tool-call gate (safe / risk / on-task, the pattern Jev's own docs describe): is this call fine to run without asking? 'allow' only when the
    * model is clearly in favour; a missing, refused or split answer is 'ask'. Deterministic rules come first and always win.
-   * @returns {Promise<{ verdict: 'allow' | 'ask', why: string }>}
+   * @returns {Promise<{ verdict: 'allow' | 'ask', why: string, scores?: string }>}
    */
   async function gate(call, state, signal) {
     const rule = ruleFlag(call.name, call.args)
@@ -445,7 +474,7 @@ export function createDecider(cfg) {
         },
         signal,
       )
-      return judgeGate(r.answers, { ...T, ...cfg.thresholds })
+      return { ...judgeGate(r.answers, { ...T, ...cfg.thresholds }), scores: gateScores(r.answers) }
     } catch (e) {
       if (signal?.aborted) throw e
       return { verdict: 'ask', why: 'the decision model could not be reached' }

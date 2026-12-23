@@ -147,11 +147,18 @@ export function createChatRunner({
 
   /** Why the decision model doubts a change ('' when it is clearly fine): used in Auto mode, where nobody else looks at it. */
   async function doubt(st, call, args) {
+    const t0 = Date.now()
     const g = await st.decider.gate(
       { name: call.name, args },
       st.gateState || { objective: '', history: [] },
       st.signal,
     )
+    const ms = Date.now() - t0
+    st.times.push({ kind: 'decision', ms })
+    const said = g.verdict === 'ask' ? `asks you (${g.why})` : 'fine to run without asking'
+    harness.showDecision(st, [`${call.name}: ${said}`, g.scores, secs(ms)].filter(Boolean).join(' · '), true, ms, {
+      verb: 'Checked',
+    })
     return g.verdict === 'ask' ? g.why : ''
   }
 
@@ -340,6 +347,7 @@ export function createChatRunner({
     let messages = all
     if (decider) {
       const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
+      const t0 = Date.now()
       const picked = await selectContext({
         messages,
         objective,
@@ -347,11 +355,19 @@ export function createChatRunner({
         relevance: (o, items) => decider.relevance(o, items, st.signal),
       })
       messages = picked.messages
-      if (picked.dropped)
+      if (picked.probs) {
+        const ms = Date.now() - t0
+        st.times.push({ kind: 'decision', ms })
+        const kept = picked.asked - picked.probs.filter((p) => p !== null && p < 0.4).length
+        const scores = picked.probs.map((p) => (p === null ? '?' : `${Math.round(p * 100)}%`)).join(' ')
         harness.showDecision(
           st,
-          `Set aside ${picked.dropped} earlier exchange${picked.dropped === 1 ? '' : 's'} this request does not need`,
+          `Earlier chat: kept ${kept} of ${picked.asked} exchanges${picked.dropped > picked.asked - kept ? ' (older ones set aside)' : ''} · needed ${scores} · ${secs(ms)}`,
+          true,
+          ms,
+          { verb: 'Chose context' },
         )
+      }
     }
     st.compact = async (ms) => {
       const out = await compressMessages({ messages: ms, window, summarize })

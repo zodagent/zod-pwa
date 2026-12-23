@@ -24,16 +24,16 @@ export function flatten(messages) {
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
-  function showDecision(st, text, ok = true, ms = 0) {
+  function showDecision(st, text, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
     const id = rid('d')
     const run = {
       id,
       name: 'decision',
       status: 'running',
       doing: text,
-      args: { decision: text },
+      args: { decision: text, ...(verb ? { verb } : {}) },
       startedAt: Date.now(),
-      at: st.text.length,
+      at,
     }
     st.start()
     emit(st.runId, { kind: 'tool_start', runId: st.runId, mid: st.mid, run })
@@ -189,7 +189,12 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
       const d = await decideStep(st, decider, state, tools)
       if (!d) return converse(st, provider, messages, tools)
-      showDecision(st, `${choiceText(d)}: ${d.why || ''} (decided in ${secs(d.ms)})`.replace(/: \(/, ' ('), true, d.ms)
+      showDecision(
+        st,
+        [`${choiceText(d)}${d.why ? `: ${d.why}` : ''}`, d.scores, secs(d.ms)].filter(Boolean).join(' · '),
+        true,
+        d.ms,
+      )
       if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
       const calls = await callsOf(st, provider, messages, tools, d, step)
       if (typeof calls === 'string') return speak(st, provider, messages, calls)

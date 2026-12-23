@@ -19,3 +19,21 @@ test('theme_make asks the window to make the theme, and says so when there is no
   expect((await tool('theme_make', { phrase: 'sea green' }, {}))[0]).toBe(false)
   expect((await tool('theme_make', { phrase: ' ' }, { ui: () => {} }))[0]).toBe(false)
 })
+
+import { gateScores, scoreText } from '../../src/client/runtime/browser-hub/decide.js'
+
+test('scores read as a line: step choices best first, then the yes/no judgments; the gate as safe, risk, on task', () => {
+  const answers = {
+    next: { type: 'choice', choice: 'fs_list', probabilities: { answer: 0.04, fs_list: 0.94, web_search: 0.02 } },
+    stuck: { type: 'noul', noul: 0.01 },
+    needs_memory: { type: 'noul', noul: 0.2 },
+  }
+  expect(scoreText(answers)).toBe('fs_list 94% · answer 4% · web_search 2% | stuck 1% · needs memory 20%')
+  expect(
+    gateScores({
+      safe: { type: 'noul', noul: 0.97 },
+      risk: { type: 'choice', choice: 'low', probabilities: { low: 0.9 } },
+      on_task: { type: 'noul', noul: 0.95 },
+    }),
+  ).toBe('safe 97% · risk low 90% · on task 95%')
+})

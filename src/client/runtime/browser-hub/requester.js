@@ -12,6 +12,7 @@ export function createRequester({ fetchImpl, retryMs, onDone }) {
     label = 'The chat model',
   ) {
     const t0 = Date.now()
+    const at = st.text.length // the row stands where this request's words begin
     const post = (withTools) =>
       fetchImpl(`${base}/chat/completions`, {
         method: 'POST',
@@ -55,7 +56,10 @@ export function createRequester({ fetchImpl, retryMs, onDone }) {
     res.zodDone = () => {
       const ms = Date.now() - t0
       st.times?.push({ kind: 'model', ms })
-      onDone(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms)
+      onDone(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, {
+        verb: 'Timed',
+        at,
+      })
     }
     return { res, tools: used }
   }

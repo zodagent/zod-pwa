@@ -92,7 +92,7 @@ function exchanges(msgs) {
  * The decision model chooses what the chat model needs to be given: each earlier exchange is judged against the latest request, and those it does not need are
  * set aside (one line says how many, with their first words). Messages are untouched when the chat is short, the model cannot be asked, or nothing is set aside.
  * @param {{ messages: any[], objective: string, window?: number, relevance: (objective: string, items: { person: string, zod: string }[]) => Promise<(number | null)[] | null> }} o
- * @returns {Promise<{ messages: any[], dropped: number }>}
+ * @returns {Promise<{ messages: any[], dropped: number, asked?: number, probs?: (number | null)[] }>}
  */
 export async function selectContext({ messages, objective, window = DEFAULT_WINDOW, relevance }) {
   if (messages.length < KEEP_TAIL + 5 || tokensOf(messages) < window * 0.02) return { messages, dropped: 0 }
@@ -102,6 +102,7 @@ export async function selectContext({ messages, objective, window = DEFAULT_WIND
   const ancient = older.slice(0, -MAX_ITEMS)
   const probs = await relevance(objective, recent)
   if (!probs) return { messages, dropped: 0 }
+  const seen = { asked: recent.length, probs }
   const kept = []
   const dropped = [...ancient]
   for (const [i, e] of recent.entries()) {
@@ -109,7 +110,7 @@ export async function selectContext({ messages, objective, window = DEFAULT_WIND
       kept.push(e) // not answered: kept
     else dropped.push(e)
   }
-  if (!dropped.length) return { messages, dropped: 0 }
+  if (!dropped.length) return { messages, dropped: 0, ...seen }
   const gists = dropped
     .slice(-6)
     .map((e) => `"${(e.person || e.zod).replace(/\s+/g, ' ').slice(0, 50)}"`)
@@ -118,5 +119,5 @@ export async function selectContext({ messages, objective, window = DEFAULT_WIND
     role: 'user',
     content: `[${dropped.length} earlier exchange${dropped.length === 1 ? '' : 's'} not needed for this request were set aside: ${gists}. Ask if you need them.]`,
   }
-  return { messages: [messages[0], note, ...kept.flatMap((e) => e.msgs), ...tail], dropped: dropped.length }
+  return { messages: [messages[0], note, ...kept.flatMap((e) => e.msgs), ...tail], dropped: dropped.length, ...seen }
 }

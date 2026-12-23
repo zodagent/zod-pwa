@@ -96,7 +96,7 @@ function toolVerb(r) {
     a = r.args && typeof r.args === 'object' ? r.args : {},
     one = (v) => String(v == null ? '' : v).split('\n')[0]
   if (n === 'decision')
-    return { verb: 'Decided', subj: one(a.decision).replace(/^Chose to /, ''), mono: false, kind: 'decision' } // a step of the decision model, not a tool
+    return { verb: a.verb || 'Decided', subj: one(a.decision).replace(/^Chose to /, ''), mono: false, kind: 'decision' } // a step of the decision model, not a tool
   if (isPlan(r)) return { verb: 'Plan', subj: planTitle(a.code), mono: false, kind: 'plan' }
   if (/(^|_)(terminal|run_command|bash|shell|exec)/.test(n) || a.command || a.cmd)
     return { verb: 'Ran', subj: one(a.command || a.cmd || a.script || toolTitle(r)), mono: true, kind: 'command' }
