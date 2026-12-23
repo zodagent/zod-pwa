@@ -10,6 +10,7 @@ import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
 import { createHarness } from './harness.js'
 import { createLibrary } from './library.js'
+import { finishedNote, headline } from './notifications.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { readTurn, whyFailed } from './stream.js'
@@ -40,6 +41,7 @@ export function createChatRunner({
   fetchImpl = (url, init = undefined) => fetch(url, init),
   agent = null,
   retryMs = 1500,
+  notes = null,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
   const noLink = { paired: () => false, call: async () => ({ ok: false, text: 'no daemon' }) }
@@ -118,6 +120,17 @@ export function createChatRunner({
   function approve(runId, mid, text) {
     const id = rid('c')
     emit(runId, { kind: 'confirm', runId, mid, id, text })
+    notes
+      ?.add({
+        id: `ask-${id}`,
+        kind: 'approval',
+        tone: 'warn',
+        title: headline(text),
+        body: String(text),
+        runId,
+        sessionId: runId,
+      })
+      .catch(() => {})
     return new Promise((resolve) => pending.set(id, { resolve, runId }))
   }
   function answer(id, ok, choice = '') {
@@ -125,6 +138,7 @@ export function createChatRunner({
     if (!p) return false
     pending.delete(id)
     emit(p.runId, { kind: 'confirm_resolved', runId: p.runId, id, ok: !!ok, choice })
+    notes?.op({ op: 'dismiss', id: `ask-${id}` }).catch(() => {})
     p.resolve(!!ok)
     return true
   }
@@ -302,6 +316,8 @@ export function createChatRunner({
     )
     st.messages = messages
     await respond(st, run, st.provider, messages, tools, decider)
+    const done = extra?.sub ? null : finishedNote(run, prompt, runId)
+    if (done) await notes?.add(done).catch(() => {})
     return finish(runId, run)
   }
 

@@ -67,6 +67,9 @@ function wantAtt(attOverride) {
 }
 
 export function send(t, attOverride) {
+  // the first message is a click or a key: the moment the browser lets Zod ask to tell you when it is done and the page is behind another
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default')
+    Notification.requestPermission().catch(() => {})
   const msg = asMsg(t)
   if (msg.att?.length && !attOverride) attOverride = msg.att
   t = String(msg.t || '').trim()

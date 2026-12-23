@@ -10,6 +10,7 @@ import { createFolders } from './folders.js'
 import { createI18n } from './i18n.js'
 import { createLibrary as createSkills } from './library.js'
 import { createMake } from './make.js'
+import { createNotifications } from './notifications.js'
 import { createCompleter, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
 import { createStatus } from './status.js'
@@ -97,6 +98,7 @@ export function createBrowserHub({
       emit('', { kind: 'state_patch', patch: { settings: settingsCache } })
     },
   })
+  const notes = createNotifications({ files, emit, getSettings: () => settingsCache })
   const skills = createSkills({ files, link, getSettings: () => settingsCache })
   const connectors = createConnectors({ link })
   const status = createStatus({
@@ -115,6 +117,7 @@ export function createBrowserHub({
     getSettings: () => settingsCache,
     getKey: (k) => secretStore.get(k),
     emit,
+    notes,
     fetchImpl,
     retryMs: Math.min(retryMs, 1500),
     agent: { link, routineTool: routines.tool, status, setSettings },
@@ -326,6 +329,7 @@ export function createBrowserHub({
         }
         return json({ ok: true })
       case '/api/notifications/op':
+        return json(await notes.op(body))
       case '/api/updater/status':
         return json(updater.status())
       case '/api/updater/check':
