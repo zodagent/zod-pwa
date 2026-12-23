@@ -1,7 +1,7 @@
 // The context window of a long chat: when what is about to be sent is more than about 70% of the model's window, everything but the last few messages is
 // summarised by the chat model into one note that goes first (the decision model asks "window_full" about the same numbers in the old engine; here the
 // numbers decide). The tool-call/result pairs in the kept tail stay whole, so a provider never sees a result without its call.
-export const DEFAULT_WINDOW = 128000
+const DEFAULT_WINDOW = 128000
 const KEEP = 6
 const KEEP_TAIL = 4 // the latest messages are always sent as they are
 const MAX_ITEMS = 40 // exchanges put to the decision model at once; older ones are set aside without asking
@@ -15,7 +15,6 @@ const tokensOf = (messages) =>
       0,
     ) / 4,
   )
-export const estimateTokens = tokensOf
 
 /** Where the tail begins: at least KEEP messages from the end, moved back to a message that is not a tool result. */
 function tailStart(messages) {

@@ -14,7 +14,7 @@ export function providerOf(settings, key) {
 
 const clean = (v) => String(v || '').trim()
 
-export const DEFAULT_DECIDER = 'typesafe/jev-1.16'
+const DEFAULT_DECIDER = 'typesafe/jev-1.16'
 /** With nothing set, and the linked model on OpenRouter with a key, the decision model is Jev there, with the same key (a decision costs a fraction of a cent). Turned off with settings.decisionOff. */
 function defaultDecider(settings, getKey) {
   if (settings.decisionOff) return null

@@ -305,6 +305,14 @@ if (LIVE) {
       else if (e.action === 'open_search') G.openSearch(String(e.params?.q || ''))
       else if (e.action === 'open_run' && e.params?.runId) select(e.params.runId)
       else if (e.action === 'make_theme' && e.params?.phrase) void G.makeTheme(String(e.params.phrase))
+      else if (e.action === 'refresh_chats')
+        void G.refreshChats?.() // a chat was made, compacted or changed by the agent
+      else if (e.action === 'move_chat' && e.params?.id) {
+        if (e.params.folder) st.projOf[e.params.id] = folderProject(e.params.folder)
+        else delete st.projOf[e.params.id]
+        V.persist()
+        dirty()
+      }
     }
     if (e.kind === 'ui_command' && e.action === 'todos' && e.runId) {
       G.WS.tt[e.runId] = 0

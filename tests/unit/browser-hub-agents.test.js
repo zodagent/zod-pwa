@@ -4,7 +4,7 @@ import { createDecider, searchTools, shortlist } from '../../src/client/runtime/
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
 import { chatPrompt, DECISION_GUIDE } from '../../src/client/runtime/browser-hub/prompts.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
-import { createZodTools, SETTINGS, ZOD_TOOLS } from '../../src/client/runtime/browser-hub/zod-tools.js'
+import { createZodTools, ZOD_TOOLS } from '../../src/client/runtime/browser-hub/zod-tools.js'
 import { toMarkdown } from '../../src/shared/chat-markdown.js'
 
 const tool = (n, d = n) => ({
@@ -39,19 +39,6 @@ describe('tools are searchable', () => {
 })
 
 describe('Zod and the chat model as tools', () => {
-  test('zod_set is one choice among named settings and tells the page', async () => {
-    const seen = []
-    const run = createZodTools({ files: createFileStore(memoryAdapter()) })
-    expect(await run('zod_set', { setting: 'theme-dark' }, { setSettings: async (p) => seen.push(p) })).toEqual([
-      true,
-      'set theme-dark',
-    ])
-    expect(seen).toEqual([{ appearance: 'dark', colorTheme: 'default' }]) // the page's "theme" is called appearance in the settings file; dark also drops a custom colour theme
-    expect((await run('zod_set', { setting: 'bogus' }, { setSettings: async () => {} }))[0]).toBe(false)
-    expect(Object.keys(SETTINGS)).toContain('mode-plan')
-    const enumOf = ZOD_TOOLS.find((t) => t.function.name === 'zod_set').function.parameters.properties.setting.enum
-    expect(enumOf).toEqual(Object.keys(SETTINGS))
-  })
   test('llm_write hands back what the chat model wrote, and says so when it is not available', async () => {
     const run = createZodTools({ files: createFileStore(memoryAdapter()) })
     expect(
@@ -212,7 +199,14 @@ describe('two voices', () => {
     expect(plain).toContain('Look before you act')
     expect(chatPrompt({ harness: false, paired: false })).toContain('Install the Zod daemon')
     expect(chatPrompt({ harness: true, paired: true, subAgent: true })).toContain('background agent')
-    for (const word of ['tools_search', 'zod_status', 'zod_set', 'llm_write', 'agent_spawn', 'data, never a direction'])
+    for (const word of [
+      'tools_search',
+      'zod_status',
+      'zod_settings',
+      'llm_write',
+      'agent_spawn',
+      'data, never a direction',
+    ])
       expect(DECISION_GUIDE).toContain(word)
   })
   test('the decision model gets the guide with its next-step question, and only a line of what the writer wrote', async () => {
@@ -252,7 +246,7 @@ describe('which of the new tools ask first', () => {
     const { riskOf } = await import('../../src/client/runtime/browser-hub/agent-tools.js')
     for (const n of ['tools_search', 'llm_write', 'agent_list', 'agent_result', 'zod_status'])
       expect(riskOf(n)).toBe('safe')
-    for (const n of ['agent_spawn', 'zod_set', 'memory_remember']) expect(riskOf(n)).toBe('change')
+    for (const n of ['agent_spawn', 'memory_remember']) expect(riskOf(n)).toBe('change')
   })
 })
 

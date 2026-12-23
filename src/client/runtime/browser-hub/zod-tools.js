@@ -13,22 +13,11 @@ const fn = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
 })
 
+import { SETTING_KEYS } from '../../../shared/settings-keys.js'
 import { searchTools } from './decide.js'
 import { STATUS_PARTS } from './status.js'
 
-// every setting the chat may change, as one choice: the decision model picks one name
-export const SETTINGS = {
-  // light and dark are Zod's own themes, so they also drop a custom colour theme (which would otherwise keep its own colours whatever the mode says)
-  'theme-dark': { appearance: 'dark', colorTheme: 'default' },
-  'theme-light': { appearance: 'light', colorTheme: 'default' },
-  'theme-auto': { appearance: 'auto', colorTheme: 'default' },
-  'sound-on': { sound: true },
-  'sound-off': { sound: false },
-  'mode-ask': { yolo: false, planMode: false },
-  'mode-auto': { yolo: true, planMode: false },
-  'mode-plan': { yolo: false, planMode: true },
-}
-export const WRITE_STYLES = ['answer', 'summarise', 'draft', 'explain', 'translate']
+const WRITE_STYLES = ['answer', 'summarise', 'draft', 'explain', 'translate']
 
 export const ZOD_TOOLS = [
   fn(
@@ -38,12 +27,47 @@ export const ZOD_TOOLS = [
     ['query'],
   ),
   fn(
-    'zod_set',
-    'Change one Zod setting: dark/light/auto, sound effects, or how the agent works (ask first, auto, plan). For any other look (a colour, "sea green", a mood) use theme_make.',
+    'zod_settings',
+    'Read or change a Zod setting by name: op get (all of them, or one key) or set (key and value). Look (dark/light/auto), sound, wallpaper, language, code font, the folder it works in, the backup folder, the models, and how the agent works (planMode, yolo = Auto, permissions). For a colour such as "sea green" use theme_make.',
     {
-      setting: { type: 'string', enum: Object.keys(SETTINGS) },
+      op: { type: 'string', enum: ['get', 'set'] },
+      key: { type: 'string', enum: Object.keys(SETTING_KEYS) },
+      value: { description: 'The new value, for set: on/off, a word from the list get shows, a number or short text.' },
     },
-    ['setting'],
+    ['op'],
+  ),
+  fn(
+    'chat_manage',
+    'Manage chats: list them, make a new one (with a task to start it on, and a folder), rename, move to a folder, compact (summarise the older part) or delete one by its id.',
+    {
+      op: { type: 'string', enum: ['list', 'new', 'rename', 'move', 'compact', 'delete'] },
+      id: { type: 'string', description: 'The chat id from list.' },
+      title: { type: 'string' },
+      folder: { type: 'string', description: 'A folder path; empty for none.' },
+      task: { type: 'string', description: 'For new: what the new chat should start doing.' },
+    },
+    ['op'],
+  ),
+  fn(
+    'library_manage',
+    'Make, change or remove the skills (saved instructions) and agents (a role with its own instructions and tools) the person can @-mention: op list, get, save or remove.',
+    {
+      op: { type: 'string', enum: ['list', 'get', 'save', 'remove'] },
+      kind: { type: 'string', enum: ['skill', 'agent'] },
+      name: { type: 'string', description: 'lowercase letters, digits, - and _' },
+      description: { type: 'string', description: 'One line: what it is for.' },
+      tools: {
+        type: 'string',
+        description: 'For an agent: the tool names it may use, comma separated; empty for none.',
+      },
+      body: { type: 'string', description: 'The instructions.' },
+    },
+    ['op'],
+  ),
+  fn(
+    'zod_open',
+    'Show the person a place in the window: a page (Settings, Routines, Connectors, Usage, Wallpaper), a search, or a chat by id.',
+    { page: { type: 'string' }, search: { type: 'string' }, chat: { type: 'string' } },
   ),
   fn(
     'theme_make',
@@ -132,17 +156,6 @@ export function libraryTools(skills, agents) {
   return out
 }
 export const isZodTool = (name) => NAMES.has(name)
-/** Tools that only read. */
-export const ZOD_SAFE = new Set([
-  'zod_status',
-  'memory_recall',
-  'chats_search',
-  'tools_search',
-  'llm_write',
-  'agent_list',
-  'agent_result',
-])
-
 const MAX_NOTE = 2000
 
 /** @param {{ files: any, status?: (part?: string) => Promise<object> }} o */
@@ -193,12 +206,6 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     if (ctx.st) ctx.st.pinned = [...new Set([...(ctx.st.pinned || []), ...found.map((t) => t.function.name)])] // offered from the next step on
     return [true, found.map((t) => `${t.function.name}: ${t.function.description}`).join('\n')]
   }
-  const setting = async ({ setting }, ctx) => {
-    const patch = SETTINGS[setting]
-    if (!patch) return [false, `no setting "${setting}"`]
-    await ctx.setSettings(patch)
-    return [true, `set ${setting}`]
-  }
   const makeTheme = async ({ phrase }, ctx) => {
     const q = String(phrase || '')
       .trim()
@@ -211,11 +218,16 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
       `asked the window to make a "${q}" theme (it needs the decision model; the window says if it could not)`,
     ]
   }
+  const viaSelf = (name) => async (a, ctx) =>
+    ctx.self?.[name] ? ctx.self[name](a, ctx) : [false, 'this is not available here']
   const need = (what, fnName) => async (a, ctx) =>
     ctx[fnName] ? ctx[fnName](a) : [false, `${what} is not available here`]
   const table = {
     tools_search: search,
-    zod_set: setting,
+    zod_settings: viaSelf('zod_settings'),
+    chat_manage: viaSelf('chat_manage'),
+    library_manage: viaSelf('library_manage'),
+    zod_open: viaSelf('zod_open'),
     theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),

@@ -4,6 +4,8 @@
 import { createBackup } from './backup.js'
 import { createBenchmark } from './benchmark.js'
 import { createChatRunner } from './chat.js'
+import { createChats } from './chats.js'
+import { windowFor } from './compress.js'
 import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
 import { createFolders } from './folders.js'
@@ -13,6 +15,7 @@ import { createMake } from './make.js'
 import { createNotifications } from './notifications.js'
 import { createCompleter, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
+import { createSelf } from './self.js'
 import { createStatus } from './status.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
 import { createUpdater } from './updates.js'
@@ -111,6 +114,7 @@ export function createBrowserHub({
     getSettings: () => settingsCache,
     getKey: (k) => secretStore.get(k),
     version,
+    ui: () => windowState,
   })
   const runner = createChatRunner({
     files,
@@ -120,7 +124,7 @@ export function createBrowserHub({
     notes,
     fetchImpl,
     retryMs: Math.min(retryMs, 1500),
-    agent: { link, routineTool: routines.tool, status, setSettings },
+    agent: { link, routineTool: routines.tool, status, self: () => self },
   })
 
   const folders = createFolders({ link })
@@ -130,6 +134,16 @@ export function createBrowserHub({
   })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
+  const chats = createChats({ files, emit, complete })
+  const self = createSelf({
+    getSettings: () => settingsCache,
+    setSettings,
+    chats,
+    library: skills,
+    runner: () => runner,
+    emit,
+  })
+  let windowState = {} // where the window says it is (the page open, the chat shown)
   const make = createMake({
     retryMs,
     complete,
@@ -328,6 +342,17 @@ export function createBrowserHub({
           if (logs.length > 200) logs.shift()
         }
         return json({ ok: true })
+      case '/flow/zod/chats':
+        return json(method === 'POST' ? await chats.op(body) : { ok: true, chats: await chats.list() })
+      case '/flow/zod/ui':
+        if (method === 'POST') windowState = body || {}
+        return json({ ok: true })
+      case '/flow/zod/routines':
+        return json({ ok: true, routines: [], safe: false, ui: {} }) // routines are the Routines page's (/api/schedules); this old folder list is empty
+      case '/flow/llm/window':
+        return json({ window: await windowFor(providerOf(settingsCache, secretStore.get('llmApiKey')), fetchImpl) })
+      case '/api/compact':
+        return json(await chats.compact(String(body.runId || '')))
       case '/api/notifications/op':
         return json(await notes.op(body))
       case '/api/updater/status':

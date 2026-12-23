@@ -73,7 +73,7 @@ The full version, with how to report a vulnerability, is on [zodagent.com/legal/
 </tr>
 </table>
 
-Also: background agents that look things up while you carry on, notes the agent keeps between chats, web search and page reading (with the daemon), and a status tool that tells the agent (and you) what is connected and running.
+Also: Zod runs itself. Ask it in a sentence to change any setting, make, rename, move or delete chats, write its own skills and agents, or save, switch off and remove routines (changes that loosen what it may do always ask you). Background agents that look things up while you carry on, notes the agent keeps between chats, web search and page reading (with the daemon), and a status tool that tells the agent (and you) what is connected and running.
 
 ## How it fits together
 

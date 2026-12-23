@@ -157,5 +157,24 @@ export function createLibrary({ files, link, getSettings }) {
   }
   const agentOf = async (name) => (await all('agents')).find((x) => x.name === name) || null
 
-  return { mentions, expand, skill, agentOf, skills: () => all('skills'), agents: () => all('agents') }
+  const NAME = /^[a-z0-9][a-z0-9_-]{0,40}$/
+  /** Make or change a skill or an agent (a file the person can also edit): [ok, words]. */
+  async function save(kind, { name, description = '', tools = '', body = '' }) {
+    if (!NAME.test(String(name))) return [false, 'a name is lowercase letters, digits, - and _ (up to 41)']
+    if (!String(body).trim()) return [false, 'say what the instructions are']
+    const list = Array.isArray(tools) ? tools.join(', ') : String(tools)
+    await files.write(
+      `${kind}/${name}.md`,
+      write(kind, name, String(description).replace(/\n/g, ' ').slice(0, 160), list, String(body).slice(0, 8000)),
+    )
+    return [true, `saved ${kind === 'skills' ? 'skill' : 'agent'} "${name}"`]
+  }
+  async function remove(kind, name) {
+    if ((await files.read(`${kind}/${name}.md`)) === null)
+      return [false, `no ${kind === 'skills' ? 'skill' : 'agent'} called "${name}"`]
+    await files.remove(`${kind}/${name}.md`)
+    return [true, `removed "${name}"`]
+  }
+
+  return { save, remove, mentions, expand, skill, agentOf, skills: () => all('skills'), agents: () => all('agents') }
 }

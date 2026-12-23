@@ -1,0 +1,71 @@
+// The settings the agent may read and change by name: key -> what it is, and what values it takes. Keys and tokens are not here (the agent never sees or sets them),
+// and the ones that loosen what the agent may do are `guard`: the agent asks the person before it changes one (or does not, see chat.js).
+//  type: 'bool' | 'enum' | 'text' | 'number'
+export const SETTING_KEYS = {
+  appearance: {
+    type: 'enum',
+    values: ['dark', 'light', 'auto'],
+    about: "Zod's look: dark, light, or follow the system. Also drops a custom colour theme.",
+    also: { colorTheme: 'default' },
+  },
+  colorTheme: { type: 'text', about: 'A named colour theme ("default" is Zod\'s own).' },
+  wallOn: { type: 'bool', about: 'Show the wallpaper.' },
+  sound: { type: 'bool', about: 'Sound effects.' },
+  expandSections: { type: 'bool', about: 'Show tool calls and thinking open instead of folded.' },
+  codeFont: { type: 'number', min: 10, max: 24, about: 'Code font size.' },
+  lang: { type: 'text', about: 'The language of the app, as a code such as en, de, ar.' },
+  respLang: { type: 'text', about: 'The language the agent answers in ("" for the language you write in).' },
+  planMode: { type: 'bool', about: 'Plan mode: the agent describes what it would do and uses no tools.' },
+  yolo: { type: 'bool', guard: true, about: 'Auto mode: run without asking.' },
+  permSafe: { type: 'enum', values: ['allow', 'ask', 'deny'], guard: true, about: 'What looking-only tools may do.' },
+  permAsk: {
+    type: 'enum',
+    values: ['allow', 'ask', 'deny'],
+    guard: true,
+    about: 'What tools that change something may do.',
+  },
+  permDangerous: {
+    type: 'enum',
+    values: ['allow', 'ask', 'deny'],
+    guard: true,
+    about: 'What dangerous commands may do.',
+  },
+  workFolder: { type: 'text', about: 'The folder the agent works in.' },
+  backupFolder: { type: 'text', about: 'The folder the backup goes to.' },
+  contextWindow: {
+    type: 'number',
+    min: 4000,
+    max: 2000000,
+    about: "How many tokens of chat the model is given (0 for the model's own).",
+  },
+  llmModel: { type: 'text', about: 'The chat model.' },
+  llmBaseUrl: { type: 'text', about: 'The chat model provider address (OpenAI-compatible).' },
+  decisionModel: { type: 'text', about: 'The decision model.' },
+  decisionBaseUrl: { type: 'text', about: 'The decision model provider address.' },
+  decisionOff: { type: 'bool', about: 'Turn the default decision model (Jev on OpenRouter) off.' },
+}
+
+/** Whether a change loosens what the agent may do: Auto on, or a permission set to allow. */
+export const loosens = (key, value) => !!SETTING_KEYS[key]?.guard && (value === true || value === 'allow')
+
+/** The value as the setting takes it, or { error }. */
+export function checkSetting(key, value) {
+  const k = SETTING_KEYS[key]
+  if (!k) return { error: `no setting "${key}": ${Object.keys(SETTING_KEYS).join(', ')}` }
+  if (k.type === 'bool') {
+    if (value === true || value === 'true' || value === 'on') return { value: true }
+    if (value === false || value === 'false' || value === 'off') return { value: false }
+    return { error: `${key} is on or off` }
+  }
+  if (k.type === 'enum')
+    return k.values.includes(String(value))
+      ? { value: String(value) }
+      : { error: `${key} is one of ${k.values.join(', ')}` }
+  if (k.type === 'number') {
+    const n = Number(value)
+    return Number.isFinite(n) && n >= k.min && n <= k.max
+      ? { value: n }
+      : { error: `${key} is a number from ${k.min} to ${k.max}` }
+  }
+  return typeof value === 'string' && value.length <= 300 ? { value } : { error: `${key} is short text` }
+}

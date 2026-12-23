@@ -14,6 +14,7 @@ export function createStatus({
   getSettings,
   getKey,
   version,
+  ui = () => ({}),
 }) {
   const count = async (dir, ext) => (await files.list(dir)).filter((e) => !e.dir && e.name.endsWith(ext)).length
 
@@ -25,6 +26,7 @@ export function createStatus({
       mode: s.planMode ? 'plan (no tools)' : s.yolo ? 'auto (runs without asking)' : 'ask first',
       update: u.state === 'available' ? `version ${u.info?.version} is ready` : 'up to date',
       chats: await count('chats', '.md'),
+      window: ui(), // what the window says it shows
     }
   }
   function model() {

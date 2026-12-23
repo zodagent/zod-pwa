@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { contextParts } from '../zodLive.js'
 import { conv, dirty, H_, msgsOf, select, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
@@ -490,22 +489,16 @@ export function drawOverlay() {
   }
 }
 
-/* ---------- effects: confetti, cursor glow, 3D hero ---------- */
-export const CONF = 500,
-  conf = {
-    n: 0,
-    x: new Float32Array(CONF),
-    y: new Float32Array(CONF),
-    vx: new Float32Array(CONF),
-    vy: new Float32Array(CONF),
-    life: new Float32Array(CONF),
-    s: new Float32Array(CONF),
-  }
-
-export const confGeo = new THREE.BufferGeometry()
-
-confGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONF * 3), 3))
-
-confGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(CONF * 3), 3))
+/* ---------- effects: confetti ---------- */
+const CONF = 500
+export const conf = {
+  n: 0,
+  x: new Float32Array(CONF),
+  y: new Float32Array(CONF),
+  vx: new Float32Array(CONF),
+  vy: new Float32Array(CONF),
+  life: new Float32Array(CONF),
+  s: new Float32Array(CONF),
+}
 
 Object.assign(G, { drawRightRail })

@@ -8,7 +8,7 @@ import { isZodTool } from './zod-tools.js'
 // (decisions model) to the browser; the gate (approvals) stays with the chat runner.
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 // Where each judgment turns into an action. Probabilities move a few hundredths between runs, so none sits on a knife edge; one place to tune them.
-export const T = {
+const T = {
   ask: 0.8,
   stuck: 0.7,
   done: 0.5,

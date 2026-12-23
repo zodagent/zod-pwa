@@ -37,10 +37,3 @@ test('scores read as a line: step choices best first, then the yes/no judgments;
     }),
   ).toBe('safe 97% · risk low 90% · on task 95%')
 })
-
-import { SETTINGS } from '../../src/client/runtime/browser-hub/zod-tools.js'
-
-test('light and dark also drop a custom colour theme, or it would keep its own colours', () => {
-  for (const k of ['theme-dark', 'theme-light', 'theme-auto']) expect(SETTINGS[k].colorTheme).toBe('default')
-  expect(SETTINGS['theme-dark'].appearance).toBe('dark')
-})

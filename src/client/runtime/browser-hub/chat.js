@@ -16,11 +16,20 @@ import { decisionOf, providerOf } from './provider.js'
 import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
+import { zodHooks } from './zod-hooks.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
 const MAX_STEPS = 12
 const ROLE_KEEPS = new Set(['zod_status', 'memory_recall', 'chats_search', 'tools_search', 'llm_write', 'skill_use'])
-const SUB_BLOCKED = new Set(['agent_spawn', 'zod_set', 'memory_remember', 'memory_forget'])
+const SUB_BLOCKED = new Set([
+  'agent_spawn',
+  'zod_settings',
+  'chat_manage',
+  'library_manage',
+  'theme_make',
+  'memory_remember',
+  'memory_forget',
+])
 const RESULT_KEEP = 12000
 
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -223,23 +232,11 @@ export function createChatRunner({
     if (blocked) return end(false, blocked)
     try {
       if (isZodTool(call.name)) {
-        const [ok, words] = await zodTool(call.name, args, {
-          st: ctx,
-          tools: ctx.tools,
-          setSettings: agent?.setSettings,
-          ui: (action, params) => emit(runId, { kind: 'ui_command', runId, action, params }),
-          write: ({ style }) => llmWrite(ctx, style),
-          spawn: ({ task }) => agents.spawn({ task }, ctx.settings),
-          agents: async () => [true, JSON.stringify(await agents.list())],
-          agentResult: ({ id }) => agents.result({ id }),
-          skill: ({ skill }) => library.skill(skill),
-          runAgent: async ({ agent: name, task }) => {
-            const a = await library.agentOf(name)
-            return a
-              ? agents.spawn({ task, persona: a.body, only: a.tools }, ctx.settings)
-              : [false, `no agent called "${name}"`]
-          },
-        })
+        const [ok, words] = await zodTool(
+          call.name,
+          args,
+          zodHooks({ ctx, runId, mid, agent, agents, library, llmWrite, approve, emit }),
+        )
         return end(ok, words)
       }
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))

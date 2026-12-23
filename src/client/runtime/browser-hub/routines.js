@@ -199,6 +199,16 @@ export function createRoutines({ files, link }) {
   /** The three routine tools of the chat (routine_save, routine_list, routine_run): [ok, words for the model]. */
   async function tool(name, args) {
     if (name === 'routine_list') return [true, JSON.stringify(await list())]
+    if (name === 'routine_toggle' || name === 'routine_remove') {
+      const id = String(args.id || '')
+      if ((await files.read(path(id))) === null) return [false, `no routine "${id}"`]
+      if (name === 'routine_remove') {
+        await remove(id)
+        return [true, `removed ${id}`]
+      }
+      const r = await toggle(id)
+      return [true, `${id} is now ${r.enabled ? 'on' : 'off'}`]
+    }
     return name === 'routine_run' ? toolRun(args) : toolSave(args)
   }
 

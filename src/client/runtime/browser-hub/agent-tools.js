@@ -32,6 +32,14 @@ const SAFE = new Set([
 /** 'safe' (looks only) or 'change' (acts, saves, runs, deletes). Looking at history and bookmarks is safe; changing them is not. */
 export function riskOf(name, args = {}) {
   if (SAFE.has(name)) return 'safe'
+  // Zod's own tools look or change by what they are asked: reading settings, listing chats and skills, and opening a page change nothing
+  if (name === 'zod_open') return 'safe'
+  if (
+    ['zod_settings', 'chat_manage', 'library_manage'].includes(name) &&
+    ['get', 'list'].includes(String(args.op || (name === 'zod_settings' ? 'get' : 'list')))
+  )
+    return 'safe'
+  if (name === 'library_manage' && args.op === 'get') return 'safe'
   if (
     (name === 'browser_history' ||
       name === 'browser_bookmarks' ||
@@ -101,6 +109,26 @@ export const ROUTINE_TOOLS = [
     },
   },
 ]
+
+const idOnly = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+ROUTINE_TOOLS.push(
+  {
+    type: 'function',
+    function: {
+      name: 'routine_toggle',
+      description: 'Turn a saved routine on or off (it keeps its schedule while off).',
+      parameters: idOnly,
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'routine_remove',
+      description: 'Delete a saved routine, and its schedule on the daemon.',
+      parameters: idOnly,
+    },
+  },
+)
 
 export const isRoutineTool = (name) => name.startsWith('routine_')
 

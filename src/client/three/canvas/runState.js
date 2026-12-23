@@ -19,6 +19,7 @@ export function runState({ LIVE, LIVE_OPEN, liveNext, liveHydrate }) {
     G.restoreChats(local)
     dirty()
   }
+  G.refreshChats = refreshList
   // a chat the server says it is answering: its last reply is still being written, so mark it as streaming and open (the window that
   // reloaded mid-run has the file's copy, not the live one: without this the working meter, the spinner and the blinking cursor are gone)
   const markLive = (id) => {
