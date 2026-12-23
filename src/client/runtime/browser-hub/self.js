@@ -2,7 +2,9 @@
 // takes (args, ctx) and answers [ok, words]. ctx: { confirm(text) -> Promise<boolean>, chatId, ui(action, params) }.
 import { checkSetting, loosens, SETTING_KEYS } from '../../../shared/settings-keys.js'
 
-export function createSelf({ getSettings, setSettings, chats, library, runner, emit }) {
+import { previewOf } from './wallpapers.js'
+
+export function createSelf({ getSettings, setSettings, chats, library, runner, emit, providerModels, wallpapers }) {
   const say = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
 
   async function zod_settings({ op = 'get', key, value }, ctx) {
@@ -86,5 +88,42 @@ export function createSelf({ getSettings, setSettings, chats, library, runner, e
     return [true, 'opened in the window']
   }
 
-  return { zod_settings, chat_manage, library_manage, zod_open }
+  /** The models the linked provider offers (its own /models list), filtered by a word. */
+  async function models_list({ query = '' }) {
+    const r = await providerModels()
+    if (!r.ok) return [false, r.error]
+    const q = String(query).toLowerCase()
+    const hit = r.models.filter((m) => m.toLowerCase().includes(q))
+    return [
+      true,
+      `${hit.length} of ${r.models.length} models${q ? ` match "${query}"` : ''}: ${hit.slice(0, 60).join(', ')}${hit.length > 60 ? ', ...' : ''}`,
+    ]
+  }
+
+  /** Wallpapers from the library (addresses name their folders, so a word finds them), and setting one. */
+  async function wallpaper_manage({ op = 'list', query = '', count = 6, url }) {
+    if (op === 'set') {
+      if (!/^https?:\/\//.test(String(url || ''))) return [false, 'give the address of a wallpaper from list']
+      emit('', { kind: 'ui_command', action: 'set_wallpaper', params: { url: String(url) } })
+      return [true, 'wallpaper set']
+    }
+    const all = await wallpapers()
+    const words = String(query)
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+    const pool = words.length ? all.filter((u) => words.every((w) => u.toLowerCase().includes(w))) : all
+    const pick = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(12, Math.max(1, Number(count) || 6)))
+    if (!pick.length)
+      return [
+        true,
+        `no wallpaper matches "${query}" (${all.length} in the library: try a colour, a place or a mood word)`,
+      ]
+    return [
+      true,
+      `${pool.length} match${words.length ? '' : ' (all)'}. Show them as pictures with their addresses so the person can choose, then set the chosen one with op set and its address:\n${pick.map((u, i) => `${i + 1}. ![wallpaper ${i + 1}](${previewOf(u)}) ${u}`).join('\n')}`,
+    ]
+  }
+
+  return { zod_settings, chat_manage, library_manage, zod_open, models_list, wallpaper_manage }
 }

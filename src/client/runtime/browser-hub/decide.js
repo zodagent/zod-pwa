@@ -13,6 +13,7 @@ const T = {
   stuck: 0.7,
   done: 0.5,
   call: 0.35,
+  sure: 0.6, // below this an answer with no step run yet is not trusted: the chat model, which has the tools, decides
   parallel: 0.3,
   injection: 0.6,
   memory: 0.6,
@@ -167,6 +168,10 @@ export function questionsFor(tools, { did = false, memory = false, injection = f
 }
 
 const isEnum = (v) => Array.isArray(v?.enum) && v.enum.length > 1
+const twoOf = (a) =>
+  Object.keys(a.probabilities || {})
+    .slice(0, 2)
+    .join(' or ')
 const pct = (p) => `${Math.round(Number(p) * 100)}%`
 /** What the model scored, as a line: the step choices best first, then each yes/no judgment (injection, stuck, done, ...). */
 export function scoreText(answers = {}) {
@@ -268,8 +273,8 @@ function verdictOf(answers, state, model, t = T) {
       why: whyOf(model, 'objective met', pDone),
       brief:
         prob('unverified_done') >= 0.6
-          ? 'Say what was done and what each step returned, and be clear that the results do NOT yet show the request is met. Say what would verify it.'
-          : 'Say what was done and found, in a few lines, evidence first, and anything not done and why.',
+          ? 'Say what was done, and be clear that the results do NOT yet show the request is met. Say what would verify it.'
+          : 'Tell the person what happened in one or two plain sentences, the way a helpful assistant would: the answer first. Mention what failed or is left only if there is something.',
     }
   if (!state.did && !state.recalled && prob('needs_memory') >= t.memory)
     return {
@@ -328,7 +333,11 @@ export function judgeGate(answers, t = T) {
 function choiceDecision(choice, state, why) {
   if (choice === 'ask') return { op: 'ask', why, brief: 'Ask the person for what is missing, plainly.' }
   if (choice === 'finish' && state.did)
-    return { op: 'answer', why, brief: 'Say what was done and found, in a few lines, evidence first.' }
+    return {
+      op: 'answer',
+      why,
+      brief: 'Tell the person what happened in one or two plain sentences, the answer first.',
+    }
   return { op: 'answer', why, brief: '' }
 }
 
@@ -403,8 +412,8 @@ export function createDecider(cfg) {
         state: JSON.stringify({
           objective: clip(state.objective, 1500),
           conversation: (state.conversation || [])
-            .slice(-4)
-            .map((m) => ({ role: m.role, text: clip(m.text, m.role === 'user' ? 300 : 140) })), // the person's words, and only a line of what the writing model wrote
+            .slice(-8)
+            .map((m) => ({ role: m.role, text: clip(m.text, m.role === 'user' ? 300 : 260) })), // the person's words, and the start of what the writing model wrote
           history: state.history.slice(-8),
           last: state.last,
           mode: state.mode,
@@ -423,21 +432,12 @@ export function createDecider(cfg) {
     if (judged) return judged
     const a = answerOf(r.answers, 'next', 'choice')
     if (!a?.choice) return null
+    const unsure = (what, p) => ({ op: 'defer', why: whyOf(cfg.model, what, p) }) // not sure enough: the chat model, which has the tools, decides
     const p = Number(a.probabilities?.[a.choice] ?? a.confidence ?? 0)
     const t = offered.find((x) => x.function.name === a.choice)
     if (t) {
-      // a split answer is no evidence: the person is asked which of the two best steps is meant
-      if (p < th.call) {
-        const top = Object.entries(a.probabilities || {})
-          .sort((x, y) => Number(y[1]) - Number(x[1]))
-          .slice(0, 2)
-          .map(([n]) => n)
-        return {
-          op: 'ask',
-          why: whyOf(cfg.model, `unsure between ${top.join(' and ')}`, p),
-          brief: `You are not sure which step is meant (${top.join(' or ')}). Say in one sentence what you think they want and ask which.`,
-        }
-      }
+      // a split answer is no evidence: the chat model decides
+      if (p < th.call) return unsure(`unsure which step: ${twoOf(a)}`, p)
       const args = await extractArgs(t, state.objective, signal)
       // other looking-only tools that need no arguments and are nearly as likely are run in the same cycle, side by side
       const also = readsOnly(a.choice)
@@ -449,6 +449,7 @@ export function createDecider(cfg) {
         : []
       return { op: 'call', name: a.choice, args, also, why: whyOf(cfg.model, a.choice, p) }
     }
+    if (!state.did && p < th.sure && offered.length) return unsure(`unsure whether to answer (${a.choice})`, p)
     return choiceDecision(a.choice, state, whyOf(cfg.model, a.choice, p))
   }
 

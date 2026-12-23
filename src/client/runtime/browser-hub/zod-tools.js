@@ -65,6 +65,22 @@ export const ZOD_TOOLS = [
     ['op'],
   ),
   fn(
+    'models_list',
+    'The models the linked provider offers (its own list), optionally filtered by a word such as "claude" or "free". Use it to answer "what models can I use".',
+    { query: { type: 'string' } },
+  ),
+  fn(
+    'wallpaper_manage',
+    'Wallpapers: op list (optionally a word such as "forest" or "blue", and how many) gives pictures from the library to choose from; op set (with the address of one) puts it on.',
+    {
+      op: { type: 'string', enum: ['list', 'set'] },
+      query: { type: 'string' },
+      count: { type: 'number' },
+      url: { type: 'string' },
+    },
+    ['op'],
+  ),
+  fn(
     'zod_open',
     'Show the person a place in the window: a page (Settings, Routines, Connectors, Usage, Wallpaper), a search, or a chat by id.',
     { page: { type: 'string' }, search: { type: 'string' }, chat: { type: 'string' } },
@@ -228,6 +244,8 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     chat_manage: viaSelf('chat_manage'),
     library_manage: viaSelf('library_manage'),
     zod_open: viaSelf('zod_open'),
+    models_list: viaSelf('models_list'),
+    wallpaper_manage: viaSelf('wallpaper_manage'),
     theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),

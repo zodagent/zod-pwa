@@ -1,7 +1,20 @@
 // One request to the model provider, timed: the first byte and the whole answer are said as a row in the reply when the stream has been read.
 import { secs } from './harness.js'
 
-export function createRequester({ fetchImpl, retryMs, onDone }) {
+/** A busy provider (429) or a hiccup (503) is waited out, up to four times (its own Retry-After, else 1.5 s, 3 s, 6 s, 12 s): a free model is rate limited all the time. */
+async function waitOut(first, again, st, retryMs, show) {
+  let res = first
+  for (let n = 0; (res.status === 429 || res.status === 503) && n < 4 && !st.signal.aborted; n++) {
+    const told = Number(res.headers?.get?.('retry-after')) || 0
+    const wait = Math.min(told > 0 ? told * 1000 : retryMs * 2 ** n, 20000)
+    show(st, `The provider is busy (${res.status}): trying again in ${secs(wait)}`, false, 0, { verb: 'Waiting' })
+    await new Promise((r) => setTimeout(r, wait))
+    res = await again()
+  }
+  return res
+}
+
+export function createRequester({ fetchImpl, retryMs, show }) {
   /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
   return async function requestTurn(
     st,
@@ -30,15 +43,7 @@ export function createRequester({ fetchImpl, retryMs, onDone }) {
         }),
       })
     let res = await post(true)
-    // a busy provider (429) or a hiccup (503) is asked again, twice, before it counts as a failure
-    for (
-      let wait = retryMs;
-      (res.status === 429 || res.status === 503) && wait <= retryMs * 2 && !st.signal.aborted;
-      wait *= 2
-    ) {
-      await new Promise((r) => setTimeout(r, wait))
-      res = await post(true)
-    }
+    res = await waitOut(res, () => post(true), st, retryMs, show)
     let used = tools
     if (!res.ok && tools.length && (res.status === 400 || res.status === 422)) {
       used = [] // this model does not take tools: it answers without them
@@ -56,7 +61,7 @@ export function createRequester({ fetchImpl, retryMs, onDone }) {
     res.zodDone = () => {
       const ms = Date.now() - t0
       st.times?.push({ kind: 'model', ms })
-      onDone(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, {
+      show(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, {
         verb: 'Timed',
         at,
       })

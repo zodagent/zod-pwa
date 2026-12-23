@@ -209,7 +209,7 @@ describe('two voices', () => {
     ])
       expect(DECISION_GUIDE).toContain(word)
   })
-  test('the decision model gets the guide with its next-step question, and only a line of what the writer wrote', async () => {
+  test('the decision model gets the guide with its next-step question, and only the start of what the writer wrote', async () => {
     const seen = []
     const d = createDecider({
       baseUrl: 'https://d.test/v1',
@@ -237,7 +237,7 @@ describe('two voices', () => {
     expect(seen[0].questions.next.instructions).toContain('Zod is a workspace')
     const convo = JSON.parse(seen[0].state).conversation
     expect(convo[0].text.length).toBeLessThanOrEqual(300)
-    expect(convo[1].text.length).toBeLessThanOrEqual(140)
+    expect(convo[1].text.length).toBeLessThanOrEqual(260)
   })
 })
 

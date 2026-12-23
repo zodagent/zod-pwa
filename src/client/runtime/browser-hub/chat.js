@@ -562,7 +562,7 @@ export function createChatRunner({
     emit(runId, { kind: 'done', runId })
   }
 
-  const requestTurn = createRequester({ fetchImpl, retryMs, onDone: (...a) => harness.showDecision(...a) })
+  const requestTurn = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
   const harness = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
   const { converseDecided } = harness
 

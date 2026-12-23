@@ -33,7 +33,8 @@ const SAFE = new Set([
 export function riskOf(name, args = {}) {
   if (SAFE.has(name)) return 'safe'
   // Zod's own tools look or change by what they are asked: reading settings, listing chats and skills, and opening a page change nothing
-  if (name === 'zod_open') return 'safe'
+  if (name === 'zod_open' || name === 'models_list') return 'safe'
+  if (name === 'wallpaper_manage' && (args.op || 'list') === 'list') return 'safe'
   if (
     ['zod_settings', 'chat_manage', 'library_manage'].includes(name) &&
     ['get', 'list'].includes(String(args.op || (name === 'zod_settings' ? 'get' : 'list')))

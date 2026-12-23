@@ -63,10 +63,19 @@ describe('what the decision model is given', () => {
 
 describe('what the judgments turn into', () => {
   const tools = [tool('browser_tabs'), tool('memory_recall')]
-  test('a split answer asks the person instead of acting', async () => {
+  test('a split answer is not acted on: the chat model, which has the tools, decides', async () => {
     const r = await decider(pick('browser_tabs', { browser_tabs: 0.3, memory_recall: 0.28 })).decide(base, tools)
-    expect(r.op).toBe('ask')
-    expect(r.brief).toContain('browser_tabs or memory_recall')
+    expect(r.op).toBe('defer')
+    expect(r.why).toContain('browser_tabs or memory_recall')
+  })
+  test('an unsure answer, with nothing done yet, goes to the chat model rather than being written without tools', async () => {
+    const answer = {
+      ...calm,
+      next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.42, browser_tabs: 0.32 } },
+    }
+    expect((await decider(answer).decide(base, tools)).op).toBe('defer')
+    const sure = { ...calm, next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.9 } } }
+    expect((await decider(sure).decide(base, tools)).op).toBe('answer')
   })
   test('a missing, refused or other-typed answer is no verdict', async () => {
     expect(await decider({ ...calm }).decide(base, tools)).toBeNull()
@@ -224,6 +233,17 @@ describe('the harness in a run', () => {
         .map((e) => e.text)
         .join(''),
     ).toBe('hi there')
+  })
+  test('an unsure decision hands the step to the chat model with the tools, and says so', async () => {
+    const unsure = {
+      ...calm,
+      next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.4, zod_status: 0.3 } },
+    }
+    const r = run({ decide: () => unsure, chat: () => 'plain' })
+    await r.start('list five calming wallpapers')
+    const row = r.events.find((e) => e.kind === 'tool_start' && e.run.name === 'decision')
+    expect(row.run.args.decision).toContain('Not sure, so the chat model decides')
+    expect(r.bodies[0].tools.length).toBeGreaterThan(0) // the chat model was given the tools, not asked to write without them
   })
   test('when the decision model fails, the person is told and the chat model decides', async () => {
     const r = run({ decide: () => new Response('no', { status: 400 }), chat: () => 'plain' })
@@ -449,7 +469,7 @@ describe('the decision model chooses the context', () => {
           answers: { ...calm, next: { type: 'choice', choice: 'browser_tabs', probabilities: { browser_tabs: 0.9 } } },
         }),
     })
-    expect((await strict.decide(base, [tool('browser_tabs')])).op).toBe('ask')
+    expect((await strict.decide(base, [tool('browser_tabs')])).op).toBe('defer')
     const { compressMessages } = await import('../../src/client/runtime/browser-hub/compress.js')
     const msgs = [
       { role: 'system', content: 's' },

@@ -91,7 +91,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** What the steps of this turn returned, to put under the brief of a report: the claim "done" comes with its evidence. */
   const withEvidence = (brief, steps) =>
     steps.length
-      ? `${brief}\nWhat the steps returned (cite it, do not invent more):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
+      ? `${brief}\nWhat the steps returned (use it, do not invent more, and do not quote tool names):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
       : brief
 
   /** One cycle's tool calls, side by side (the looking ones need no approval). Returns the last result. */
@@ -189,6 +189,17 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
       const d = await decideStep(st, decider, state, tools)
       if (!d) return converse(st, provider, messages, tools)
+      if (d.op === 'defer') {
+        showDecision(
+          st,
+          [`Not sure, so the chat model decides this step with the tools: ${d.why}`, d.scores, secs(d.ms)]
+            .filter(Boolean)
+            .join(' · '),
+          true,
+          d.ms,
+        )
+        return converse(st, provider, messages, tools)
+      }
       showDecision(
         st,
         [`${choiceText(d)}${d.why ? `: ${d.why}` : ''}`, d.scores, secs(d.ms)].filter(Boolean).join(' · '),

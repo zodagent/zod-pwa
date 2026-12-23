@@ -20,6 +20,8 @@ function world(settings = {}) {
     getSettings: () => cur,
   })
   const self = createSelf({
+    providerModels: async () => ({ ok: true, models: ['openrouter/free', 'anthropic/claude-x', 'meta/llama-free'] }),
+    wallpapers: async () => ['https://x/forest/a.jpg', 'https://x/forest/b.jpg', 'https://x/city/c.jpg'],
     getSettings: () => cur,
     setSettings: async (p) => {
       cur = { ...cur, ...p }
@@ -141,4 +143,15 @@ test("the window's own chat delete, rename and clear reach the files (they went 
   expect(events.at(-1).patch.chats.some((c) => c.id === 'c9')).toBe(false)
   expect((await hub.handle('POST', '/flow/zod/ui', '', JSON.stringify({ view: 'chat' }))).json.ok).toBe(true)
   expect((await hub.handle('GET', '/flow/llm/window', '', '')).json.window).toBeGreaterThan(0)
+})
+
+test('models: what the provider offers, filtered; wallpapers: a word finds them and one can be set', async () => {
+  const w = world()
+  expect((await w.call('models_list', { query: 'free' }))[1]).toContain('2 of 3 models match "free"')
+  const [, list] = await w.call('wallpaper_manage', { op: 'list', query: 'forest', count: 5 })
+  expect(list.match(/!\[wallpaper/g)).toHaveLength(2)
+  expect(list).not.toContain('city')
+  expect((await w.call('wallpaper_manage', { op: 'set', url: 'not an address' }))[0]).toBe(false)
+  expect((await w.call('wallpaper_manage', { op: 'set', url: 'https://x/forest/a.jpg' }))[0]).toBe(true)
+  expect(w.events.at(-1)).toMatchObject({ action: 'set_wallpaper', params: { url: 'https://x/forest/a.jpg' } })
 })
