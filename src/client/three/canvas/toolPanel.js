@@ -336,7 +336,7 @@ export function toolPanel(list, X, W, c, idp) {
   const RH = 36,
     iw = W - 52,
     maxMs = Math.max(1, ...list.map((r) => Number(r.durationMs) || 0)),
-    anyOpen = !!st.settings.expandSections, // the setting opens every call, not only a script, command or diff
+    anyOpen = st.settings.expandSections !== false, // the setting opens every call, not only a script, command or diff
     rows = list.map((r) => {
       const tv = toolVerb(r),
         okey = `${st.sel}|${idp}${list.indexOf(r)}`,

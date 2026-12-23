@@ -10,7 +10,7 @@ import { toolPanel, toolRunning, toolSummary } from './toolPanel.js'
 function toolsGroupLine(group, X, c, key, idp) {
   const anyRun = group.some(toolRunning),
     nT = group.length,
-    open = st.toolOpen[key] != null ? !!st.toolOpen[key] : !!st.settings.expandSections,
+    open = st.toolOpen[key] != null ? !!st.toolOpen[key] : st.settings.expandSections !== false,
     tl = `${anyRun ? 'Working: ' : ''}${toolSummary(group)}  ·  ${nT} ${nT === 1 ? 'call' : 'calls'}`
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
   text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#8c8a84' })

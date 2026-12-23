@@ -251,7 +251,7 @@ function flow(blocks, c) {
           // open or shut is remembered here, not on the message: the message objects are rebuilt whenever the chat is read again,
           // and a panel that was opened used to close again a few seconds later
           mine = st.stepOpen?.[skey],
-          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : !!st.settings.expandSections, // the tools are folded by default (a click opens them); the setting opens them straight away
+          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : st.settings.expandSections !== false, // the tools are folded by default (a click opens them); the setting opens them straight away
           sid = `${sgid}st`
         icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
         const nT = tl0.length || m.steps.length,
@@ -309,7 +309,7 @@ function flow(blocks, c) {
       // sums the calls; a click opens the whole list (remembered like the other opened panels).
       const many = inline && m.tools.length > 24,
         bigKey = `${sgid0}many`,
-        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : !!st.settings.expandSections) // the summary line opens the whole list when the setting says so; a click still flips it
+        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : st.settings.expandSections !== false) // the summary line opens the whole list when the setting says so; a click still flips it
       let res
       if (inline) {
         const part = full_.slice(0, shown)

@@ -1,7 +1,7 @@
 // The model's thinking, shown in the chat. While it thinks (no words yet) the last few lines are shown under "Thinking"; once it has answered,
 // a quiet "Thought" line opens the whole thing. Quiet on purpose: it is the model's working, not the answer.
 
-import { dirty, H_ } from './appState.js'
+import { dirty, H_, st } from './appState.js'
 import { text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { V } from './shared.js'
@@ -23,7 +23,7 @@ export function thoughtTail(m, X, y) {
 export function thoughtLine(m, X, c) {
   if (!m?.thought) return c
   const id = `th${m.mid || m.ts}`,
-    open = !!m.thoughtOpen
+    open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.expandSections !== false // the setting opens it; a click still flips it
   icon(open ? 'chevD' : 'chevR', X + 8, c, 11, H_(id) ? '#d3d1cb' : '#8c8a84', 1.6)
   text('Thought', X + 24, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, 110, 22, id, () => {

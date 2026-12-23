@@ -90,9 +90,10 @@ export function setSchema() {
       desc: 'How the work of a reply is shown in the chat.',
       rows: [
         tg(
-          'Expand tool sections',
-          'Open the tool list of a reply, and the line that sums a long working session, instead of folded; a click still folds or opens one.',
+          'Show tool calls and thinking open',
+          'Open every step of a reply (the decisions, each tool call with what it returned, and the model’s thinking) instead of folded; a click still folds or opens one.',
           'expandSections',
+          true,
         ),
       ],
     },
