@@ -290,6 +290,7 @@ if (LIVE) {
       if (e.action === 'open_page' && e.params?.page) G.goPage(e.params.page)
       else if (e.action === 'open_search') G.openSearch(String(e.params?.q || ''))
       else if (e.action === 'open_run' && e.params?.runId) select(e.params.runId)
+      else if (e.action === 'make_theme' && e.params?.phrase) void G.makeTheme(String(e.params.phrase))
     }
     if (e.kind === 'ui_command' && e.action === 'todos' && e.runId) {
       G.WS.tt[e.runId] = 0

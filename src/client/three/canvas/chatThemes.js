@@ -232,3 +232,16 @@ function themes(_b, X, c, width) {
 }
 
 G.viewBlocks['zod-themes'] = themes
+
+/** The agent asked for a theme from a few words: the decision model makes the colours, as when you type them in the theme panel. */
+G.makeTheme = async (phrase) => {
+  const j = await G.askColours(phrase, '')
+  const p = j?.ok ? G.themeFromColors?.(phrase, { ...j, q: phrase }, []) : null
+  note(
+    p ? 'success' : 'danger',
+    p
+      ? `I made a ${p.mode} theme from “${phrase}” and switched it on.`
+      : `I could not make a theme from “${phrase}”${j?.error ? `: ${j.error}` : ''}.`,
+  )
+  dirty()
+}

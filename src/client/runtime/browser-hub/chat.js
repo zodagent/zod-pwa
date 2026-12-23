@@ -8,11 +8,12 @@ import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS,
 import { createAgents } from './agents.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
-import { createHarness } from './harness.js'
+import { createHarness, secs } from './harness.js'
 import { createLibrary } from './library.js'
 import { finishedNote, headline } from './notifications.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
+import { createRequester } from './requester.js'
 import { readTurn, whyFailed } from './stream.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
@@ -217,6 +218,7 @@ export function createChatRunner({
           st: ctx,
           tools: ctx.tools,
           setSettings: agent?.setSettings,
+          ui: (action, params) => emit(runId, { kind: 'ui_command', runId, action, params }),
           write: ({ style }) => llmWrite(ctx, style),
           spawn: ({ task }) => agents.spawn({ task }, ctx.settings),
           agents: async () => [true, JSON.stringify(await agents.list())],
@@ -270,6 +272,7 @@ export function createChatRunner({
       .map((m) => ({ role: m.role, content: String(m.text) }))
 
   async function execute(runId, prompt, extra, ctl) {
+    const began = Date.now()
     const run = await load(runId, prompt)
     const settings = {
       ...getSettings(),
@@ -316,6 +319,7 @@ export function createChatRunner({
     )
     st.messages = messages
     await respond(st, run, st.provider, messages, tools, decider)
+    totalRow(st, began)
     const done = extra?.sub ? null : finishedNote(run, prompt, runId)
     if (done) await notes?.add(done).catch(() => {})
     return finish(runId, run)
@@ -435,6 +439,7 @@ export function createChatRunner({
       text: '',
       started: false,
       toolRuns: [],
+      times: [], // every model request: { kind: 'decision' | 'model', ms }
       start() {
         if (st.started) return
         st.started = true
@@ -453,49 +458,6 @@ export function createChatRunner({
     model,
     ...(st.toolRuns.length ? { toolRuns: st.toolRuns } : {}),
   })
-
-  /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
-  async function requestTurn(st, { base, model, key }, messages, tools, toolChoice = null) {
-    const post = (withTools) =>
-      fetchImpl(`${base}/chat/completions`, {
-        method: 'POST',
-        signal: st.signal,
-        headers: {
-          'content-type': 'application/json',
-          ...(key ? { authorization: `Bearer ${key}` } : {}),
-          'x-title': 'Zod',
-        },
-        body: JSON.stringify({
-          model,
-          stream: true,
-          messages,
-          ...(withTools && tools.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
-        }),
-      })
-    let res = await post(true)
-    // a busy provider (429) or a hiccup (503) is asked again, twice, before it counts as a failure
-    for (
-      let wait = retryMs;
-      (res.status === 429 || res.status === 503) && wait <= retryMs * 2 && !st.signal.aborted;
-      wait *= 2
-    ) {
-      await new Promise((r) => setTimeout(r, wait))
-      res = await post(true)
-    }
-    let used = tools
-    if (!res.ok && tools.length && (res.status === 400 || res.status === 422)) {
-      used = [] // this model does not take tools: it answers without them
-      res = await post(false)
-    }
-    if (!res.ok) {
-      let said = ''
-      try {
-        said = (await res.json())?.error?.message || ''
-      } catch {}
-      throw new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`)
-    }
-    return { res, tools: used }
-  }
 
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
   async function converse(st, provider, messages, tools) {
@@ -520,6 +482,10 @@ export function createChatRunner({
       })
       if (!turn.calls.length) break
       const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
+      harness.showDecision(
+        st,
+        `Chose ${calls.map((c) => c.name).join(', ')} (no decision model: the chat model chooses the step)`,
+      )
       messages.push({
         role: 'assistant',
         content: turn.text || null,
@@ -555,11 +521,28 @@ export function createChatRunner({
     })
   }
 
+  /** The whole turn's time and where it went, when more than one request was made. */
+  function totalRow(st, began) {
+    if (st.times.length < 2) return
+    const part = (kind) => st.times.filter((t) => t.kind === kind)
+    const sum = (l) => l.reduce((a, t) => a + t.ms, 0)
+    const [d, m] = [part('decision'), part('model')]
+    const said = [
+      d.length ? `${d.length} decision${d.length > 1 ? 's' : ''} ${secs(sum(d))}` : '',
+      m.length ? `${m.length} chat model request${m.length > 1 ? 's' : ''} ${secs(sum(m))}` : '',
+    ].filter(Boolean)
+    harness.showDecision(
+      st,
+      `The whole reply took ${secs(Date.now() - began)}: ${said.join(', ')}, the rest tools and waiting`,
+    )
+  }
+
   async function finish(runId, run) {
     await save(run)
     emit(runId, { kind: 'done', runId })
   }
 
+  const requestTurn = createRequester({ fetchImpl, retryMs, onDone: (...a) => harness.showDecision(...a) })
   const harness = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
   const { converseDecided } = harness
 

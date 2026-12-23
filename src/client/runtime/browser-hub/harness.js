@@ -6,6 +6,7 @@ import { readTurn } from './stream.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 const MAX_STEPS = 12
+export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
 /** The chat as plain text, so a provider that rejects tool calls without a tool list still takes it when words are asked for. */
 export function flatten(messages) {
@@ -23,19 +24,20 @@ export function flatten(messages) {
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
-  function showDecision(st, text, ok = true) {
+  function showDecision(st, text, ok = true, ms = 0) {
     const id = rid('d')
     const run = {
       id,
       name: 'decision',
       status: 'running',
+      doing: text,
       args: { decision: text },
       startedAt: Date.now(),
       at: st.text.length,
     }
     st.start()
     emit(st.runId, { kind: 'tool_start', runId: st.runId, mid: st.mid, run })
-    const patch = { status: ok ? 'success' : 'error', result: clip(text, 400), durationMs: 0 }
+    const patch = { status: ok ? 'success' : 'error', result: clip(text, 400), durationMs: ms }
     emit(st.runId, { kind: 'tool_end', runId: st.runId, mid: st.mid, rid: id, patch })
     st.toolRuns.push({ id, name: 'decision', status: patch.status, args: run.args, result: patch.result, at: run.at })
   }
@@ -43,7 +45,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). */
   async function speak(st, provider, messages, brief) {
     const ask = flatten(brief ? [...messages, { role: 'system', content: brief }] : messages)
-    const { res } = await requestTurn(st, provider, ask, [])
+    const { res } = await requestTurn(st, provider, ask, [], null, 'Writing the reply')
     let first = true
     await readTurn(res, {
       onText: (t) => {
@@ -64,7 +66,14 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function writeArgs(st, provider, messages, tool) {
     try {
       const forced = { type: 'function', function: { name: tool.function.name } }
-      const { res } = await requestTurn(st, provider, messages, [tool], forced)
+      const { res } = await requestTurn(
+        st,
+        provider,
+        messages,
+        [tool],
+        forced,
+        `Writing the arguments of ${tool.function.name}`,
+      )
       const turn = await readTurn(res, { onText: () => {}, onThink: () => {} })
       return JSON.parse(turn.calls.find((c) => c.name === tool.function.name)?.args || '{}') || {}
     } catch (e) {
@@ -109,8 +118,10 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The decision model's choice for this cycle; null (and why, to the person) when it gave none. The same step four times in a row is reported, not run again. */
   async function decideStep(st, decider, state, tools) {
     let d = null
+    const t0 = Date.now()
     try {
       d = await decider.decide(state, tools, st.signal, readsOnly(tools))
+      st.times?.push({ kind: 'decision', ms: Date.now() - t0 })
     } catch (e) {
       if (st.signal.aborted) throw e
       showDecision(
@@ -124,6 +135,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       showDecision(st, 'The decision model gave no usable answer: the chat model decides this turn', false)
       return null
     }
+    d.ms = Date.now() - t0
     const h = state.history
     const repeated = h.length >= 4 && h.slice(-4).every((x) => x.gist === h.at(-1).gist)
     if (repeated && d.op === 'call')
@@ -177,7 +189,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
       const d = await decideStep(st, decider, state, tools)
       if (!d) return converse(st, provider, messages, tools)
-      showDecision(st, `${choiceText(d)}: ${d.why || ''}`.trim())
+      showDecision(st, `${choiceText(d)}: ${d.why || ''} (decided in ${secs(d.ms)})`.replace(/: \(/, ' ('), true, d.ms)
       if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
       const calls = await callsOf(st, provider, messages, tools, d, step)
       if (typeof calls === 'string') return speak(st, provider, messages, calls)

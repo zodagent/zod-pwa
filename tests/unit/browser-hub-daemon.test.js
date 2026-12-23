@@ -247,7 +247,9 @@ describe("the chat uses the daemon's tools", () => {
     expect(k).not.toContain('confirm')
     expect(k.indexOf('msg_start')).toBeLessThan(k.indexOf('tool_start'))
     expect(k.indexOf('tool_end')).toBeLessThan(k.indexOf('token'))
-    expect(events.find((e) => e.event.kind === 'tool_end').event.patch).toMatchObject({
+    expect(
+      events.find((e) => e.event.kind === 'tool_end' && !String(e.event.rid).startsWith('d')).event.patch,
+    ).toMatchObject({
       status: 'success',
       result: '[{"id":1,"title":"Zod"}]',
     })
@@ -259,7 +261,10 @@ describe("the chat uses the daemon's tools", () => {
     expect(second.at(-1)).toEqual({ role: 'tool', tool_call_id: 'c1', content: '[{"id":1,"title":"Zod"}]' })
     const chat = fromMarkdown((await hub.handle('GET', '/api/files/chats/r1.md')).text)
     expect(chat.messages.at(-1).text).toBe('You have one tab: Zod.')
-    expect(chat.messages.at(-1).toolRuns[0]).toMatchObject({ name: 'browser_tabs', status: 'success' })
+    expect(chat.messages.at(-1).toolRuns.find((t) => t.name !== 'decision')).toMatchObject({
+      name: 'browser_tabs',
+      status: 'success',
+    })
   })
 
   test('a changing tool asks first: Allow runs it, Deny does not, and the model is told', async () => {
@@ -279,7 +284,9 @@ describe("the chat uses the daemon's tools", () => {
       expect(kinds(events)).toContain('confirm_resolved')
       const back = provider.bodies[1].messages.at(-1).content
       expect(back).toBe(allow ? 'Error: no such file' : 'Error: the person did not allow it')
-      expect(events.find((e) => e.event.kind === 'tool_end').event.patch.status).toBe('error')
+      expect(
+        events.find((e) => e.event.kind === 'tool_end' && !String(e.event.rid).startsWith('d')).event.patch.status,
+      ).toBe('error')
     }
   })
 
@@ -309,7 +316,9 @@ describe("the chat uses the daemon's tools", () => {
     await post(block.hub, '/api/chat', { runId: 'r5', prompt: 'go' })
     await done(block.hub)
     expect(block.daemon.calls.length).toBe(0)
-    expect(block.events.find((e) => e.event.kind === 'tool_end').event.patch.result).toContain('blocked')
+    expect(
+      block.events.find((e) => e.event.kind === 'tool_end' && !String(e.event.rid).startsWith('d')).event.patch.result,
+    ).toContain('blocked')
   })
 
   test('without a paired daemon only Zods own tools (memory) are offered, no daemon ones; a model that refuses tools answers without them; Stop ends a waiting approval', async () => {

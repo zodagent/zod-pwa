@@ -69,5 +69,6 @@ export async function readTurn(res, { onText, onThink }) {
     }
   }
   take(buf.trim())
+  res.zodDone?.() // the request says how long it took (see timing in chat.js)
   return { text, calls: calls.filter((c) => c?.name) }
 }

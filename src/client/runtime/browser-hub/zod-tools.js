@@ -38,11 +38,17 @@ export const ZOD_TOOLS = [
   ),
   fn(
     'zod_set',
-    'Change one Zod setting: the theme, sound effects, or how the agent works (ask first, auto, plan).',
+    'Change one Zod setting: dark/light/auto, sound effects, or how the agent works (ask first, auto, plan). For any other look (a colour, "sea green", a mood) use theme_make.',
     {
       setting: { type: 'string', enum: Object.keys(SETTINGS) },
     },
     ['setting'],
+  ),
+  fn(
+    'theme_make',
+    'Make a new colour theme from a few words (a colour, a mood, a place: "sea green", "sunset") and switch it on. The decision model picks the colours.',
+    { phrase: { type: 'string', description: 'The look, in a few words.' } },
+    ['phrase'],
   ),
   fn(
     'llm_write',
@@ -192,11 +198,24 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     await ctx.setSettings(patch)
     return [true, `set ${setting}`]
   }
+  const makeTheme = async ({ phrase }, ctx) => {
+    const q = String(phrase || '')
+      .trim()
+      .slice(0, 120)
+    if (!q) return [false, 'say the look in a few words']
+    if (!ctx.ui) return [false, 'themes are made in the window, and no window is open']
+    ctx.ui('make_theme', { phrase: q })
+    return [
+      true,
+      `asked the window to make a "${q}" theme (it needs the decision model; the window says if it could not)`,
+    ]
+  }
   const need = (what, fnName) => async (a, ctx) =>
     ctx[fnName] ? ctx[fnName](a) : [false, `${what} is not available here`]
   const table = {
     tools_search: search,
     zod_set: setting,
+    theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),
     agent_list: need('background agents', 'agents'),
