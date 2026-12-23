@@ -5,7 +5,7 @@ import { fromMarkdown } from '../../../shared/chat-markdown.js'
 const MAX_RUNNING = 3
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 
-/** @param {{ files: any, running: (id: string) => boolean, start: (id: string, prompt: string, extra?: { persona?: string, only?: string[] | null }) => void }} o */
+/** @param {{ files: any, running: (id: string) => boolean, start: (id: string, prompt: string, extra?: { persona?: string, only?: string[] | null, folder?: string }) => void }} o */
 export function createAgents({ files, running, start }) {
   const ids = async () =>
     (await files.list('chats'))
