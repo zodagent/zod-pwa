@@ -233,20 +233,31 @@ export const projById = (id) => projectsAll().find((x) => x.id === id)
 export const projOfConv = (c) =>
   (c &&
     (st.projOf[c.id] ||
+      (c.fresh && (st.proj || folderProjectId())) || // a new chat nothing was sent to yet sits in the folder that is chosen
       (c.parent && st.projOf[c.parent]) ||
       (c.project && (st.projects.find((p) => p.name === c.project)?.id || `a:${c.project}`)))) ||
   ''
 
-/** The project of the folder chosen in Settings (found by its path or its name, auto ones too); one is made when there is none yet. '' with no folder chosen. */
-export function folderProject() {
-  const wf = String(st.settings.workFolder || '')
+const wfTrim = () =>
+  String(st.settings.workFolder || '')
     .trim()
     .replace(/[\\/]+$/, '')
-  if (!wf) return ''
-  const found = projectsAll().find(
-    (p) => (p.folder && p.folder.replace(/[\\/]+$/, '') === wf) || p.name === projBase(wf),
+/** The id of the project of the folder chosen in Settings (found by path or name, auto ones too), or ''. Changes nothing. */
+const folderProjectId = () => {
+  const wf = wfTrim()
+  return (
+    (wf &&
+      projectsAll().find((p) => (p.folder && p.folder.replace(/[\\/]+$/, '') === wf) || p.name === projBase(wf))?.id) ||
+    ''
   )
-  if (found) return found.id
+}
+
+/** The same, and a project is made when the folder has none yet. '' with no folder chosen. */
+export function folderProject() {
+  const wf = wfTrim()
+  if (!wf) return ''
+  const found = folderProjectId()
+  if (found) return found
   const p = { id: `p${Date.now().toString(36)}`, name: projBase(wf), folder: wf }
   st.projects.push(p)
   return p.id

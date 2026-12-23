@@ -573,6 +573,7 @@ export async function liveSend(id, text, replaceMsg) {
   try {
     const fl = V.LIVE_FILES
     V.LIVE_FILES = []
+    if (!st.projOf[id] && projOfConv(conv(id))) st.projOf[id] = projOfConv(conv(id)) // a chat sent from keeps its folder for good
     res = await LIVE.send(id, text, { ...(fl.length ? { files: fl } : {}), folder: folderNow(id), ...G.panelExtra?.() })
   } catch (_e) {
     res = { ok: false, error: 'Zod could not reach its server.' }
