@@ -363,7 +363,8 @@ export function toolPanel(list, X, W, c, idp) {
       } else if (open) {
         if (tv.kind === 'edit') diff = diffOf(a, iw - 12, lim)
         if (cmd) inLines = monoLines(`$ ${cmd}`, iw - 12, 14, lim)
-        else if (!diff) inKv = kvLayout(a, iw - 12, 'No input', lim)
+        else if (!diff)
+          inKv = tv.kind === 'decision' ? { h: -18, rows: [], kw: 0 } : kvLayout(a, iw - 12, 'No input', lim) // a decision's one line is its text: no table of its fields
         const raw = bad ? r.detail || r.error || r.result || 'The call failed.' : run ? '' : r.result,
           parsed = parseJson(raw)
         if (cmd && !run && parsed && typeof parsed.output === 'string') {
