@@ -1,6 +1,6 @@
 {
   "name": "zod",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "Zod: a local-first agent workspace that runs in your browser, with no server. A static PWA on GitHub Pages.",
   "homepage": "https://zodagent.github.io/zod-pwa/",

@@ -186,6 +186,7 @@ export function createChatRunner({
       return ['deny', 'a background agent only looks: say what you would change instead']
     const perm = permissionFor(risk, st.settings)
     if (perm !== 'allow') return [perm, flagged]
+    if (st.settings.yolo) return ['allow', ''] // runs on its own: no rule and no second check asks (they ask in Ask mode)
     if (flagged) return ['ask', flagged]
     const warn = risk === 'change' && st.decider ? await doubt(st, call, args) : ''
     return warn ? ['ask', warn] : ['allow', '']
@@ -285,8 +286,7 @@ export function createChatRunner({
   async function execute(runId, prompt, extra, ctl) {
     const began = Date.now()
     const run = await load(runId, prompt)
-    // the chat file says which folder it belongs to, so it is in that folder in any window (and after a restart), not only in this window's own list
-    if (extra?.folder && !extra.sub) Object.assign(run, folderMeta(extra.folder))
+    if (extra?.folder && !extra.sub) Object.assign(run, folderMeta(extra.folder)) // the chat file records its folder: it stays there in any window
     const settings = {
       ...getSettings(),
       ...(extra?.model ? { llmModel: extra.model } : {}),

@@ -247,34 +247,37 @@ describe('the harness in a run', () => {
     expect(last.messages.some((m) => m.role === 'tool' || m.tool_calls)).toBe(false)
     expect(last.messages.some((m) => String(m.content).includes('[a tool returned]'))).toBe(true)
   })
-  test('in Auto mode a change the decision model doubts still asks the person', async () => {
-    let n = 0
-    const r = run({
-      settings: { yolo: true },
-      decide: (b) => {
-        if (b.questions.safe)
-          return {
-            safe: { type: 'noul', noul: 0.05 },
-            risk: { type: 'choice', choice: 'low', probabilities: { low: 1, medium: 0, high: 0 } },
-            on_task: yes,
-          }
-        return ++n === 1
-          ? { ...calm, next: { type: 'choice', choice: 'memory_remember', probabilities: { memory_remember: 0.9 } } }
-          : finish
-      },
-      chat: (b) => (b.tools ? '{"name":"x","note":"y"}' : 'done'),
+  // a change the decision model doubts: asks the person when changes are allowed without a prompt (Ask mode, permission "allow"), never in Auto ("runs on its own")
+  for (const [mode, settings, asks] of [
+    ['when changes are allowed by Settings it still asks the person', { permAsk: 'allow' }, true],
+    ['Auto asks nothing, however doubtful the decision model is', { yolo: true }, false],
+  ])
+    test(`a change the decision model doubts: ${mode}`, async () => {
+      let n = 0
+      const r = run({
+        settings,
+        decide: (b) => {
+          if (b.questions.safe)
+            return {
+              safe: { type: 'noul', noul: 0.05 },
+              risk: { type: 'choice', choice: 'low', probabilities: { low: 1, medium: 0, high: 0 } },
+              on_task: yes,
+            }
+          return ++n === 1
+            ? { ...calm, next: { type: 'choice', choice: 'memory_remember', probabilities: { memory_remember: 0.9 } } }
+            : finish
+        },
+        chat: (b) => (b.tools ? '{"name":"x","note":"y"}' : 'done'),
+      })
+      const p = r.start('remember that I like tea')
+      for (let i = 0; i < 100 && !r.events.some((e) => e.kind === 'confirm'); i++)
+        await new Promise((x) => setTimeout(x, 10))
+      const asked = r.events.find((e) => e.kind === 'confirm')
+      r.hub.runner.stop('h1')
+      await p
+      expect(!!asked).toBe(asks)
+      if (asks) expect(asked.text).toContain('decision model')
     })
-    // memory_remember's arguments need the chat model: give it as a forced tool call
-    const original = r.hub.handle
-    expect(typeof original).toBe('function')
-    const p = r.start('remember that I like tea')
-    for (let i = 0; i < 100 && !r.events.some((e) => e.kind === 'confirm'); i++)
-      await new Promise((x) => setTimeout(x, 10))
-    const asked = r.events.find((e) => e.kind === 'confirm')
-    r.hub.runner.stop('h1')
-    await p
-    expect(asked?.text ?? '').toContain('decision model')
-  })
 })
 
 describe('the journal and the window', () => {
