@@ -8,6 +8,7 @@ import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
 import { createFolders } from './folders.js'
 import { createI18n } from './i18n.js'
+import { createLibrary as createSkills } from './library.js'
 import { createMake } from './make.js'
 import { createCompleter, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
@@ -96,6 +97,7 @@ export function createBrowserHub({
       emit('', { kind: 'state_patch', patch: { settings: settingsCache } })
     },
   })
+  const skills = createSkills({ files, link, getSettings: () => settingsCache })
   const connectors = createConnectors({ link })
   const status = createStatus({
     link,
@@ -330,6 +332,9 @@ export function createBrowserHub({
         return json({ ok: true, ...(await updater.check()) })
       case '/api/updater/apply':
         return json(await updater.apply())
+      case '/api/mentions':
+        await refresh()
+        return json({ ok: true, items: await skills.mentions(new URLSearchParams(search).get('q') || '') })
       case '/api/backup':
       case '/api/backup/run':
       case '/api/backup/restore':

@@ -7,6 +7,7 @@ import { COPIED_GREEN, justCopied } from './copyFeedback.js'
 import { disc, font, midY, mw, noteText, plane, rect, text } from './drawPrimitives.js'
 import { DATA, hit, I, icon } from './hitRegions.js'
 import { codeSegs, mdBlocks } from './markdownParser.js'
+import { mentionItems } from './mentions.js'
 import { composerHint } from './msgNotch.js'
 import { pickBackdrop, pickRows, takeSugg } from './pickEngine.js'
 import { AN, anim, MONO, SANS, store, T } from './renderCore.js'
@@ -260,15 +261,12 @@ export function composerSugg() {
       ...(st.projects || []).map((p) => [p.name, 'folder']),
       ...V.convs.filter((c) => !c.fresh && !c.panelKind).map((c) => [c.title, 'chat']),
     ]
-  return kinds
-    .filter(([t]) => t?.toLowerCase().includes(q))
-    .slice(0, 7)
-    .map(([t, kind]) => ({
-      k: 'ment',
-      a: `@${t}`,
-      b: kind,
-      ins: `${v.slice(0, v.length - m[2].length - 1)}@[${t}] `,
-    }))
+  const head = v.slice(0, v.length - m[2].length - 1),
+    one = (t, kind) => ({ k: 'ment', a: `@${t}`, b: kind, ins: `${head}@[${t}] ` })
+  return [
+    ...mentionItems(q).map((i) => one(i.name, i.hint ? `${i.kind} · ${i.hint}` : i.kind)), // skills, agents, files (fuzzy)
+    ...kinds.filter(([t]) => t?.toLowerCase().includes(q)).map(([t, kind]) => one(t, kind)),
+  ].slice(0, 9)
 }
 
 const POCKET = '#1d1c1b'

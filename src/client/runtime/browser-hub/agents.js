@@ -5,7 +5,7 @@ import { fromMarkdown } from '../../../shared/chat-markdown.js'
 const MAX_RUNNING = 3
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 
-/** @param {{ files: any, running: (id: string) => boolean, start: (id: string, prompt: string) => void }} o */
+/** @param {{ files: any, running: (id: string) => boolean, start: (id: string, prompt: string, extra?: { persona?: string, only?: string[] | null }) => void }} o */
 export function createAgents({ files, running, start }) {
   const ids = async () =>
     (await files.list('chats'))
@@ -22,7 +22,7 @@ export function createAgents({ files, running, start }) {
     [...(run?.messages || [])].reverse().find((m) => m.role === 'assistant' && String(m.text || '').trim())?.text || ''
 
   /** [ok, words]: starts one (at most three at a time; an agent cannot start another). */
-  async function spawn({ task }, settings) {
+  async function spawn({ task, persona = '', only = null }, settings) {
     const text = String(task || '').trim()
     if (!text) return [false, 'say what the agent should do']
     if (settings.subAgent) return [false, 'a background agent cannot start another']
@@ -30,7 +30,7 @@ export function createAgents({ files, running, start }) {
     if (live >= MAX_RUNNING)
       return [false, `${MAX_RUNNING} background agents are already working: read one with agent_result first`]
     const id = `agent-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-    start(id, `Background task (look only, change nothing): ${text}`)
+    start(id, `Background task (look only, change nothing): ${text}`, { persona, only })
     return [true, `started ${id}. It works in the background and only looks. Read what it finds with agent_result.`]
   }
 

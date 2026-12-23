@@ -22,6 +22,7 @@ const SAFE = new Set([
   'web_search',
   'memory_recall',
   'tools_search',
+  'skill_use',
   'llm_write',
   'agent_list',
   'agent_result',

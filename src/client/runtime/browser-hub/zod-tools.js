@@ -87,7 +87,43 @@ export const ZOD_TOOLS = [
     ['query'],
   ),
 ]
-const NAMES = new Set(ZOD_TOOLS.map((t) => t.function.name))
+// skill_use and agent_run are built per run (their choices are the skills and agents that exist): see toolsFor
+const NAMES = new Set([...ZOD_TOOLS.map((t) => t.function.name), 'skill_use', 'agent_run'])
+
+/** The two tools whose choices are the person's own skills and agents. */
+export function libraryTools(skills, agents) {
+  const out = []
+  if (skills.length)
+    out.push(
+      fn(
+        'skill_use',
+        'Load one of the skills (a saved set of instructions) before writing: ' +
+          skills
+            .map((s) => `${s.name}: ${s.description}`)
+            .join('; ')
+            .slice(0, 600),
+        { skill: { type: 'string', enum: skills.map((s) => s.name) } },
+        ['skill'],
+      ),
+    )
+  if (agents.length)
+    out.push(
+      fn(
+        'agent_run',
+        'Give a task to one of your agents (a role with its own instructions and tools) to work on in the background: ' +
+          agents
+            .map((a) => `${a.name}: ${a.description}`)
+            .join('; ')
+            .slice(0, 600),
+        {
+          agent: { type: 'string', enum: agents.map((a) => a.name) },
+          task: { type: 'string', description: 'What it should find out or work out.' },
+        },
+        ['agent', 'task'],
+      ),
+    )
+  return out
+}
 export const isZodTool = (name) => NAMES.has(name)
 /** Tools that only read. */
 export const ZOD_SAFE = new Set([
@@ -165,6 +201,8 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     agent_spawn: need('background agents', 'spawn'),
     agent_list: need('background agents', 'agents'),
     agent_result: need('background agents', 'agentResult'),
+    skill_use: need('skills', 'skill'),
+    agent_run: need('agents', 'runAgent'),
     zod_status: zodStatus,
     memory_remember: remember,
     memory_recall: recall,

@@ -9,12 +9,14 @@ import { createAgents } from './agents.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
 import { createHarness } from './harness.js'
+import { createLibrary } from './library.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { readTurn, whyFailed } from './stream.js'
-import { createZodTools, isZodTool, ZOD_TOOLS } from './zod-tools.js'
+import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
 const MAX_STEPS = 12
+const ROLE_KEEPS = new Set(['zod_status', 'memory_recall', 'chats_search', 'tools_search', 'llm_write', 'skill_use'])
 const SUB_BLOCKED = new Set(['agent_spawn', 'zod_set', 'memory_remember', 'memory_forget'])
 const RESULT_KEEP = 12000
 
@@ -40,10 +42,12 @@ export function createChatRunner({
   retryMs = 1500,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
+  const noLink = { paired: () => false, call: async () => ({ ok: false, text: 'no daemon' }) }
+  const library = createLibrary({ files, link: agent?.link || noLink, getSettings })
   const agents = createAgents({
     files,
     running: (id) => active.has(id),
-    start: (id, prompt) => startRun(id, prompt, { sub: true }),
+    start: (id, prompt, extra) => startRun(id, prompt, { sub: true, ...extra }),
   })
   /** One line per step in journal/<chat>.md, so a later turn (and the decision model) knows what was already tried. Writes to one chat queue up, so parallel steps lose no line. */
   const queue = new Map()
@@ -203,6 +207,13 @@ export function createChatRunner({
           spawn: ({ task }) => agents.spawn({ task }, ctx.settings),
           agents: async () => [true, JSON.stringify(await agents.list())],
           agentResult: ({ id }) => agents.result({ id }),
+          skill: ({ skill }) => library.skill(skill),
+          runAgent: async ({ agent: name, task }) => {
+            const a = await library.agentOf(name)
+            return a
+              ? agents.spawn({ task, persona: a.body, only: a.tools }, ctx.settings)
+              : [false, `no agent called "${name}"`]
+          },
         })
         return end(ok, words)
       }
@@ -219,20 +230,26 @@ export function createChatRunner({
   }
 
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
-  async function toolsFor(settings) {
+  async function toolsFor(settings, only = null) {
     if (settings.planMode) return []
     const own = settings.subAgent ? ZOD_TOOLS.filter((t) => !SUB_BLOCKED.has(t.function.name)) : ZOD_TOOLS // a background agent only looks
-    if (!agent?.link.paired()) return own
-    const mcp = await agent.link.tools()
-    return mcp.length ? [...openAiTools(mcp), ...(settings.subAgent ? [] : ROUTINE_TOOLS), ...own] : own
+    const mine = libraryTools(await library.skills(), settings.subAgent ? [] : await library.agents()) // skill_use and agent_run, with the person's own choices
+    const base = [...own, ...mine]
+    let tools = base
+    if (agent?.link.paired()) {
+      const mcp = await agent.link.tools()
+      if (mcp.length) tools = [...openAiTools(mcp), ...(settings.subAgent ? [] : ROUTINE_TOOLS), ...base]
+    }
+    // an agent role (mentioned, or started) works with only the tools its file lists, plus Zod's own reading tools
+    return only ? tools.filter((t) => only.includes(t.function.name) || ROLE_KEEPS.has(t.function.name)) : tools
   }
-  const systemFor = (settings, harness) =>
+  const systemFor = (settings, harness, persona = '') =>
     chatPrompt({
       harness: !!harness,
       paired: !!agent?.link.paired(),
       planMode: settings.planMode,
       subAgent: settings.subAgent,
-    })
+    }) + (persona ? `\n\nYour role in this chat:\n${persona}` : '')
   const historyOf = (run) =>
     run.messages
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim() && !m.error)
@@ -267,14 +284,20 @@ export function createChatRunner({
       return finish(runId, run)
     }
 
-    const tools = await toolsFor(settings)
+    // what the message points at with @: skills and files become text for the model, an agent becomes the role this turn is answered in
+    const mentioned = await library.expand(prompt)
+    const persona = extra?.persona || mentioned.persona
+    const tools = await toolsFor(settings, extra?.only ?? mentioned.only)
     const decider = tools.length ? deciderFor(settings) : null
     const st = newState(runId, ctl, settings)
     st.tools = tools
     st.provider = { base, model, key }
+    const talk = historyOf(run)
+    if (mentioned.context && talk.at(-1)?.role === 'user')
+      talk.at(-1).content = `${talk.at(-1).content}\n\n${mentioned.context}`
     const messages = await contextFor(
       st,
-      [{ role: 'system', content: systemFor(settings, decider) }, ...historyOf(run)],
+      [{ role: 'system', content: systemFor(settings, decider, persona) }, ...talk],
       decider,
     )
     st.messages = messages
