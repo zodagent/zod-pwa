@@ -59,3 +59,12 @@ export function scopeCall(name, args, folder) {
   }
   return { args: next }
 }
+
+/** What a chat file records of its folder: the path and the project's name (its last part), so the chat is in that folder in any window. */
+export const folderMeta = (folder) => ({
+  folder,
+  project: String(folder)
+    .replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop(),
+})

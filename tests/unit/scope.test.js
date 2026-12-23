@@ -27,3 +27,28 @@ test('commands start in the folder, a folder written from home keeps its form, n
   expect(inside('C:\\Users\\me\\Docs', 'a').path).toBe('C:\\Users\\me\\Docs\\a')
   expect(scopeCall('fs_list', { path: '/' }, '').args).toEqual({ path: '/' })
 })
+
+import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
+import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
+import { fromMarkdown } from '../../src/shared/chat-markdown.js'
+
+test('a chat sent with a folder is saved with that folder and its project name', async () => {
+  const files = createFileStore(memoryAdapter())
+  const hub = createBrowserHub({ files, fetchImpl: async () => new Response('data: [DONE]\n\n') })
+  await hub.handle(
+    'POST',
+    '/api/state',
+    '',
+    JSON.stringify({ settings: { llmBaseUrl: 'https://p.test/v1', llmModel: 'm', llmApiKey: 'k-key-key-key-key' } }),
+  )
+  await hub.handle(
+    'POST',
+    '/api/chat',
+    '',
+    JSON.stringify({ runId: 'c1', prompt: 'hi', folder: '/home/rana/Documents' }),
+  )
+  await new Promise((r) => setTimeout(r, 200))
+  const run = fromMarkdown((await files.read('chats/c1.md')) || '')
+  expect(run.folder).toBe('/home/rana/Documents')
+  expect(run.project).toBe('Documents')
+})

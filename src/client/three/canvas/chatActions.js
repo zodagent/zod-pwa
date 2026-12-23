@@ -31,7 +31,9 @@ export function startChat() {
     0,
     { id, title: 'New chat', g: 1, fresh: true },
   )
-  if (st.proj) st.projOf[id] = st.proj
+  // a new chat starts in the folder that is selected: the one in use, else the project of the folder chosen in Settings
+  const into = st.proj || st.projects.find((p) => p.folder && p.folder === st.settings.workFolder)?.id
+  if (into) st.projOf[id] = into
   st.searching = false
   st.search = ''
   st.sideSc = 0

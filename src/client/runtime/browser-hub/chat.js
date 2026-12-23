@@ -14,7 +14,7 @@ import { finishedNote, headline } from './notifications.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { createRequester } from './requester.js'
-import { scopeCall } from './scope.js'
+import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
@@ -285,6 +285,8 @@ export function createChatRunner({
   async function execute(runId, prompt, extra, ctl) {
     const began = Date.now()
     const run = await load(runId, prompt)
+    // the chat file says which folder it belongs to, so it is in that folder in any window (and after a restart), not only in this window's own list
+    if (extra?.folder && !extra.sub) Object.assign(run, folderMeta(extra.folder))
     const settings = {
       ...getSettings(),
       ...(extra?.model ? { llmModel: extra.model } : {}),
