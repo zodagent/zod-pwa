@@ -17,11 +17,14 @@ const TOOLS_PLAIN =
 
 /**
  * The system text for the chat model.
- * @param {{ harness: boolean, paired: boolean, planMode?: boolean, subAgent?: boolean }} o  harness: a decision model chooses the steps
+ * @param {{ harness: boolean, paired: boolean, planMode?: boolean, subAgent?: boolean, folder?: string }} o  harness: a decision model chooses the steps
  */
-export function chatPrompt({ harness, paired, planMode = false, subAgent = false }) {
-  if (harness) return WHO + WRITING + (subAgent ? LOOKING : '')
-  return WHO + (paired ? TOOLS_PLAIN : TOOLS_ALONE) + (planMode ? PLAN : '') + (subAgent ? LOOKING : '')
+export function chatPrompt({ harness, paired, planMode = false, subAgent = false, folder = '' }) {
+  const where = folder
+    ? ` This chat works in the folder ${folder}: the file tools see only that folder (a relative path starts there, a listing with no path is that folder) and commands start there. Never go outside it.`
+    : ''
+  if (harness) return WHO + WRITING + where + (subAgent ? LOOKING : '')
+  return WHO + (paired ? TOOLS_PLAIN : TOOLS_ALONE) + where + (planMode ? PLAN : '') + (subAgent ? LOOKING : '')
 }
 
 /**

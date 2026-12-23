@@ -237,6 +237,10 @@ export const projOfConv = (c) =>
       (c.project && (st.projects.find((p) => p.name === c.project)?.id || `a:${c.project}`)))) ||
   ''
 
+/** The folder a chat works in: its project's folder, else the one chosen in Settings. */
+export const folderNow = (id = st.sel) =>
+  projById(projOfConv(conv(id)) || st.proj)?.folder || st.settings.workFolder || ''
+
 export function projUse(p) {
   st.proj = p ? p.id : ''
   if (p) {

@@ -8,7 +8,7 @@ import {
   runsFromHistory,
   serverSettings,
 } from '../zodLive.js'
-import { conv, dirty, msgsOf, projMove, projOfConv, projRemove, projUse, select, st } from './appState.js'
+import { conv, dirty, folderNow, msgsOf, projMove, projOfConv, projRemove, projUse, select, st } from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { recentAnchor } from './drawPrimitives.js'
@@ -559,7 +559,7 @@ export async function liveSend(id, text, replaceMsg) {
   try {
     const fl = V.LIVE_FILES
     V.LIVE_FILES = []
-    res = await LIVE.send(id, text, { ...(fl.length ? { files: fl } : {}), ...G.panelExtra?.() })
+    res = await LIVE.send(id, text, { ...(fl.length ? { files: fl } : {}), folder: folderNow(id), ...G.panelExtra?.() })
   } catch (_e) {
     res = { ok: false, error: 'Zod could not reach its server.' }
   }

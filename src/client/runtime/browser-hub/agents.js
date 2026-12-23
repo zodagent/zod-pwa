@@ -30,7 +30,11 @@ export function createAgents({ files, running, start }) {
     if (live >= MAX_RUNNING)
       return [false, `${MAX_RUNNING} background agents are already working: read one with agent_result first`]
     const id = `agent-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-    start(id, `Background task (look only, change nothing): ${text}`, { persona, only })
+    start(id, `Background task (look only, change nothing): ${text}`, {
+      persona,
+      only,
+      folder: settings.workFolder || '',
+    })
     return [true, `started ${id}. It works in the background and only looks. Read what it finds with agent_result.`]
   }
 

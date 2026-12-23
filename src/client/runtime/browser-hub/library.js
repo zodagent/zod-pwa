@@ -85,8 +85,8 @@ export function createLibrary({ files, link, getSettings }) {
   }
 
   /** The files of the work folder (relative paths), from the daemon, kept for a minute. */
-  async function folderFiles() {
-    const folder = String(getSettings().workFolder || '').trim()
+  async function folderFiles(given) {
+    const folder = String(given ?? getSettings().workFolder ?? '').trim()
     if (!folder || !link.paired()) return []
     if (cache.folder === folder && Date.now() - cache.at < 60000) return cache.list
     const r = await link.call('fs_list', { path: folder, depth: 4 })
@@ -107,8 +107,8 @@ export function createLibrary({ files, link, getSettings }) {
   }
 
   /** What @ offers for what is typed: skills and agents by name and description, files by path, best first. */
-  async function mentions(q) {
-    const [skills, agents, fl] = await Promise.all([all('skills'), all('agents'), folderFiles()])
+  async function mentions(q, folder) {
+    const [skills, agents, fl] = await Promise.all([all('skills'), all('agents'), folderFiles(folder)])
     const named = [
       ...skills.map((s) => ({ kind: 'skill', name: s.name, hint: s.description })),
       ...agents.map((a) => ({ kind: 'agent', name: a.name, hint: a.description })),
@@ -122,10 +122,10 @@ export function createLibrary({ files, link, getSettings }) {
    * The @[name] mentions of a message, resolved: skills and files become text to give the model, an agent becomes a role and the tools it may use.
    * @returns {Promise<{ context: string, persona: string, only: string[] | null }>}
    */
-  async function expand(text) {
+  async function expand(text, folder) {
     const names = [...new Set([...String(text).matchAll(/@\[([^\]]+)\]/g)].map((m) => m[1]))]
     if (!names.length) return { context: '', persona: '', only: null }
-    const [skills, agents, fl] = await Promise.all([all('skills'), all('agents'), folderFiles()])
+    const [skills, agents, fl] = await Promise.all([all('skills'), all('agents'), folderFiles(folder)])
     const blocks = []
     let persona = ''
     let only = null
@@ -137,8 +137,8 @@ export function createLibrary({ files, link, getSettings }) {
         persona = `${persona}${persona ? '\n' : ''}${agent.body}`
         only = [...(only || []), ...agent.tools]
       } else if (fl.includes(n)) {
-        const folder = String(getSettings().workFolder).replace(/[\\/]+$/, '')
-        const r = await link.call('fs_read', { path: `${folder}/${n}`, limit: MAX_FILE })
+        const dir = String(folder ?? getSettings().workFolder).replace(/[\\/]+$/, '')
+        const r = await link.call('fs_read', { path: `${dir}/${n}`, limit: MAX_FILE })
         let body = ''
         try {
           body = JSON.parse(r.text).content ?? r.text

@@ -14,6 +14,7 @@ import { finishedNote, headline } from './notifications.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { createRequester } from './requester.js'
+import { scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
@@ -234,7 +235,9 @@ export function createChatRunner({
         return end(ok, words)
       }
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
-      const r = await agent.link.call(call.name, args)
+      const scoped = scopeCall(call.name, args, ctx.settings.workFolder)
+      if (scoped.error) return end(false, scoped.error)
+      const r = await agent.link.call(call.name, scoped.args)
       return end(
         r.ok,
         withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
@@ -265,6 +268,7 @@ export function createChatRunner({
       paired: !!agent?.link.paired(),
       planMode: settings.planMode,
       subAgent: settings.subAgent,
+      folder: settings.workFolder,
     }) + (persona ? `\n\nYour role in this chat:\n${persona}` : '')
   const historyOf = (run) =>
     run.messages
@@ -277,6 +281,7 @@ export function createChatRunner({
     const settings = {
       ...getSettings(),
       ...(extra?.model ? { llmModel: extra.model } : {}),
+      ...(extra && 'folder' in extra ? { workFolder: String(extra.folder || '') } : {}), // the folder this chat works in, sent with each message
       ...(extra?.sub ? { subAgent: true, yolo: false, planMode: false } : {}),
     }
     const { base, model, key, ready } = providerOf(settings, getKey('llmApiKey'))
@@ -302,7 +307,7 @@ export function createChatRunner({
     }
 
     // what the message points at with @: skills and files become text for the model, an agent becomes the role this turn is answered in
-    const mentioned = await library.expand(prompt)
+    const mentioned = await library.expand(prompt, settings.workFolder)
     const persona = extra?.persona || mentioned.persona
     const tools = await toolsFor(settings, extra?.only ?? mentioned.only)
     const decider = tools.length ? deciderFor(settings) : null

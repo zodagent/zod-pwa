@@ -338,7 +338,13 @@ export function createBrowserHub({
         return json(await updater.apply())
       case '/api/mentions':
         await refresh()
-        return json({ ok: true, items: await skills.mentions(new URLSearchParams(search).get('q') || '') })
+        return json({
+          ok: true,
+          items: await skills.mentions(
+            new URLSearchParams(search).get('q') || '',
+            new URLSearchParams(search).get('folder') ?? undefined,
+          ),
+        })
       case '/api/backup':
       case '/api/backup/run':
       case '/api/backup/restore':
