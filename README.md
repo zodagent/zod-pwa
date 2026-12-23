@@ -18,6 +18,8 @@ No server. No account. Works with OpenRouter, OpenAI, Ollama and LM Studio, and 
 
 Zod is an open source, local-first alternative to a hosted AI chat app: an AI agent with memory, background agents and MCP connectors, built for privacy. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
 
+<p align="center"><img src="docs/demo.gif" alt="A real run in Zod: the decision model scores each step, flags the delete as high risk and waits for Allow" width="860"><br><sub>A real run: Jev scores every step, checks the delete, calls it high risk (96%) and waits for your Allow.</sub></p>
+
 ## Why it is different
 
 - **Drawn like a game, not a web page.** The whole interface is one [three.js](https://threejs.org) canvas: the sidebar, the chat, the settings, the wallpaper (even video wallpapers) and the transitions are all drawn by a small render loop, the way a game engine draws a scene. It is unusual, it looks nothing like a typical chat app, and it stays smooth.
