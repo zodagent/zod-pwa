@@ -46,7 +46,7 @@ describe('Zod and the chat model as tools', () => {
       true,
       'set theme-dark',
     ])
-    expect(seen).toEqual([{ appearance: 'dark' }]) // the page's "theme" is called appearance in the settings file
+    expect(seen).toEqual([{ appearance: 'dark', colorTheme: 'default' }]) // the page's "theme" is called appearance in the settings file; dark also drops a custom colour theme
     expect((await run('zod_set', { setting: 'bogus' }, { setSettings: async () => {} }))[0]).toBe(false)
     expect(Object.keys(SETTINGS)).toContain('mode-plan')
     const enumOf = ZOD_TOOLS.find((t) => t.function.name === 'zod_set').function.parameters.properties.setting.enum

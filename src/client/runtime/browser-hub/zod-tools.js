@@ -18,9 +18,10 @@ import { STATUS_PARTS } from './status.js'
 
 // every setting the chat may change, as one choice: the decision model picks one name
 export const SETTINGS = {
-  'theme-dark': { appearance: 'dark' },
-  'theme-light': { appearance: 'light' },
-  'theme-auto': { appearance: 'auto' },
+  // light and dark are Zod's own themes, so they also drop a custom colour theme (which would otherwise keep its own colours whatever the mode says)
+  'theme-dark': { appearance: 'dark', colorTheme: 'default' },
+  'theme-light': { appearance: 'light', colorTheme: 'default' },
+  'theme-auto': { appearance: 'auto', colorTheme: 'default' },
   'sound-on': { sound: true },
   'sound-off': { sound: false },
   'mode-ask': { yolo: false, planMode: false },

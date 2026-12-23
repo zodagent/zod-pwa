@@ -369,6 +369,7 @@ function applyServerSettings(patch) {
   takeServerSettings(patch)
   G.syncWall?.()
   liveModel()
+  st.mode = st.settings.planMode ? 'Plan' : st.settings.yolo ? 'Auto' : 'Ask' // the mode the agent set shows in the picker too
   V.persist()
   G.applyLook()
   dirty()
