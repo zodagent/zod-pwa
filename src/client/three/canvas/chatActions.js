@@ -8,7 +8,19 @@ import {
   runsFromHistory,
   serverSettings,
 } from '../zodLive.js'
-import { conv, dirty, folderNow, msgsOf, projMove, projOfConv, projRemove, projUse, select, st } from './appState.js'
+import {
+  conv,
+  dirty,
+  folderNow,
+  folderProject,
+  msgsOf,
+  projMove,
+  projOfConv,
+  projRemove,
+  projUse,
+  select,
+  st,
+} from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { recentAnchor } from './drawPrimitives.js'
@@ -32,7 +44,7 @@ export function startChat() {
     { id, title: 'New chat', g: 1, fresh: true },
   )
   // a new chat starts in the folder that is selected: the one in use, else the project of the folder chosen in Settings
-  const into = st.proj || st.projects.find((p) => p.folder && p.folder === st.settings.workFolder)?.id
+  const into = st.proj || folderProject()
   if (into) st.projOf[id] = into
   st.searching = false
   st.search = ''

@@ -19,10 +19,15 @@ const PLACES = {
 }
 const placeOf = (url) => Object.entries(PLACES).find(([, u]) => u === url)?.[0] || 'other'
 const decOn = () => !!st.decAdv || !!st.settings.decisionModel || !!st.settings.decisionBaseUrl
+// with an OpenRouter key and nothing else set, Jev on OpenRouter decides, with the same key (see browser-hub/provider.js)
+const defaultOn = () =>
+  !st.settings.decisionOff && (!st.settings.llmBaseUrl || st.settings.llmBaseUrl === OPENROUTER) && !!st.keySaved
 const decidesWith = () =>
   st.settings.decisionModel || st.settings.decisionBaseUrl
     ? `Decides with: ${st.settings.decisionModel || 'its default model'}`
-    : `Decides with: ${st.settings.llmModel || st.model || 'the linked model'}`
+    : defaultOn()
+      ? 'Decides with: typesafe/jev-1.16 on OpenRouter'
+      : `Decides with: ${st.settings.llmModel || st.model || 'the linked model'}`
 
 export function setSchema() {
   const S = st.settings,
@@ -379,7 +384,20 @@ export function setSchema() {
             ? 'Nothing is linked in the demo.'
             : S.decisionModel || S.decisionBaseUrl
               ? 'If it cannot be reached, the Chat model above decides instead.'
-              : 'Nothing is set here, so the Chat model above decides. A small local model is faster and keeps the work on this computer.',
+              : defaultOn()
+                ? 'Nothing is set here, so Jev decides, on OpenRouter with your key. Turn the switch below off to let the Chat model decide.'
+                : 'Nothing is set here, so the Chat model above decides. A small local model is faster and keeps the work on this computer.',
+        },
+        {
+          t: 'toggle',
+          l: 'Use Jev on OpenRouter by default',
+          d: 'Each decision costs a fraction of a cent. Off: the Chat model decides.',
+          show: () => defaultOn() || !!S.decisionOff,
+          get: () => !S.decisionOff,
+          set: (v) => {
+            S.decisionOff = !v
+            V.persist()
+          },
         },
         {
           t: 'toggle',

@@ -237,6 +237,21 @@ export const projOfConv = (c) =>
       (c.project && (st.projects.find((p) => p.name === c.project)?.id || `a:${c.project}`)))) ||
   ''
 
+/** The project of the folder chosen in Settings (found by its path or its name, auto ones too); one is made when there is none yet. '' with no folder chosen. */
+export function folderProject() {
+  const wf = String(st.settings.workFolder || '')
+    .trim()
+    .replace(/[\\/]+$/, '')
+  if (!wf) return ''
+  const found = projectsAll().find(
+    (p) => (p.folder && p.folder.replace(/[\\/]+$/, '') === wf) || p.name === projBase(wf),
+  )
+  if (found) return found.id
+  const p = { id: `p${Date.now().toString(36)}`, name: projBase(wf), folder: wf }
+  st.projects.push(p)
+  return p.id
+}
+
 /** The folder a chat works in: its project's folder, else the one chosen in Settings. */
 export const folderNow = (id = st.sel) =>
   projById(projOfConv(conv(id)) || st.proj)?.folder || st.settings.workFolder || ''

@@ -507,7 +507,7 @@ export function createChatRunner({
       const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
       harness.showDecision(
         st,
-        `Chose ${calls.map((c) => c.name).join(', ')} (no decision model: the chat model chooses the step)`,
+        `Chose ${calls.map((c) => c.name).join(', ')} (no decision model linked, so the chat model chooses the step: Settings › Models)`,
       )
       messages.push({
         role: 'assistant',
@@ -534,7 +534,7 @@ export function createChatRunner({
   /** The decision model of Settings (or the linked one, when it is on the Decisions API), ready to decide steps; null when none is set. */
   function deciderFor(settings) {
     const d = decisionOf(settings, getKey)
-    if (!d?.ready || !settings.decisionModel) return null
+    if (!d?.ready || !(settings.decisionModel || d.isDefault)) return null
     return createDecider({
       baseUrl: d.base,
       model: d.model,

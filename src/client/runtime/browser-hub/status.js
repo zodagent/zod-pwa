@@ -35,7 +35,7 @@ export function createStatus({
       chatModel: p.ready ? { ready: true, model: p.model, address: p.base } : { ready: false, why: p.reason },
       decisionModel: d?.ready
         ? { ready: true, model: d.model, address: d.base }
-        : { ready: false, note: 'none set: the chat model decides' },
+        : { ready: false, note: 'none: the chat model decides (an OpenRouter key gives Jev by default)' },
     }
   }
   async function daemon() {

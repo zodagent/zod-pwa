@@ -14,13 +14,21 @@ export function providerOf(settings, key) {
 
 const clean = (v) => String(v || '').trim()
 
+export const DEFAULT_DECIDER = 'typesafe/jev-1.16'
+/** With nothing set, and the linked model on OpenRouter with a key, the decision model is Jev there, with the same key (a decision costs a fraction of a cent). Turned off with settings.decisionOff. */
+function defaultDecider(settings, getKey) {
+  if (settings.decisionOff) return null
+  const p = providerOf(settings, getKey('llmApiKey'))
+  return p.ready && p.base === OPENROUTER ? { ...p, model: DEFAULT_DECIDER, isDefault: true } : null
+}
+
 /**
  * The decision model: its own address, model and key when Settings > Decision model sets any of them, else null (the linked model decides).
  * The key of the linked model is used for it only when no separate address is given.
  */
 export function decisionOf(settings, getKey) {
   const own = clean(settings.decisionModel) || clean(settings.decisionBaseUrl) || clean(getKey('decisionApiKey'))
-  if (!own) return null
+  if (!own) return defaultDecider(settings, getKey)
   const baseOwn = clean(settings.decisionBaseUrl)
   return providerOf(
     {

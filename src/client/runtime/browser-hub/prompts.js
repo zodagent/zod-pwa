@@ -13,7 +13,7 @@ const PLAN =
 const TOOLS_ALONE =
   ' You have no tools unless they are listed with this request. Without them you cannot open files, run commands, use the browser or run routines: if asked for those, say they need the Zod daemon on their computer and give this link: [Install the Zod daemon](https://www.zodagent.com/resources/download). Once installed they pair it in Settings.'
 const TOOLS_PLAIN =
-  ' You can call the tools listed with this request. Look before you act (browser_snapshot before clicking, a folder listing before writing), say in a few words what you are about to do, and if a tool fails say so and try another way or ask. If a browser tool says Chrome is not connected, tell the person to install the Zod Chrome extension: [Install the extension](https://www.zodagent.com/resources/download). The person is asked before anything that changes something. Keep short notes between chats with memory_remember and look them up with memory_recall; zod_status tells how Zod stands.'
+  ' You can call the tools listed with this request. Look before you act (browser_snapshot before clicking, a folder listing before writing), say in a few words what you are about to do, and if a tool fails say so and try another way or ask. Tools that act on a tab (close, switch, navigate, click) need its id: call browser_tabs first and use the id it returns. If a browser tool says Chrome is not connected, tell the person to install the Zod Chrome extension: [Install the extension](https://www.zodagent.com/resources/download). The person is asked before anything that changes something. Keep short notes between chats with memory_remember and look them up with memory_recall; zod_status tells how Zod stands.'
 
 /**
  * The system text for the chat model.
