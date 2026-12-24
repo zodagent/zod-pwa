@@ -290,7 +290,7 @@ const planJson = (parts, checks) => JSON.stringify({ parts, checks })
 const planner = (judgments) => (b) => {
   if (!b.questions.next) {
     const keys = Object.keys(b.questions)
-    if (keys.some((k) => /^[dcp]\d/.test(k)))
+    if (keys.some((k) => /^[dcptra]\d/.test(k)))
       return Object.fromEntries(keys.map((k) => [k, { type: 'noul', noul: judgments(k, JSON.parse(b.state)) }]))
     return { part: { type: 'choice', choice: 'all', probabilities: { all: 1 } } }
   }
@@ -316,7 +316,7 @@ describe('the audit: what the plan leaves out, what a part needs, a chat model t
     expect(split).toContain('make the skill weekly-review')
     expect(w.rows().some((r) => r.startsWith('[Part 3]'))).toBe(true)
   })
-  test('what the results do not show done is run once more, then the job is reported', async () => {
+  test('what the results do not show done becomes a new part in a recovery round, then the job is reported', async () => {
     const parts = [
       { task: 'check status', after: [] },
       { task: 'list chats', after: [] },
@@ -329,8 +329,38 @@ describe('the audit: what the plan leaves out, what a part needs, a chat model t
       },
     )
     await w.start('do both')
-    expect(w.rows().some((r) => r.includes('Not shown done yet, doing it now: list chats'))).toBe(true)
+    expect(w.rows().some((r) => r.includes('Round 1: doing what is not shown done: list chats'))).toBe(true)
     expect(w.rows().some((r) => r.startsWith('[Part 3]'))).toBe(true)
+  })
+  test('recovery is bounded: rounds stop at the limit however long something stays unmet', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const w = world(
+      {},
+      {
+        decide: planner((k, state) => (state.results && k === 'c1' ? 0 : 1)),
+        chat: asPlan(parts, ['check status', 'list chats']),
+      },
+    )
+    await w.start('do both')
+    expect(w.rows().filter((r) => r.includes(' doing what is not shown done')).length).toBeLessThanOrEqual(3)
+  })
+  test('the decision model says which ready parts go together, and the row says so', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const w = world(
+      {},
+      {
+        decide: planner((k) => (k.startsWith('t1') || k.startsWith('d') ? 0 : 1)),
+        chat: asPlan(parts, ['check status', 'list chats']),
+      },
+    )
+    await w.start('do both')
+    expect(w.rows().some((r) => r.includes('Ready: 1, 2 · together: 1'))).toBe(true)
   })
   test('the decision model finds the dependency the plan did not declare, and the part sees the other result', async () => {
     const parts = [

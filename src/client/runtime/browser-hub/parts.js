@@ -48,3 +48,39 @@ export async function unmet(decider, nodes, checks, signal) {
   const p = await decider.judge(questions, { results }, signal)
   return p ? checks.filter((_, k) => p[`c${k}`] !== null && p[`c${k}`] < YES) : []
 }
+
+/** The parts that may run side by side: the decision model says, for each ready part, whether it can go while the others do (it neither needs nor changes what they do). */
+export async function together(decider, wave, signal) {
+  const questions = Object.fromEntries(
+    wave.map((n, i) => [
+      `t${i}`,
+      `Part ${i + 1} ("${clip(n.task, 120)}"). Can it be done at the same time as the other listed parts, without needing what they produce and without changing the same thing?`,
+    ]),
+  )
+  const p = await decider.judge(questions, { ready: wave.map((n, i) => `${i + 1}. ${clip(n.task, 160)}`) }, signal)
+  if (!p) return wave // not asked: the runtime's own dependency order stands
+  const yes = wave.filter((_, i) => p[`t${i}`] === null || p[`t${i}`] >= YES)
+  return yes.length ? yes : wave.slice(0, 1)
+}
+
+/**
+ * What to do about the parts that did not finish: the decision model says for each whether it was a passing problem (a limit, a timeout, a busy service) so that
+ * the same part may be tried again, and whether it needs something only the person can give. { retry, ask } are lists of parts; the rest stay failed.
+ */
+export async function recoveryOf(decider, nodes, signal, again = 2) {
+  const failed = nodes.filter((n) => n.state === 'failed')
+  if (!failed.length) return { retry: [], ask: [] }
+  const questions = {}
+  failed.forEach((n, i) => {
+    const seen = `Part ("${clip(n.task, 100)}") did not finish: "${clip(n.result?.text, 200)}".`
+    questions[`r${i}`] =
+      `${seen} Was this a passing problem (a limit, a timeout, a busy service), so that trying the same part again could work?`
+    questions[`a${i}`] =
+      `${seen} Does it fail because something only the person can give is missing (a name, a choice, a permission)?`
+  })
+  const p = await decider.judge(questions, { failed: failed.map((n) => clip(n.task, 120)) }, signal)
+  if (!p) return { retry: [], ask: [] }
+  const ask = failed.filter((_, i) => p[`a${i}`] >= YES)
+  const retry = failed.filter((n, i) => !ask.includes(n) && p[`r${i}`] >= YES && (n.attempts || 0) < again)
+  return { retry, ask }
+}

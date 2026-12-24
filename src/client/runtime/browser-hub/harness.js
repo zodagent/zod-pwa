@@ -4,10 +4,11 @@ import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
-import { readDependencies, uncovered, unmet } from './parts.js'
-import { boardOf, LIMITS, parsePlan, schedule } from './planner.js'
+import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
+import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
+const MAX_ROUNDS = 3 // recovery rounds after a plan has run
 const MAX_CONSULTS = 3 // after this many the chat model decides the rest of the turn as before
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
@@ -201,20 +202,30 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function decideStep(st, decider, state, tools) {
     let d = null
     const t0 = Date.now()
-    try {
-      d = await decider.decide(state, tools, st.signal, readsOnly(tools))
-      st.times?.push({ kind: 'decision', ms: Date.now() - t0 })
-    } catch (e) {
-      if (st.signal.aborted) throw e
-      showDecision(
-        st,
-        `The decision model could not decide (${clip(String(e?.message || e), 120)}): the chat model decides this turn`,
-        false,
-      )
-      return null
+    let failure = ''
+    for (let attempt = 0; attempt < 2 && !d; attempt++) {
+      // one more try before the emergency path: a passing failure of the decision model should not cost it the loop
+      try {
+        d = await decider.decide(state, tools, st.signal, readsOnly(tools))
+        st.times?.push({ kind: 'decision', ms: Date.now() - t0 })
+        failure = d ? '' : 'no usable answer'
+      } catch (e) {
+        if (st.signal.aborted) throw e
+        failure = clip(String(e?.message || e), 120)
+      }
     }
     if (!d) {
-      showDecision(st, 'The decision model gave no usable answer: the chat model decides this turn', false)
+      // not a consultation (the decision model asked for nothing): the emergency path, said as such. The chat model then runs the plain tool loop; every
+      // call in it still passes the gate, the approvals and the budget.
+      showDecision(
+        st,
+        `The decision model could not decide (${failure}): emergency fallback, the chat model decides this turn`,
+        false,
+        0,
+        {
+          verb: 'Emergency',
+        },
+      )
       return null
     }
     d.ms = Date.now() - t0
@@ -251,6 +262,15 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     // the decision model read what it could; the chat model is asked only for what is left (or for everything when the decision model could not be asked)
     let args = d.args
     if (!args || d.missing?.length) {
+      showDecision(
+        st,
+        `Consulting the chat model for the arguments of ${d.name}${d.missing?.length ? `: ${d.missing.join(', ')}` : ''}`,
+        true,
+        0,
+        {
+          verb: 'Consulted',
+        },
+      )
       const written = await writeArgs(st, provider, messages, tool, d.args || {}, d.missing || [])
       args = written && { ...written, ...(d.args || {}) }
     }
@@ -376,6 +396,39 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   }
 
   /**
+   * Recovery after the parts have run, as rounds the decision model steers (at most MAX_ROUNDS, inside the plan limit and the run budget): a part that failed
+   * for a passing reason is run again; one that needs the person is left and said so; what was asked for and is not shown done becomes a new part. A round that
+   * changes nothing ends it. Returns the checks still not shown done.
+   */
+  async function recover(st, decider, nodes, checks, go) {
+    let open = await unmet(decider, nodes, checks, st.signal)
+    for (let round = 1; round <= MAX_ROUNDS && !st.signal.aborted; round++) {
+      const todo = await recoveryPlan(st, decider, nodes, open)
+      if (!todo.retry.length && !todo.more.length) break
+      for (const n of todo.retry) reopen(nodes, n)
+      for (const task of todo.more) nodes.push({ task, after: [] })
+      st.planBook.nodes += todo.more.length
+      const what = todo.retry.length
+        ? `trying again ${todo.retry.map((n) => n.task).join(' · ')}`
+        : `doing what is not shown done: ${todo.more.join(' · ')}`
+      showDecision(st, `Round ${round}: ${what}`, true, 0, { verb: 'Recovery' })
+      await go()
+      open = await unmet(decider, nodes, checks, st.signal)
+    }
+    return open
+  }
+
+  /** One recovery round's choices: { retry: parts to run again, more: what is open and becomes a new part }. A part that needs the person is marked and left. */
+  async function recoveryPlan(st, decider, nodes, open) {
+    const { retry, ask } = await recoveryOf(decider, nodes, st.signal)
+    for (const n of ask) n.result.text = `needs you: ${n.result.text}`
+    if (ask.length)
+      showDecision(st, `Needs you, not retried: ${ask.map((n) => n.task).join(' · ')}`, false, 0, { verb: 'Recovery' })
+    const room = Math.max(0, LIMITS.nodes - st.planBook.nodes)
+    return { retry, more: retry.length ? [] : open.slice(0, room) } // retried parts may settle what is open: look again before adding parts
+  }
+
+  /**
    * A decision to split the job: the chat model writes the plan, the decision model checks it (what depends on what; whether every thing asked for is covered),
    * the parts run (the independent ones together), and what was asked for is checked against the results, with one more round for what is not shown done.
    * False when there was no usable plan.
@@ -394,21 +447,33 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       st,
       `Split into ${nodes.length} parts${left}: ${nodes.map((n, i) => `${i + 1}. ${n.task}`).join(' · ')}`,
     )
-    const go = (list) =>
-      schedule(list, (node) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, nodes.indexOf(node)))
-    await go(nodes)
-    const again = (await unmet(decider, nodes, checks, st.signal)).slice(
-      0,
-      Math.max(0, LIMITS.nodes - st.planBook.nodes),
-    )
-    if (again.length) {
-      const extra = again.map((task) => ({ task, after: [] }))
-      nodes.push(...extra)
-      st.planBook.nodes += extra.length
-      showDecision(st, `Not shown done yet, doing it now: ${again.join(' · ')}`)
-      await go(extra)
-    }
-    if (nodes.every((n) => n.result?.ok) && !again.length) await keepPlan(ctx, nodes, checks, saved)
+    const go = () =>
+      schedule(
+        nodes,
+        (node) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, nodes.indexOf(node)),
+        {
+          apart: async (wave) => {
+            const chosen = await together(decider, wave, st.signal)
+            showDecision(
+              st,
+              `Ready: ${wave.map((n) => nodes.indexOf(n) + 1).join(', ')} · together: ${chosen.map((n) => nodes.indexOf(n) + 1).join(', ')}`,
+              true,
+              0,
+              { verb: 'Scheduled' },
+            )
+            return chosen
+          },
+          onCycle: (n) =>
+            showDecision(
+              st,
+              `Parts wait for each other: starting part ${nodes.indexOf(n) + 1} to break the cycle`,
+              false,
+            ),
+        },
+      )
+    await go()
+    const open = await recover(st, decider, nodes, checks, go)
+    if (nodes.every((n) => n.result?.ok) && !open.length) await keepPlan(ctx, nodes, checks, saved)
     const lines = nodes.map(
       (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,
     )

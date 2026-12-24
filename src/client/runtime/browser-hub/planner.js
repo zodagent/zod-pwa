@@ -47,27 +47,47 @@ export const boardOf = (nodes, except) =>
     .join('\n')
 
 /**
- * Runs every node by `run(node, index) -> { ok, text }`: the ones whose dependencies are finished go together (up to `together` at once), then the next wave.
- * A part whose dependency failed is skipped, and a cycle is broken by running the first part left. Returns the nodes with `result` set.
+ * Runs every node by `run(node, index) -> { ok, text }`. A node is the one record of a task: { task, after, state, attempts, result }, state being
+ * pending | running | done | failed | skipped. The ones whose dependencies are finished are ready; the decision model, asked through `apart(ready)`, names which
+ * of them may go together (the runtime runs them side by side, up to `limit`, and enforces the dependencies itself). A part whose dependency did not finish is
+ * skipped, and a cycle is reported through `onCycle(node)` and broken by running the first part left. Nodes already finished are left alone, so the same
+ * call runs the retries and the parts a recovery round added. Returns the nodes.
+ * @param {any[]} nodes
+ * @param {(node: any, i: number) => Promise<{ ok: boolean, text: string }>} run
+ * @param {{ limit?: number, apart?: (wave: any[]) => Promise<any[]>, onCycle?: (node: any) => void }} [options]
  */
-export async function schedule(nodes, run, together = LIMITS.together) {
-  const state = nodes.map(() => 'pending')
-  while (state.includes('pending')) {
-    const finished = (j) => state[j] === 'done' || state[j] === 'failed' || state[j] === 'skipped'
-    let ready = nodes.map((_, i) => i).filter((i) => state[i] === 'pending' && nodes[i].after.every(finished))
-    if (!ready.length) ready = [state.indexOf('pending')] // a cycle
-    const wave = ready.slice(0, together)
-    for (const i of wave) state[i] = nodes[i].after.some((j) => state[j] !== 'done') ? 'skipped' : 'running'
+export async function schedule(nodes, run, { limit = LIMITS.together, apart, onCycle } = {}) {
+  for (const n of nodes) n.state ||= 'pending'
+  const finished = (n) => n.state === 'done' || n.state === 'failed' || n.state === 'skipped'
+  while (nodes.some((n) => n.state === 'pending')) {
+    let ready = nodes.filter((n) => n.state === 'pending' && n.after.every((j) => finished(nodes[j])))
+    if (!ready.length) {
+      ready = [nodes.find((n) => n.state === 'pending')] // a cycle: nothing can start
+      onCycle?.(ready[0])
+    }
+    let wave = ready.slice(0, limit)
+    if (wave.length > 1 && apart) {
+      const chosen = (await apart(wave)).filter((n) => wave.includes(n))
+      wave = chosen.length ? chosen : wave.slice(0, 1)
+    }
+    for (const n of wave) n.state = n.after.some((j) => nodes[j].state !== 'done') ? 'skipped' : 'running'
     await Promise.all(
       wave
-        .filter((i) => state[i] === 'running')
-        .map(async (i) => {
-          nodes[i].result = await run(nodes[i], i)
-          state[i] = nodes[i].result.ok ? 'done' : 'failed'
+        .filter((n) => n.state === 'running')
+        .map(async (n) => {
+          n.attempts = (n.attempts || 0) + 1
+          n.result = await run(n, nodes.indexOf(n))
+          n.state = n.result.ok ? 'done' : 'failed'
         }),
     )
-    for (const i of wave)
-      if (state[i] === 'skipped') nodes[i].result = { ok: false, text: 'skipped: a part it needed did not finish' }
+    for (const n of wave)
+      if (n.state === 'skipped') n.result = { ok: false, text: 'skipped: a part it needed did not finish' }
   }
   return nodes
+}
+
+/** Puts a finished part back to be run again (and the parts that were skipped for lack of it). */
+export function reopen(nodes, node) {
+  node.state = 'pending'
+  for (const n of nodes) if (n.state === 'skipped' && n.after.includes(nodes.indexOf(node))) n.state = 'pending'
 }
