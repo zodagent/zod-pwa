@@ -85,10 +85,16 @@ export function createRequester({ fetchImpl, retryMs, show }) {
       try {
         said = (await res.json())?.error?.message || ''
       } catch {}
-      throw new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`)
+      throw Object.assign(new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`), {
+        holdOff: Number(res.headers?.get?.('retry-after')) || 0,
+      })
     }
     return { res, used }
   }
+
+  /** How long to leave the chat model alone after a failure: what the provider asked for, else a short wait for a rate limit, else the usual. */
+  const holdFor = (e) =>
+    e.holdOff ? Math.min(Math.max(e.holdOff * 1000, 15000), 120000) : /HTTP 429/.test(e.message) ? 45000 : DOWN_MS
 
   /** The model this run has settled on, when the provider is a router and one answered with tools; asked first, and let go at its first failure (the router is used again). */
   async function pinned(st, provider, messages, tools, toolChoice) {
@@ -119,7 +125,9 @@ export function createRequester({ fetchImpl, retryMs, show }) {
         return got
       } catch (e) {
         if (!TROUBLE.test(String(e?.message)) || st.signal.aborted) throw e
-        down.until = Date.now() + DOWN_MS
+        // how long to leave it alone: what the provider says, else a minute's limit is waited out quickly and anything else for longer
+        const hold = holdFor(e)
+        down.until = Date.now() + hold
         if (!spare) throw e
       }
     }

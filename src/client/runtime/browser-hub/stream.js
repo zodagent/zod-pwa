@@ -9,7 +9,10 @@ export function whyFailed(e, base) {
   const status = m.match(/^HTTP (\d{3})/)
   if (status?.[1] === '401' || status?.[1] === '403') return 'the provider refused the key'
   if (status?.[1] === '404') return 'the provider does not know that model or address'
-  if (status?.[1] === '429') return 'the provider is rate limited'
+  if (status?.[1] === '429') {
+    const why = m.replace(/^HTTP 429:?\s*/, '').slice(0, 140)
+    return `the provider is rate limited${why ? ` (${why})` : ''}`
+  }
   return m.replace(/^HTTP \d{3}:?\s*/, '').slice(0, 160) || 'an unknown error'
 }
 
