@@ -1,11 +1,11 @@
 // The decision harness: the loop in which a decision model chooses each step and the chat model only writes words (and the arguments a decision model cannot
 // read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
 import { riskOf } from './agent-tools.js'
+import { budgetOf } from './budget.js'
 import { fromOutside } from './decide.js'
 import { readTurn } from './stream.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
-const MAX_STEPS = 12
 export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
 /** The chat as plain text, so a provider that rejects tool calls without a tool list still takes it when words are asked for. */
@@ -62,14 +62,16 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     })
   }
 
-  /** The arguments of a tool the decision model chose, written by the chat model (made to call exactly that tool); null when it cannot. */
-  async function writeArgs(st, provider, messages, tool) {
+  /** The arguments of a tool the decision model chose that it could not read off the request, written by the chat model (made to call exactly that tool); null when it cannot. */
+  async function writeArgs(st, provider, messages, tool, known = {}, missing = []) {
     try {
       const forced = { type: 'function', function: { name: tool.function.name } }
+      const note = `These arguments are already set, keep them: ${JSON.stringify(known)}.${missing.length ? ` Give the missing ones: ${missing.join(', ')}.` : ''}`
+      const ask = Object.keys(known).length ? [...messages, { role: 'system', content: note }] : messages
       const { res } = await requestTurn(
         st,
         provider,
-        messages,
+        ask,
         [tool],
         forced,
         `Writing the arguments of ${tool.function.name}`,
@@ -150,7 +152,12 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The calls of one decision: its tool with arguments (the decision model's or the chat model's) and the looks beside it. A string means the arguments could not be formed: what to say. */
   async function callsOf(st, provider, messages, tools, d, step) {
     const tool = tools.find((t) => t.function.name === d.name)
-    const args = d.args || (await writeArgs(st, provider, messages, tool))
+    // the decision model read what it could; the chat model is asked only for what is left (or for everything when the decision model could not be asked)
+    let args = d.args
+    if (!args || d.missing?.length) {
+      const written = await writeArgs(st, provider, messages, tool, d.args || {}, d.missing || [])
+      args = written && { ...written, ...(d.args || {}) }
+    }
     if (!args)
       return `You could not form the arguments for ${d.name}. Say what you need to know, and ask the person for it.`
     return [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
@@ -175,6 +182,31 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
    * Each cycle the decision model chooses the step (a tool, an answer, ask the person) and judges done / stuck / needs the person (decide.js). Without a
    * usable decision the run goes on as a plain tool-calling conversation, and the person is told so.
    */
+  /** The run reached its budget: say what was done and what is left, and that the person can tell it to go on. */
+  function stopAt(st, provider, messages, steps, out) {
+    showDecision(st, `Stopped at the limit of ${out}: say "go on" to continue`, false)
+    const brief = `You stopped at the limit of ${out}. Say what was done and what is left, and that the person can tell you to go on.`
+    return speak(st, provider, messages, withEvidence(brief, steps))
+  }
+  const showChoice = (st, d) =>
+    showDecision(
+      st,
+      [`${choiceText(d)}${d.why ? `: ${d.why}` : ''}`, d.scores, secs(d.ms)].filter(Boolean).join(' · '),
+      true,
+      d.ms,
+    )
+
+  /** A decision that is not a tool call ends the loop: not sure (the chat model, which has the tools, decides), or the words are written. */
+  function endWith(st, provider, messages, tools, d, steps) {
+    if (d.op !== 'defer') {
+      showChoice(st, d)
+      return speak(st, provider, messages, withEvidence(d.brief, steps))
+    }
+    const why = `Not sure, so the chat model decides this step with the tools: ${d.why}`
+    showDecision(st, [why, d.scores, secs(d.ms)].filter(Boolean).join(' · '), true, d.ms)
+    return converse(st, provider, messages, tools)
+  }
+
   async function converseDecided(st, provider, messages, tools, decider) {
     const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
     const conversation = conversationOf(messages)
@@ -184,35 +216,21 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const mode = st.settings.yolo ? 'auto: runs without asking' : 'ask first'
     let last = null
     let recalled = false
-    for (let step = 0; step < MAX_STEPS; step++) {
+    const budget = budgetOf(st.settings)
+    for (let step = 0; ; step++) {
+      const out = budget.over(st, step) // done, stuck and repeating end the loop below; this is the limit of last resort
+      if (out) return stopAt(st, provider, messages, history.slice(before), out)
       await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
       const d = await decideStep(st, decider, state, tools)
       if (!d) return converse(st, provider, messages, tools)
-      if (d.op === 'defer') {
-        showDecision(
-          st,
-          [`Not sure, so the chat model decides this step with the tools: ${d.why}`, d.scores, secs(d.ms)]
-            .filter(Boolean)
-            .join(' · '),
-          true,
-          d.ms,
-        )
-        return converse(st, provider, messages, tools)
-      }
-      showDecision(
-        st,
-        [`${choiceText(d)}${d.why ? `: ${d.why}` : ''}`, d.scores, secs(d.ms)].filter(Boolean).join(' · '),
-        true,
-        d.ms,
-      )
-      if (d.op !== 'call') return speak(st, provider, messages, withEvidence(d.brief, history.slice(before)))
+      if (d.op !== 'call') return endWith(st, provider, messages, tools, d, history.slice(before))
+      showChoice(st, d)
       const calls = await callsOf(st, provider, messages, tools, d, step)
       if (typeof calls === 'string') return speak(st, provider, messages, calls)
       recalled ||= calls.some((c) => c.name === 'memory_recall')
       last = await runCalls(st, messages, calls, history)
     }
-    return speak(st, provider, messages, 'Say what was done and what is left; the person can tell you to go on.')
   }
 
   return { converseDecided, showDecision }

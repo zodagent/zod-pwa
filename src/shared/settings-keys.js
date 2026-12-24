@@ -30,6 +30,24 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
+  runSeconds: {
+    type: 'number',
+    min: 20,
+    max: 3600,
+    about: 'How long one run may go on, in seconds, before it stops and says what is left.',
+  },
+  runModelCalls: {
+    type: 'number',
+    min: 4,
+    max: 1000,
+    about: 'How many model requests (what a run costs) one run may make.',
+  },
+  runSteps: {
+    type: 'number',
+    min: 1,
+    max: 200,
+    about: 'The most steps one run may take (a backstop; it normally ends when it is done).',
+  },
   workFolder: { type: 'text', about: 'The folder the agent works in.' },
   backupFolder: { type: 'text', about: 'The folder the backup goes to.' },
   contextWindow: {
@@ -42,6 +60,11 @@ export const SETTING_KEYS = {
   llmBaseUrl: { type: 'text', about: 'The chat model provider address (OpenAI-compatible).' },
   decisionModel: { type: 'text', about: 'The decision model.' },
   decisionBaseUrl: { type: 'text', about: 'The decision model provider address.' },
+  decisionExtract: {
+    type: 'bool',
+    about:
+      'Let the decision model read the arguments of a tool off your request (off: the chat model writes them all).',
+  },
   decisionOff: { type: 'bool', about: 'Turn the default decision model (Jev on OpenRouter) off.' },
 }
 

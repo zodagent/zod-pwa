@@ -538,6 +538,7 @@ export function createChatRunner({
       apiKey: d.key,
       fetchImpl,
       thresholds: settings.decisionThresholds,
+      extract: settings.decisionExtract,
     })
   }
 

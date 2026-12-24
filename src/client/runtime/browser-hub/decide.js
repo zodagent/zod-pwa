@@ -168,6 +168,15 @@ export function questionsFor(tools, { did = false, memory = false, injection = f
 }
 
 const isEnum = (v) => Array.isArray(v?.enum) && v.enum.length > 1
+/** Other looking-only tools that need no arguments and are nearly as likely: run in the same cycle, side by side. */
+const alongside = (a, th, readsOnly) =>
+  readsOnly(a.choice)
+    ? Object.entries(a.probabilities || {})
+        .filter(([n, q]) => n !== a.choice && Number(q) >= th.parallel && readsOnly(n))
+        .sort((x, y) => Number(y[1]) - Number(x[1]))
+        .slice(0, 2)
+        .map(([n]) => n)
+    : []
 const twoOf = (a) =>
   Object.keys(a.probabilities || {})
     .slice(0, 2)
@@ -222,18 +231,23 @@ const valueOf = (a) =>
 const typed = (v, value) =>
   v.type === 'boolean' ? !!value : v.type === 'string' || isEnum(v) ? String(value) : Number(value)
 
-/** The arguments the answers give; null when a required one is missing. */
-function argsFromAnswers(asked, required, answers) {
+/**
+ * The arguments the answers give, and which required ones are still missing. An optional value counts only when the request says it; a choice only when the
+ * model is sure of it (60% for an optional one, 40% for a required one); a missing one takes the schema's default when it has one.
+ */
+function argsFromAnswers(wanted, required, answers) {
   const args = {}
-  for (const [k, v] of asked) {
-    const value = valueOf(answers?.[k])
+  for (const [k, v] of wanted) {
+    const a = answers?.[k]
+    const sure = a?.type !== 'choice' || Number(a.probabilities?.[a.choice] ?? 1) >= (required.has(k) ? 0.4 : 0.6)
+    const value = sure ? valueOf(a) : undefined
     if (value === null || value === undefined || value === '') {
-      if (required.has(k)) return null
+      if (v.default !== undefined) args[k] = v.default
       continue
     }
     args[k] = typed(v, value)
   }
-  return args
+  return { args, missing: [...required].filter((k) => !(k in args)) }
 }
 
 /** An answer of the type asked for, or null: a missing answer, a refusal or another type is "no verdict", never a yes or a no. */
@@ -342,7 +356,7 @@ function choiceDecision(choice, state, why) {
 }
 
 /**
- * @param {{ baseUrl: string, model: string, apiKey?: string, thresholds?: Record<string, number>, fetchImpl: (url: string, init?: any) => Promise<Response> }} cfg
+ * @param {{ baseUrl: string, model: string, apiKey?: string, thresholds?: Record<string, number>, extract?: boolean, fetchImpl: (url: string, init?: any) => Promise<Response> }} cfg
  */
 export function createDecider(cfg) {
   async function post(body, signal) {
@@ -367,22 +381,28 @@ export function createDecider(cfg) {
     }
   }
 
-  /** The tool's arguments read off the request by the decision model, or null (the chat model then writes them). */
-  async function extractArgs(tool, objective, signal) {
+  /**
+   * The tool's arguments read off the request by the decision model: { args, missing } (the required ones it could not read: the chat model writes those),
+   * or null when it cannot be asked (the chat model then writes them all). Every argument it can read is asked, optional ones too, in one request.
+   */
+  async function extractArgs(tool, state, signal) {
     const props = Object.entries(tool.function.parameters?.properties || {})
-    if (!props.length) return {} // a tool without arguments is just called
+    if (!props.length) return { args: {}, missing: [] } // a tool without arguments is just called
     const required = new Set(tool.function.parameters?.required || [])
-    const asked = props.filter(([k, v]) => required.has(k) || !isEnum(v))
-    if (!asked.length || asked.length > 4 || unsupported.has(cfg.model)) return null
-    if (asked.some(([k, v]) => NOT_EXTRACTED.has(k) || !(isEnum(v) || v?.type in KINDS || v?.type === 'boolean')))
-      return null
+    const readable = ([k, v]) => !NOT_EXTRACTED.has(k) && (isEnum(v) || v?.type in KINDS || v?.type === 'boolean')
+    const wanted = props.filter(readable).slice(0, 8)
+    if (!wanted.length || cfg.extract === false || unsupported.has(cfg.model)) return null
     let r
     try {
       r = await post(
         {
           model: cfg.model,
-          state: JSON.stringify({ request: objective, capability: tool.function.name }),
-          questions: argQuestions(tool, asked, objective),
+          state: JSON.stringify({
+            request: state.objective,
+            recent: (state.conversation || []).slice(-4).map((m) => ({ role: m.role, text: clip(m.text, 200) })), // so "yes, that one" has what it refers to
+            capability: tool.function.name,
+          }),
+          questions: argQuestions(tool, wanted, state.objective),
         },
         signal,
       )
@@ -391,7 +411,7 @@ export function createDecider(cfg) {
       if (/\b400\b/.test(String(e?.message))) unsupported.add(cfg.model)
       return null
     }
-    return argsFromAnswers(asked, required, r.answers)
+    return argsFromAnswers(wanted, required, r.answers)
   }
 
   /**
@@ -438,16 +458,16 @@ export function createDecider(cfg) {
     if (t) {
       // a split answer is no evidence: the chat model decides
       if (p < th.call) return unsure(`unsure which step: ${twoOf(a)}`, p)
-      const args = await extractArgs(t, state.objective, signal)
-      // other looking-only tools that need no arguments and are nearly as likely are run in the same cycle, side by side
-      const also = readsOnly(a.choice)
-        ? Object.entries(a.probabilities || {})
-            .filter(([n, q]) => n !== a.choice && Number(q) >= th.parallel && readsOnly(n))
-            .sort((x, y) => Number(y[1]) - Number(x[1]))
-            .slice(0, 2)
-            .map(([n]) => n)
-        : []
-      return { op: 'call', name: a.choice, args, also, why: whyOf(cfg.model, a.choice, p) }
+      const got = await extractArgs(t, state, signal)
+      const also = alongside(a, th, readsOnly)
+      return {
+        op: 'call',
+        name: a.choice,
+        args: got?.args ?? null,
+        missing: got?.missing ?? [],
+        also,
+        why: whyOf(cfg.model, a.choice, p),
+      }
     }
     if (!state.did && p < th.sure && offered.length) return unsure(`unsure whether to answer (${a.choice})`, p)
     return choiceDecision(a.choice, state, whyOf(cfg.model, a.choice, p))
