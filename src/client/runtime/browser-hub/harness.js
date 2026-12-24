@@ -4,6 +4,7 @@ import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
+import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { readTurn } from './stream.js'
@@ -376,9 +377,23 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   }
 
   /** The plan: one that worked before for the same job (the decision model says so), else one the chat model writes. { nodes, checks, saved } or null. */
-  async function obtainPlan(st, provider, decider, ctx) {
+  async function obtainPlan(st, provider, decider, ctx, tools) {
     const saved = ctx.depth === 0 ? await plans?.find(ctx.objective, decider, st.signal) : null
     if (!saved) {
+      const mine = st.settings.planBy === 'chat' ? null : await planByJev(decider, ctx.objective, tools, st.signal)
+      if (mine) {
+        showDecision(st, `Built by the decision model from what the job needs: ${mine.nodes.length} parts`, true, 0, {
+          verb: 'Plan',
+        })
+        return { ...mine, saved: null }
+      }
+      showDecision(
+        st,
+        'The decision model found no parts of its own: consulting the chat model to write them',
+        true,
+        0,
+        { verb: 'Consulted' },
+      )
       const fresh = await planOf(st, provider, ctx.objective)
       return fresh && { ...fresh, saved: null }
     }
@@ -434,7 +449,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
    * False when there was no usable plan.
    */
   async function splitAndRun(st, provider, messages, tools, decider, ctx) {
-    const plan = await obtainPlan(st, provider, decider, ctx)
+    const plan = await obtainPlan(st, provider, decider, ctx, tools)
     if (!plan) return false
     const { nodes, checks, saved } = plan
     const room = () => Math.max(0, LIMITS.nodes - st.planBook.nodes - nodes.length)

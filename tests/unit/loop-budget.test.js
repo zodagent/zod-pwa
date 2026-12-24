@@ -332,6 +332,40 @@ describe('the audit: what the plan leaves out, what a part needs, a chat model t
     expect(w.rows().some((r) => r.includes('Round 1: doing what is not shown done: list chats'))).toBe(true)
     expect(w.rows().some((r) => r.startsWith('[Part 3]'))).toBe(true)
   })
+  test('the decision model builds the parts itself from what the job needs, and the chat model writes no plan', async () => {
+    const base = planner((k) => (k.startsWith('d') ? 0 : 1))
+    const w = world(
+      {},
+      {
+        decide: (b) => {
+          const keys = Object.keys(b.questions)
+          if (keys.some((k) => /^n\d/.test(k)))
+            return Object.fromEntries(
+              keys.map((k) => [k, { type: 'noul', noul: k === 'n0' || k === 'n1' ? 0.9 : 0.1 }]),
+            )
+          return base(b)
+        },
+        chat: () => 'ok',
+      },
+    )
+    await w.start('do several things')
+    expect(w.rows().some((r) => r.includes('Built by the decision model from what the job needs: 2 parts'))).toBe(true)
+    expect(w.rows().some((r) => r.includes('consulting the chat model to write them'))).toBe(false)
+    expect(w.bodies.some((b) => JSON.stringify(b.messages).includes('Split the job into 2 to 6 parts'))).toBe(false)
+  })
+  test('planBy chat keeps the chat model as the planner', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const w = world(
+      { planBy: 'chat' },
+      { decide: planner(() => 1), chat: asPlan(parts, ['check status', 'list chats']) },
+    )
+    await w.start('do both')
+    expect(w.rows().some((r) => r.includes('Built by the decision model'))).toBe(false)
+    expect(w.rows().some((r) => r.includes('Split into 2 parts'))).toBe(true)
+  })
   test('recovery is bounded: rounds stop at the limit however long something stays unmet', async () => {
     const parts = [
       { task: 'check status', after: [] },

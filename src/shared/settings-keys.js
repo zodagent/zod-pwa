@@ -41,6 +41,13 @@ export const SETTING_KEYS = {
     type: 'bool',
     about: 'Reuse a plan that worked for the same job (off: every job is planned afresh).',
   },
+  planBy: {
+    def: 'jev',
+    type: 'enum',
+    values: ['jev', 'chat'],
+    about:
+      'Who builds the parts of a big job: the decision model (from what the job needs), or the chat model (it writes them).',
+  },
   runSeconds: {
     type: 'number',
     min: 20,
