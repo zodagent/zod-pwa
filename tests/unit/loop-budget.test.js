@@ -223,3 +223,59 @@ describe('phase 2: the decision model reads the arguments', () => {
     expect(JSON.stringify(w.forced()[0].messages.at(-1))).toContain('note')
   })
 })
+
+describe('phase 3: an unsure decision gets a second, narrower look before the chat model takes over', () => {
+  // the first look splits its vote over many tools; asked again about only its three best, it is sure
+  const split = (b, d) => {
+    if (!b.questions.next) return { part: { type: 'choice', choice: 'app', probabilities: { app: 1 } } }
+    const nexts = d.filter((x) => x.questions.next)
+    const options = Object.keys(b.questions.next.criteria || {}).filter((k) => !['answer', 'finish', 'ask'].includes(k))
+    if (nexts.length > 2) return finished
+    return options.length > 3
+      ? {
+          ...calm,
+          next: {
+            type: 'choice',
+            choice: 'zod_status',
+            probabilities: { zod_status: 0.3, chat_manage: 0.28, models_list: 0.2, answer: 0.1 },
+          },
+        }
+      : {
+          ...calm,
+          next: {
+            type: 'choice',
+            choice: 'zod_status',
+            probabilities: { zod_status: 0.8, chat_manage: 0.1, models_list: 0.05 },
+          },
+        }
+  }
+  test('before (one look): the chat model decides the step; now the decision model settles it with no tool loop', async () => {
+    const calls = (w) => w.bodies.filter((b) => b.tools?.length > 3 && !b.tool_choice).length // the chat model's own tool-calling loop
+    const alwaysDefer = world(
+      {},
+      {
+        decide: (b, d) =>
+          b.questions.next
+            ? {
+                ...calm,
+                next: {
+                  type: 'choice',
+                  choice: 'zod_status',
+                  probabilities: { zod_status: 0.3, chat_manage: 0.28, models_list: 0.2 },
+                },
+              }
+            : split(b, d),
+        chat: () => 'ok',
+      },
+    )
+    await alwaysDefer.start('how is zod?')
+    expect(calls(alwaysDefer)).toBeGreaterThanOrEqual(1)
+    expect(alwaysDefer.rows().some((r) => r.includes('chat model decides this step'))).toBe(true)
+
+    const now = world({}, { decide: split, chat: () => 'ok' })
+    await now.start('how is zod?')
+    expect(now.rows().some((r) => r.includes('looking again at zod_status, chat_manage, models_list'))).toBe(true)
+    expect(now.toolRuns()).toBe(1)
+    expect(calls(now)).toBe(0)
+  })
+})

@@ -177,6 +177,13 @@ const alongside = (a, th, readsOnly) =>
         .slice(0, 2)
         .map(([n]) => n)
     : []
+/** The three most likely tools of an answer, to look at again when it is not sure. */
+const topNames = (a, offered) =>
+  Object.entries(a.probabilities || {})
+    .filter(([n]) => offered.some((t) => t.function.name === n))
+    .sort((x, y) => Number(y[1]) - Number(x[1]))
+    .slice(0, 3)
+    .map(([n]) => n)
 const twoOf = (a) =>
   Object.keys(a.probabilities || {})
     .slice(0, 2)
@@ -452,7 +459,7 @@ export function createDecider(cfg) {
     if (judged) return judged
     const a = answerOf(r.answers, 'next', 'choice')
     if (!a?.choice) return null
-    const unsure = (what, p) => ({ op: 'defer', why: whyOf(cfg.model, what, p) }) // not sure enough: the chat model, which has the tools, decides
+    const unsure = (what, p) => ({ op: 'defer', why: whyOf(cfg.model, what, p), candidates: topNames(a, offered) }) // not sure enough: the chat model, which has the tools, decides
     const p = Number(a.probabilities?.[a.choice] ?? a.confidence ?? 0)
     const t = offered.find((x) => x.function.name === a.choice)
     if (t) {

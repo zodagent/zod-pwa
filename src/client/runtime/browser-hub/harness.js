@@ -62,6 +62,23 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     })
   }
 
+  /**
+   * An unsure decision gets one more look from the decision model, with only its own best candidates on offer (a choice among three is easier than among
+   * twenty-four). If it is sure then, that decision stands; if not, the chat model takes over as before.
+   */
+  async function lookAgain(st, decider, state, tools, d) {
+    const names = d.candidates || []
+    if (d.op !== 'defer' || names.length < 2) return d
+    showDecision(st, `Not sure (${d.why}): looking again at ${names.join(', ')}`, true, d.ms)
+    const again = await decideStep(
+      st,
+      decider,
+      state,
+      tools.filter((t) => names.includes(t.function.name)),
+    )
+    return again && again.op !== 'defer' ? again : d
+  }
+
   /** The arguments of a tool the decision model chose that it could not read off the request, written by the chat model (made to call exactly that tool); null when it cannot. */
   async function writeArgs(st, provider, messages, tool, known = {}, missing = []) {
     try {
@@ -222,7 +239,8 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       if (out) return stopAt(st, provider, messages, history.slice(before), out)
       await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
       const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
-      const d = await decideStep(st, decider, state, tools)
+      const first = await decideStep(st, decider, state, tools)
+      const d = first && (await lookAgain(st, decider, state, tools, first))
       if (!d) return converse(st, provider, messages, tools)
       if (d.op !== 'call') return endWith(st, provider, messages, tools, d, history.slice(before))
       showChoice(st, d)
