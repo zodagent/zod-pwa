@@ -6,6 +6,7 @@ import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
 import { createAgents } from './agents.js'
+import { budgetOf } from './budget.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider, ruleFlag } from './decide.js'
 import { createHarness, secs } from './harness.js'
@@ -327,7 +328,7 @@ export function createChatRunner({
    */
   async function contextFor(st, all, decider) {
     const window = Number(st.settings.contextWindow) || (await windowFor(st.provider, fetchImpl))
-    const summarize = (text) => summarise(st.provider, text, st.signal)
+    const summarize = (text) => askModel(st.provider, SUMMARISE, text, st.signal)
     let messages = all
     if (decider) {
       const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
@@ -382,7 +383,6 @@ export function createChatRunner({
   }
   const SUMMARISE =
     'Summarise this earlier part of a chat in under 300 words: what the person wants, what was decided, what was done (tools used and what they returned), and anything still open. Plain sentences, no preamble.'
-  const summarise = (provider, text, signal) => askModel(provider, SUMMARISE, text, signal)
 
   const STYLES = {
     answer: "Answer the person's latest request in full, using what the steps returned.",
@@ -465,26 +465,14 @@ export function createChatRunner({
   })
 
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
-  async function converse(st, provider, messages, tools, why = NO_DECIDER) {
+  async function converse(st, provider, messages, tools, why = NO_DECIDER, budget = budgetOf(st.settings)) {
     let offer = tools
     for (let step = 0; step < MAX_STEPS; step++) {
+      const over = budget.over(st, step) // the run's own limits (shared with the decided loop when this is its fallback)
+      if (over) return stopped(st, `the limit of ${over}`, offer)
       const turnReq = await requestTurn(st, provider, messages, offer)
       offer = turnReq.tools
-      const sep = st.text && !/\s$/.test(st.text) && step > 0 ? '\n\n' : ''
-      let first = true
-      const turn = await readTurn(turnReq.res, {
-        onText: (t) => {
-          st.start()
-          const out = first ? sep + t : t
-          first = false
-          st.text += out
-          emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
-        },
-        onThink: (t) => {
-          st.start()
-          emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
-        },
-      })
+      const turn = await streamTurn(st, turnReq.res, step > 0)
       if (!turn.calls.length) break
       const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
       harness.showDecision(st, `Chose ${calls.map((c) => c.name).join(', ')} (${why})`)
@@ -501,12 +489,36 @@ export function createChatRunner({
         messages.push({ role: 'tool', tool_call_id: c.id, content: await useTool(st, c) })
         if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
       }
-      if (step === MAX_STEPS - 1) {
-        const note = '\n\n(I stopped after several steps. Tell me to go on if you want me to continue.)'
-        st.text += note
-        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: note })
-      }
+      if (step === MAX_STEPS - 1) stopped(st, 'several steps')
     }
+    return offer
+  }
+
+  /** One streamed turn of the chat model into the reply (a later turn is set off from the text before it). */
+  function streamTurn(st, res, later) {
+    let first = true
+    const sep = later && st.text && !/\s$/.test(st.text) ? '\n\n' : ''
+    return readTurn(res, {
+      onText: (t) => {
+        st.start()
+        const out = first ? sep + t : t
+        first = false
+        st.text += out
+        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
+      },
+      onThink: (t) => {
+        st.start()
+        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+      },
+    })
+  }
+
+  /** Says the tool loop stopped at a limit, and that the person can tell it to go on. */
+  function stopped(st, what, offer) {
+    const note = `\n\n(I stopped at ${what}. Tell me to go on if you want me to continue.)`
+    st.start()
+    st.text += note
+    emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: note })
     return offer
   }
 

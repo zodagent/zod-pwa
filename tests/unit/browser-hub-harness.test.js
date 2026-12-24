@@ -264,6 +264,16 @@ describe('the harness in a run', () => {
     expect(row.run.args.decision).toContain('consulting the chat model')
     expect(r.bodies[0].tools.length).toBeGreaterThan(0) // the chat model was given the tools, not asked to write without them
   })
+  test('the emergency fallback keeps the run budget: it stops at the model-call limit instead of looping', async () => {
+    const r = run({
+      decide: () => new Response('no', { status: 400 }),
+      settings: { runModelCalls: 4 },
+      chat: () => ({ tool: 'zod_status' }),
+    })
+    await r.start('how is everything?')
+    expect(r.bodies.length).toBeLessThanOrEqual(6)
+    expect(r.events.some((e) => e.kind === 'token' && String(e.text).includes('model calls'))).toBe(true)
+  })
   test('when the decision model fails, the person is told and the chat model decides', async () => {
     const r = run({ decide: () => new Response('no', { status: 400 }), chat: () => 'plain' })
     await r.start('hello')

@@ -503,7 +503,8 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return true
   }
 
-  const fallback = (run) => (run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools, EMERGENCY))
+  const fallback = (run) =>
+    run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools, EMERGENCY, run.budget)
 
   /** The decision to split the job: plan it and run the parts (the loop then goes on and judges the result), or hand over when there is no usable plan. */
   async function planStep(run, d) {
