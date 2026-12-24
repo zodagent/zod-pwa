@@ -192,7 +192,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     if (!args)
       return `You could not form the arguments for ${d.name}. Say what you need to know, and ask the person for it.`
     return [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
-      id: `call_${step}_${i}`,
+      id: `${(st.label || '').replace(/\W/g, '')}call_${step}_${i}`,
       name: c.name,
       args: JSON.stringify(c.args),
     }))
