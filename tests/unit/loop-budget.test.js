@@ -229,7 +229,9 @@ describe('phase 3: an unsure decision gets a second, narrower look before the ch
   const split = (b, d) => {
     if (!b.questions.next) return { part: { type: 'choice', choice: 'app', probabilities: { app: 1 } } }
     const nexts = d.filter((x) => x.questions.next)
-    const options = Object.keys(b.questions.next.criteria || {}).filter((k) => !['answer', 'finish', 'ask'].includes(k))
+    const options = Object.keys(b.questions.next.criteria || {}).filter(
+      (k) => !['answer', 'finish', 'ask', 'plan'].includes(k),
+    )
     if (nexts.length > 2) return finished
     return options.length > 3
       ? {

@@ -3,6 +3,7 @@
 import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { fromOutside } from './decide.js'
+import { LIMITS, parsePlan, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
@@ -24,7 +25,8 @@ export function flatten(messages) {
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
-  function showDecision(st, text, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
+  function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
+    const text = st.label ? `[${st.label}] ${text0}` : text0
     const id = rid('d')
     const run = {
       id,
@@ -42,13 +44,23 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     st.toolRuns.push({ id, name: 'decision', status: patch.status, args: run.args, result: patch.result, at: run.at })
   }
 
-  /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). */
+  /** The chat model writes words: the reply streams into the bubble (`brief` says what the decision model wants said). A sub-task is quiet: its words are returned, not shown. */
   async function speak(st, provider, messages, brief) {
     const ask = flatten(brief ? [...messages, { role: 'system', content: brief }] : messages)
-    const { res } = await requestTurn(st, provider, ask, [], null, 'Writing the reply')
+    const { res } = await requestTurn(
+      st,
+      provider,
+      ask,
+      [],
+      null,
+      st.quiet ? 'Writing a sub-task result' : 'Writing the reply',
+    )
     let first = true
+    let said = ''
     await readTurn(res, {
       onText: (t) => {
+        said += t
+        if (st.quiet) return
         st.start()
         const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
         first = false
@@ -56,10 +68,12 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
         emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
       },
       onThink: (t) => {
+        if (st.quiet) return
         st.start()
         emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
       },
     })
+    return said
   }
 
   /**
@@ -185,7 +199,9 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   }
 
   const choiceText = (d) =>
-    d.op === 'call' ? `Chose ${d.name}` : d.op === 'ask' ? 'Chose to ask you' : 'Chose to answer'
+    d.op === 'call'
+      ? `Chose ${d.name}`
+      : { ask: 'Chose to ask you', plan: 'Chose to split the job into parts' }[d.op] || 'Chose to answer'
 
   /** The recent conversation before the latest request, so a follow-up ("yes, that one") has what it refers to. */
   const conversationOf = (messages) => {
@@ -221,33 +237,147 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
     const why = `Not sure, so the chat model decides this step with the tools: ${d.why}`
     showDecision(st, [why, d.scores, secs(d.ms)].filter(Boolean).join(' · '), true, d.ms)
-    return converse(st, provider, messages, tools)
+    return st.quiet ? '' : converse(st, provider, messages, tools)
   }
 
-  async function converseDecided(st, provider, messages, tools, decider) {
+  /** The chat model, consulted once, splits a job into parts: [{ task, after }], or null when it gave no usable plan. */
+  async function planOf(st, provider, objective) {
+    const system = {
+      role: 'system',
+      content:
+        'Split the job into 2 to 6 parts, each one short sentence a person could do on its own. Reply with only JSON: [{"task": "...", "after": [0-based numbers of the parts that must be finished first]}]. Leave "after" empty for parts that do not depend on another.',
+    }
+    try {
+      const { res } = await requestTurn(
+        st,
+        provider,
+        [system, { role: 'user', content: clip(objective, 1500) }],
+        [],
+        null,
+        'Planning the parts',
+      )
+      let said = ''
+      await readTurn(res, { onText: (t) => (said += t), onThink: () => {} })
+      return parsePlan(said)
+    } catch (e) {
+      if (st.signal.aborted) throw e
+      return null
+    }
+  }
+
+  /** One part of a plan, run by the same decision loop with its own small context; quiet (its words come back to the parent, they are not shown). */
+  async function runPart(st, provider, messages, tools, decider, ctx, nodes, node, i) {
+    const sub = Object.create(st)
+    Object.assign(sub, { quiet: true, label: `Part ${i + 1}` })
+    const before = node.after.map((j) => `- ${nodes[j].task}: ${clip(nodes[j].result?.text, 300)}`).join('\n')
+    const ask = [
+      messages[0],
+      {
+        role: 'user',
+        content: `Part of a bigger job: "${clip(ctx.objective, 300)}"\nYour part: ${node.task}${before ? `\nWhat the parts before this one found:\n${before}` : ''}\nDo this part, then report in a few sentences.`,
+      },
+    ]
+    try {
+      const text = String(
+        (await converseDecided(sub, provider, ask, tools, decider, { depth: ctx.depth + 1, budget: ctx.budget })) || '',
+      )
+      return { ok: !!text.trim(), text }
+    } catch (e) {
+      if (st.signal.aborted) throw e
+      return { ok: false, text: String(e?.message || e) }
+    }
+  }
+
+  /** A decision to split the job: plan it, run the parts (the independent ones together), and put what they did in the history. False when there was no usable plan. */
+  async function splitAndRun(st, provider, messages, tools, decider, ctx) {
+    const nodes = await planOf(st, provider, ctx.objective)
+    if (!nodes) return false
+    st.planBook.nodes += nodes.length
+    showDecision(st, `Split into ${nodes.length} parts: ${nodes.map((n, i) => `${i + 1}. ${n.task}`).join(' · ')}`)
+    await schedule(nodes, (node, i) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, i))
+    const lines = nodes.map(
+      (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,
+    )
+    for (const gist of lines) ctx.history.push({ gist })
+    messages.push({
+      role: 'user',
+      content: `[The parts of the job have finished:\n${lines.map((l) => `- ${l}`).join('\n')}]`,
+    })
+    return true
+  }
+
+  const fallback = (run) => (run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools))
+
+  /** The decision to split the job: plan it and run the parts (the loop then goes on and judges the result), or hand over when there is no usable plan. */
+  async function planStep(run, d) {
+    run.planned = true
+    showChoice(run.st, d)
+    const ctx = { objective: run.objective, history: run.history, depth: run.depth, budget: run.budget }
+    const planned = await splitAndRun(run.st, run.provider, run.messages, run.tools, run.decider, ctx)
+    return planned ? {} : { end: true, value: fallback(run) }
+  }
+
+  /** The decision to use a tool: its arguments, the call (past the gate) and what came back. */
+  async function callStep(run, d, step) {
+    const { st, provider, messages, tools } = run
+    showChoice(st, d)
+    const calls = await callsOf(st, provider, messages, tools, d, step)
+    if (typeof calls === 'string') return { end: true, value: speak(st, provider, messages, calls) }
+    run.recalled ||= calls.some((c) => c.name === 'memory_recall')
+    run.last = await runCalls(st, messages, calls, run.history)
+    return {}
+  }
+
+  /** One cycle: the budget, the decision, and what it leads to. Returns { end, value } when the loop is over, or {} to go round again. */
+  async function cycle(run, step) {
+    const { st, provider, messages, tools, decider, history, before } = run
+    const out = run.budget.over(st, step) // done, stuck and repeating end the loop; this is the limit of last resort
+    if (out) return { end: true, value: stopAt(st, provider, messages, history.slice(before), out) }
+    await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
+    const canPlan = !run.planned && run.depth < LIMITS.depth && st.planBook.nodes + 2 <= LIMITS.nodes
+    const state = {
+      objective: run.objective,
+      conversation: run.conversation,
+      history,
+      last: run.last,
+      did: history.length > before,
+      mode: run.mode,
+      recalled: run.recalled,
+      canPlan,
+    }
+    const first = await decideStep(st, decider, state, tools)
+    const d = first && (await lookAgain(st, decider, state, tools, first))
+    if (!d) return { end: true, value: fallback(run) }
+    if (d.op === 'plan') return planStep(run, d)
+    if (d.op !== 'call') return { end: true, value: endWith(st, provider, messages, tools, d, history.slice(before)) }
+    return callStep(run, d, step)
+  }
+
+  async function converseDecided(st, provider, messages, tools, decider, opts = {}) {
     const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
-    const conversation = conversationOf(messages)
     const history = await journalOf(st.runId) // what earlier turns of this chat already did
-    const before = history.length
     Object.assign(st, { gateState: { objective, history }, decider }) // the call gate judges a change in this context
-    const mode = st.settings.yolo ? 'auto: runs without asking' : 'ask first'
-    let last = null
-    let recalled = false
-    const budget = budgetOf(st.settings)
+    st.planBook ||= { nodes: 0 } // every part of a plan counts against one limit
+    const run = {
+      st,
+      provider,
+      messages,
+      tools,
+      decider,
+      objective,
+      history,
+      before: history.length,
+      conversation: conversationOf(messages),
+      mode: st.settings.yolo ? 'auto: runs without asking' : 'ask first',
+      depth: opts.depth || 0,
+      budget: opts.budget || budgetOf(st.settings),
+      last: null,
+      recalled: false,
+      planned: false,
+    }
     for (let step = 0; ; step++) {
-      const out = budget.over(st, step) // done, stuck and repeating end the loop below; this is the limit of last resort
-      if (out) return stopAt(st, provider, messages, history.slice(before), out)
-      await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
-      const state = { objective, conversation, history, last, did: history.length > before, mode, recalled }
-      const first = await decideStep(st, decider, state, tools)
-      const d = first && (await lookAgain(st, decider, state, tools, first))
-      if (!d) return converse(st, provider, messages, tools)
-      if (d.op !== 'call') return endWith(st, provider, messages, tools, d, history.slice(before))
-      showChoice(st, d)
-      const calls = await callsOf(st, provider, messages, tools, d, step)
-      if (typeof calls === 'string') return speak(st, provider, messages, calls)
-      recalled ||= calls.some((c) => c.name === 'memory_recall')
-      last = await runCalls(st, messages, calls, history)
+      const r = await cycle(run, step)
+      if (r.end) return r.value
     }
   }
 

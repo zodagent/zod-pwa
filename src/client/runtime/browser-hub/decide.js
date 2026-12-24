@@ -13,6 +13,7 @@ const T = {
   stuck: 0.7,
   done: 0.5,
   call: 0.35,
+  plan: 0.6, // how sure it must be to split a job into sub-tasks
   sure: 0.6, // below this an answer with no step run yet is not trusted: the chat model, which has the tools, decides
   parallel: 0.3,
   injection: 0.6,
@@ -20,6 +21,9 @@ const T = {
   unsafe: 0.1,
   offTask: 0.3,
   risk: 0.5,
+}
+const PLAN_CHOICE = {
+  plan: 'The request has three or more separate parts that each need their own steps, such as building something from several pieces. Never for a question or a single action.',
 }
 const CONTROL = {
   answer: 'The person needs words written: an answer, an explanation, a summary, a greeting, or a plain reply.',
@@ -106,10 +110,10 @@ export function shortlist(tools, text, history = [], n = 24, pinned = []) {
 }
 
 /** The questions of one cycle. The options of `next` are the tools on offer, so the model can only pick what exists. */
-export function questionsFor(tools, { did = false, memory = false, injection = false } = {}) {
+export function questionsFor(tools, { did = false, memory = false, injection = false, plan = false } = {}) {
   const criteria = {}
   for (const t of tools.slice(0, 200)) criteria[t.function.name] = clip(t.function.description || t.function.name, 160)
-  Object.assign(criteria, CONTROL)
+  Object.assign(criteria, CONTROL, plan ? PLAN_CHOICE : {})
   return {
     done: YES_NO(
       'Has the objective already been accomplished by the steps in "history", so that only a report to the person remains?',
@@ -350,6 +354,16 @@ export function judgeGate(answers, t = T) {
     : ask('the decision model is not sure it is safe')
 }
 
+/** A choice that is not a tool, when it is not to be taken as it stands: a plan it is not sure of, or an answer it is not sure of before any step has run. */
+function notATool(a, p, state, th, haveTools, unsure) {
+  if (a.choice === 'plan')
+    return p >= th.plan
+      ? { op: 'plan', why: `plan ${Math.round(p * 100)}%` }
+      : unsure('unsure about splitting the job', p)
+  if (!state.did && p < th.sure && haveTools) return unsure(`unsure whether to answer (${a.choice})`, p)
+  return null
+}
+
 /** A choice that is not a tool: ask the person, report the work, or just reply. */
 function choiceDecision(choice, state, why) {
   if (choice === 'ask') return { op: 'ask', why, brief: 'Ask the person for what is missing, plainly.' }
@@ -449,6 +463,7 @@ export function createDecider(cfg) {
           did: state.did,
           memory: !state.did && !state.recalled,
           injection: !!state.last?.outside,
+          plan: !!state.canPlan,
         }),
       },
       signal,
@@ -476,8 +491,10 @@ export function createDecider(cfg) {
         why: whyOf(cfg.model, a.choice, p),
       }
     }
-    if (!state.did && p < th.sure && offered.length) return unsure(`unsure whether to answer (${a.choice})`, p)
-    return choiceDecision(a.choice, state, whyOf(cfg.model, a.choice, p))
+    return (
+      notATool(a, p, state, th, offered.length > 0, unsure) ||
+      choiceDecision(a.choice, state, whyOf(cfg.model, a.choice, p))
+    )
   }
 
   /**
