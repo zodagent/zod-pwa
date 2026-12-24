@@ -440,11 +440,6 @@ export function createDecider(cfg) {
    * { op: 'call', name, args|null, also } | { op: 'answer', brief } | { op: 'ask', brief } | null (no usable answer: the caller says so and falls back).
    */
   async function decide(state, tools, signal, readsOnly = (_name) => false) {
-    const box = {}
-    const out = await choose(box, state, tools, signal, readsOnly)
-    return out ? { ...out, scores: box.scores } : out
-  }
-  async function choose(box, state, tools, signal, readsOnly) {
     const offered = shortlist(tools, state.objective, state.history, 24, state.pinned)
     const r = await post(
       {
@@ -468,11 +463,16 @@ export function createDecider(cfg) {
       },
       signal,
     )
-    box.scores = scoreText(r.answers)
+    const out = await choose(r.answers, state, offered, signal, readsOnly)
+    return out && { ...out, scores: scoreText(r.answers) }
+  }
+
+  /** What the answers say to do: a verdict first (outside instructions, needs the person, going in circles, done), else the chosen step. Null when there is none. */
+  async function choose(answers, state, offered, signal, readsOnly) {
     const th = { ...T, ...cfg.thresholds }
-    const judged = verdictOf(r.answers || {}, state, cfg.model, th)
+    const judged = verdictOf(answers || {}, state, cfg.model, th)
     if (judged) return judged
-    const a = answerOf(r.answers, 'next', 'choice')
+    const a = answerOf(answers, 'next', 'choice')
     if (!a?.choice) return null
     const unsure = (what, p) => ({ op: 'defer', why: whyOf(cfg.model, what, p), candidates: topNames(a, offered) }) // not sure enough: the chat model, which has the tools, decides
     const p = Number(a.probabilities?.[a.choice] ?? a.confidence ?? 0)
@@ -531,35 +531,20 @@ export function createDecider(cfg) {
    * The chat model is then given only what is needed (the rest is set aside), which is how this model compresses the context.
    */
   async function relevance(objective, items, signal) {
-    try {
-      const questions = Object.fromEntries(
+    const p = await judge(
+      Object.fromEntries(
         items.map((_, i) => [
           `keep_${i}`,
-          YES_NO(
-            `Item ${i} in "items" is an earlier exchange. Is it needed to understand or answer "request": does it hold a fact, name, decision, file or task that the request refers to or builds on?`,
-            'The request needs it.',
-            'The request does not need it.',
-          ),
+          `Item ${i} in "items" is an earlier exchange. Is it needed to understand or answer "request": does it hold a fact, name, decision, file or task that the request refers to or builds on?`,
         ]),
-      )
-      const r = await post(
-        {
-          model: cfg.model,
-          state: JSON.stringify({
-            request: clip(objective, 600),
-            items: items.map((m, i) => ({ id: i, person: clip(m.person, 240), zod: clip(m.zod, 240) })),
-          }),
-          questions,
-        },
-        signal,
-      )
-      return items.map((_, i) =>
-        answerOf(r.answers, `keep_${i}`, 'noul') ? Number(r.answers[`keep_${i}`].noul) : null,
-      )
-    } catch (e) {
-      if (signal?.aborted) throw e
-      return null
-    }
+      ),
+      {
+        request: clip(objective, 600),
+        items: items.map((m, i) => ({ id: i, person: clip(m.person, 240), zod: clip(m.zod, 240) })),
+      },
+      signal,
+    )
+    return p && items.map((_, i) => p[`keep_${i}`])
   }
 
   /**

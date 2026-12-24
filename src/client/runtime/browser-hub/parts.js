@@ -20,34 +20,39 @@ export async function readDependencies(decider, nodes, signal) {
   })
 }
 
-/** The things the person asked for that no part covers. */
-export async function uncovered(decider, nodes, checks, signal) {
+/** The checks the decision model answers "no" to (a check it cannot judge is not counted): one yes/no question per check, asked together. */
+async function lacking(decider, checks, question, state, signal) {
   if (!checks.length) return []
-  const questions = Object.fromEntries(
-    checks.map((c, k) => [
-      `c${k}`,
-      `Is "${clip(c, 140)}" (something the person asked for) done by at least one of the listed parts, or clearly part of one?`,
-    ]),
-  )
-  const p = await decider.judge(questions, { parts: nodes.map((n, i) => `${i + 1}. ${clip(n.task, 160)}`) }, signal)
+  const questions = Object.fromEntries(checks.map((c, k) => [`c${k}`, question(clip(c, 140))]))
+  const p = await decider.judge(questions, state, signal)
   return p ? checks.filter((_, k) => p[`c${k}`] !== null && p[`c${k}`] < YES) : []
 }
 
+/** The things the person asked for that no part covers. */
+export const uncovered = (decider, nodes, checks, signal) =>
+  lacking(
+    decider,
+    checks,
+    (c) =>
+      `Is "${c}" (something the person asked for) done by at least one of the listed parts, or clearly part of one?`,
+    { parts: nodes.map((n, i) => `${i + 1}. ${clip(n.task, 160)}`) },
+    signal,
+  )
+
 /** The things asked for that the finished parts do not show done. */
-export async function unmet(decider, nodes, checks, signal) {
-  if (!checks.length) return []
-  const questions = Object.fromEntries(
-    checks.map((c, k) => [
-      `c${k}`,
-      `Do the results show that "${clip(c, 140)}" was actually done (not only planned or attempted)?`,
-    ]),
+export const unmet = (decider, nodes, checks, signal) =>
+  lacking(
+    decider,
+    checks,
+    (c) => `Do the results show that "${c}" was actually done (not only planned or attempted)?`,
+    {
+      results: nodes.map(
+        (n, i) =>
+          `${i + 1}. ${clip(n.task, 100)} -> ${n.result?.ok ? 'done' : 'not done'}: ${clip(n.result?.text, 200)}`,
+      ),
+    },
+    signal,
   )
-  const results = nodes.map(
-    (n, i) => `${i + 1}. ${clip(n.task, 100)} -> ${n.result?.ok ? 'done' : 'not done'}: ${clip(n.result?.text, 200)}`,
-  )
-  const p = await decider.judge(questions, { results }, signal)
-  return p ? checks.filter((_, k) => p[`c${k}`] !== null && p[`c${k}`] < YES) : []
-}
 
 /** The parts that may run side by side: the decision model says, for each ready part, whether it can go while the others do (it neither needs nor changes what they do). */
 export async function together(decider, wave, signal) {

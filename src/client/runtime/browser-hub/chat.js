@@ -313,7 +313,6 @@ export function createChatRunner({
       [{ role: 'system', content: systemFor(settings, decider, persona) }, ...talk],
       decider,
     )
-    st.messages = messages
     await respond(st, run, st.provider, messages, tools, decider)
     totalRow(st, began)
     const done = extra?.sub ? null : finishedNote(run, prompt, runId)
