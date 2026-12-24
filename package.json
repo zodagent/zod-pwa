@@ -28,6 +28,7 @@
     "lint": "biome lint --diagnostic-level=error",
     "format": "biome format --write",
     "check": "biome ci --diagnostic-level=error && bun run check:size && bun run check:safety && bun run check:types && bun run knip && bun run test",
+    "bench:loop": "bun run buildScripts/bench-loop.mjs",
     "check:size": "bun run buildScripts/check-size.mjs",
     "check:safety": "bun run buildScripts/check-safety.mjs",
     "check:types": "bun run buildScripts/check-types.mjs",
