@@ -17,12 +17,9 @@ import { createCompleter, createModelLister, decisionOf, providerOf } from './pr
 import { createRoutines } from './routines.js'
 import { createSelf } from './self.js'
 import { createStatus } from './status.js'
-import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
+import { createFileStore, memoryAdapter } from './store.js'
 import { createUpdater } from './updates.js'
 import { createLibrary, createWallpaperRoutes } from './wallpapers.js'
-
-/** The paths the page sends to its hub (the same pattern runtime/hub.js uses). */
-const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
 
 const json = (body, status = 200) => ({ status, json: body })
 const NOT_HERE = {
@@ -43,6 +40,7 @@ export function createBrowserHub({
   versionUrl = 'version.json',
   libraryUrl = 'wallpapers/library.json',
   retryMs = 1200,
+  raise = undefined,
 } = {}) {
   const sockets = new Set()
   const logs = [] // what the page reported about itself (runtime/remote-logger): the last 200, for finding problems
@@ -101,7 +99,7 @@ export function createBrowserHub({
       emit('', { kind: 'state_patch', patch: { settings: settingsCache } })
     },
   })
-  const notes = createNotifications({ files, emit, getSettings: () => settingsCache })
+  const notes = createNotifications({ files, emit, getSettings: () => settingsCache, raise })
   const skills = createSkills({ files, link, getSettings: () => settingsCache })
   const connectors = createConnectors({ link })
   const status = createStatus({
@@ -413,184 +411,4 @@ export function createBrowserHub({
   }
 
   return { handle, emit, runner, sockets, files, refresh, updater, logs, link, routines }
-}
-
-// ── the page side: fetch and WebSocket answered from the hub ───────────────────────────────────────────
-
-class HubSocket {
-  onopen = null
-  onmessage = null
-  onclose = null
-  constructor(url, hub) {
-    this.url = String(url)
-    this.readyState = 0
-    this.hub = hub
-    hub.sockets.add(this)
-    setTimeout(() => {
-      if (this.readyState !== 0) return
-      this.readyState = 1
-      this.onopen?.({ type: 'open' })
-    }, 0)
-  }
-  deliver(data) {
-    if (this.readyState === 1) this.onmessage?.({ data })
-  }
-  send() {}
-  close() {
-    if (this.readyState === 3) return
-    this.readyState = 3
-    this.hub.sockets.delete(this)
-    this.onclose?.({ code: 1000, type: 'close' })
-  }
-  addEventListener(t, fn) {
-    this[`on${t}`] = fn
-  }
-  removeEventListener() {}
-}
-
-async function installBrowserHub(win = window) {
-  if (win.__zodBrowserHub) return win.__zodBrowserHub
-  const real = win.fetch.bind(win)
-  let version = '0.0.0'
-  let build = ''
-  const versionUrl = new URL('version.json', win.document.baseURI).href
-  try {
-    const v = await (await real(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store' })).json()
-    version = v.version || version
-    build = v.build || ''
-  } catch {}
-  let secrets = {}
-  try {
-    const raw = win.localStorage.getItem('zod-browser:secrets')
-    if (raw) secrets = JSON.parse(raw)
-  } catch {}
-  const adapter = (() => {
-    try {
-      return win.indexedDB ? idbAdapter() : memoryAdapter()
-    } catch {
-      return memoryAdapter()
-    }
-  })()
-  const hub = createBrowserHub({
-    files: createFileStore(adapter),
-    secrets: {
-      get: (k) => secrets[k] || '',
-      set: (k, v) => {
-        secrets[k] = v
-        try {
-          win.localStorage.setItem('zod-browser:secrets', JSON.stringify(secrets))
-        } catch {}
-      },
-    },
-    fetchImpl: real,
-    libraryUrl: new URL('wallpapers/library.json', win.document.baseURI).href,
-    version,
-    build,
-    versionUrl,
-    origin: win.location.origin,
-    applyUpdate: async () => {
-      try {
-        for (const k of await win.caches.keys()) await win.caches.delete(k)
-        const reg = await win.navigator.serviceWorker?.getRegistration()
-        await reg?.update()
-      } catch {}
-      win.location.reload()
-    },
-  })
-  await hub.refresh()
-
-  const w = /** @type {any} */ (win)
-  w.fetch = async (input, init = {}) => {
-    const url = new URL(
-      typeof input === 'string' || input instanceof URL ? String(input) : input.url,
-      win.location.href,
-    )
-    if (url.origin === win.location.origin && HUB_PATH.test(url.pathname)) {
-      const method = init.method || (typeof input === 'object' && input.method) || 'GET'
-      let body = init.body
-      if (body === undefined && typeof input === 'object' && input.text) body = await input.clone().text()
-      const r = await hub.handle(
-        method,
-        url.pathname,
-        url.search,
-        typeof body === 'string' ? body : body ? String(body) : '',
-      )
-      if (r.dataUrl) {
-        const [head, b64] = r.dataUrl.split(',')
-        const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-        return new Response(bin, { status: 200, headers: { 'content-type': head.slice(5, head.indexOf(';')) } })
-      }
-      if (r.text !== undefined)
-        return new Response(r.text, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8' } })
-      return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'content-type': 'application/json' } })
-    }
-    return real(input, init)
-  }
-  const Native = win.WebSocket
-  w.WebSocket = function WebSocket(url, protocols) {
-    if (/\/zod-(chat|reload)(\?|$)/.test(String(url))) return new HubSocket(url, hub)
-    return new Native(url, protocols)
-  }
-  Object.assign(w.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
-  w.WebSocket.prototype = Native.prototype
-  // look for a newer build every ten minutes and when the tab comes back; a tab nobody is looking at, with no chat answering, updates itself quietly
-  const stop = new AbortController()
-  const look = async () => {
-    await hub.updater.check()
-    if (hub.updater.available() && win.document.hidden && !hub.runner.running().length) void hub.updater.apply()
-  }
-  const timer = win.setInterval(look, 10 * 60 * 1000)
-  stop.signal.addEventListener('abort', () => win.clearInterval(timer))
-  win.document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (!win.document.hidden) void hub.updater.check()
-    },
-    { signal: stop.signal },
-  )
-  hub.stop = () => stop.abort()
-  await pairFromAddress(win, hub)
-  watchRoutines(win, hub, stop.signal)
-  win.__zodBrowserHub = hub
-  win.__zodBrowserMode = true
-  win.document.documentElement.dataset.browserHub = '1'
-  return hub
-}
-
-/** `zod-daemon open` opens this page with a one-time code in the address (after the #, which no server ever sees): pair with it and clear the address. */
-async function pairFromAddress(win, hub) {
-  const hash = new URLSearchParams(win.location.hash.replace(/^#/, ''))
-  if (!hash.get('code')) return
-  const r = await hub.link.pair(hash.get('code'), hash.get('daemon'))
-  win.__zodDaemonPaired = r.ok
-  win.history.replaceState(null, '', win.location.pathname + win.location.search)
-}
-
-/** Runs the daemon did while this page was closed show up in the Routines screen: brought in now and whenever the tab comes back. */
-function watchRoutines(win, hub, signal) {
-  void hub.routines.pullRuns()
-  win.document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (!win.document.hidden) void hub.routines.pullRuns()
-    },
-    { signal },
-  )
-}
-
-/** Use the browser hub when there is no server to talk to: on GitHub Pages or with ?hub=browser always, never with ?hub=server. */
-export async function maybeInstallBrowserHub(win = window) {
-  if (typeof win === 'undefined' || !win.location?.protocol.startsWith('http')) return null
-  const search = win.location.search
-  if (/[?&]hub=server\b/.test(search)) return null
-  const forced = /[?&]hub=browser\b/.test(search) || /\.github\.io$/.test(win.location.hostname)
-  if (!forced) {
-    try {
-      const r = await win.fetch('/api/bootstrap', { signal: AbortSignal.timeout(2500) })
-      if ((await r.json())?.ok) return null // a Zod server answered: the page works as it always did
-    } catch {
-      /* no server: the browser hub */
-    }
-  }
-  return installBrowserHub(win)
 }

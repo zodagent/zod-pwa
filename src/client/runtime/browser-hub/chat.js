@@ -11,38 +11,23 @@ import { createDecider, ruleFlag } from './decide.js'
 import { createHarness, secs } from './harness.js'
 import { createLibrary } from './library.js'
 import { finishedNote, headline } from './notifications.js'
+import { createPlans } from './plans.js'
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf } from './provider.js'
 import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
+import { ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
 import { zodHooks } from './zod-hooks.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
 const MAX_STEPS = 12
-const ROLE_KEEPS = new Set(['zod_status', 'memory_recall', 'chats_search', 'tools_search', 'llm_write', 'skill_use'])
-const SUB_BLOCKED = new Set([
-  'agent_spawn',
-  'zod_settings',
-  'chat_manage',
-  'library_manage',
-  'theme_make',
-  'memory_remember',
-  'memory_forget',
-])
 const RESULT_KEEP = 12000
 
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const rid = (p) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`
 const clip = (s, n) =>
   String(s).length > n ? `${String(s).slice(0, n)}\n[cut: ${String(s).length - n} more characters]` : String(s)
-
-const EXT_LINK = 'https://www.zodagent.com/resources/download'
-/** A browser tool that failed because Chrome is not connected: its words, plus what to tell the person (the model passes it on). */
-function withExtensionHelp(name, r) {
-  if (!name.startsWith('browser_') || r.ok || !/not connected/i.test(r.text || '')) return r.text
-  return `${r.text}\nTell the person to install the Zod Chrome extension and keep Chrome open: [Install the extension](${EXT_LINK}).`
-}
 
 export function createChatRunner({
   files,
@@ -564,7 +549,15 @@ export function createChatRunner({
   }
 
   const requestTurn = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
-  const harness = createHarness({ requestTurn, useTool, converse, journalOf, emit, rid })
+  const harness = createHarness({
+    requestTurn,
+    useTool,
+    converse,
+    journalOf,
+    emit,
+    rid,
+    plans: createPlans({ files, getSettings }),
+  })
   const { converseDecided } = harness
 
   return {

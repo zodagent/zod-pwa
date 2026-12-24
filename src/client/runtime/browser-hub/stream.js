@@ -46,8 +46,11 @@ export async function readTurn(res, { onText, onThink }) {
   let buf = ''
   let text = ''
   const calls = []
+  let model = '' // the model that really answered (a router such as openrouter/free names it in each chunk)
   const take = (line) => {
-    const d = parseLine(line)?.choices?.[0]?.delta
+    const j = parseLine(line)
+    if (j?.model) model = String(j.model)
+    const d = j?.choices?.[0]?.delta
     if (!d) return
     const think = d.reasoning || d.reasoning_content
     if (think) onThink(String(think))
@@ -69,6 +72,6 @@ export async function readTurn(res, { onText, onThink }) {
     }
   }
   take(buf.trim())
-  res.zodDone?.() // the request says how long it took (see timing in chat.js)
-  return { text, calls: calls.filter((c) => c?.name) }
+  res.zodDone?.(model) // the request says how long it took, and which model answered (requester.js)
+  return { text, calls: calls.filter((c) => c?.name), model }
 }

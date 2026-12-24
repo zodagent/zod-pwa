@@ -287,19 +287,17 @@ describe('phase 3: an unsure decision gets a second, narrower look before the ch
 // ---- the audit's three scenarios: a part the plan leaves out, a result a part needs, a chat model that is down
 const planJson = (parts, checks) => JSON.stringify({ parts, checks })
 /** A decision model for a planned job: the first look plans; each part runs one tool then finishes; the judgments are scripted per key. */
-const planner = (judgments) => (b, d) => {
+const planner = (judgments) => (b) => {
   if (!b.questions.next) {
     const keys = Object.keys(b.questions)
-    if (keys.some((k) => /^[dc]\d/.test(k)))
+    if (keys.some((k) => /^[dcp]\d/.test(k)))
       return Object.fromEntries(keys.map((k) => [k, { type: 'noul', noul: judgments(k, JSON.parse(b.state)) }]))
     return { part: { type: 'choice', choice: 'all', probabilities: { all: 1 } } }
   }
   const st = JSON.parse(b.state)
   if (String(st.objective).includes('Your part:')) return st.last ? finished : choose('zod_status')
-  const nexts = d.filter((x) => x.questions.next && !String(JSON.parse(x.state).objective).includes('Your part:'))
-  return nexts.length > 1
-    ? finished
-    : { ...calm, next: { type: 'choice', choice: 'plan', probabilities: { plan: 0.95 } } }
+  const done = (st.history || []).some((h) => /^part \d/.test(h.gist)) // the parts have finished: report
+  return done ? finished : { ...calm, next: { type: 'choice', choice: 'plan', probabilities: { plan: 0.95 } } }
 }
 const asPlan = (parts, checks) => (b) =>
   String(b.messages?.[0]?.content).includes('Split the job') ? planJson(parts, checks) : 'ok'
@@ -397,5 +395,58 @@ describe('the audit: what the plan leaves out, what a part needs, a chat model t
     await w.start('remember that I like tea')
     expect(w.rows().some((r) => r.includes('Drafted note for memory_remember'))).toBe(true)
     expect(await w.hub.files.read('memory/tea.md')).toContain('remember that I like tea')
+  })
+})
+
+describe('a model kept for the run, and a plan that worked kept for the same job', () => {
+  const chunk = (model) =>
+    `data: ${JSON.stringify({ model, choices: [{ delta: { content: 'ok' } }] })}\n\ndata: [DONE]\n\n`
+  test('a router model that answered is asked again by its own name, and let go of when it fails', async () => {
+    const asked = []
+    const st = { signal: new AbortController().signal, text: '', times: [], settings: {}, start() {} }
+    let failPin = false
+    const request = createRequester({
+      retryMs: 1,
+      show: () => {},
+      fetchImpl: async (_u, init) => {
+        const model = JSON.parse(init.body).model
+        asked.push(model)
+        if (model === 'vendor/real:free' && failPin) return new Response('no', { status: 400 }) // no tools for it
+        return new Response(chunk('vendor/real:free'), { status: 200 })
+      },
+    })
+    const provider = { base: 'https://p', model: 'openrouter/free', key: 'k' }
+    const tool = [{ type: 'function', function: { name: 'x', parameters: { type: 'object', properties: {} } } }]
+    const { readTurn } = await import('../../src/client/runtime/browser-hub/stream.js')
+    const first = await request(st, provider, [], tool)
+    await readTurn(first.res, { onText: () => {}, onThink: () => {} })
+    expect(asked).toEqual(['openrouter/free'])
+    const second = await request(st, provider, [], tool)
+    await readTurn(second.res, { onText: () => {}, onThink: () => {} })
+    expect(asked.at(-1)).toBe('vendor/real:free') // kept for the rest of the run
+    failPin = true
+    const third = await request(st, provider, [], tool)
+    await readTurn(third.res, { onText: () => {}, onThink: () => {} })
+    expect(st.pinBook.model).toBe('vendor/real:free') // the router answered again with the same model, so it is pinned again
+    expect(asked.slice(-2)).toEqual(['vendor/real:free', 'openrouter/free']) // the pin failed once and the router was used at once
+  })
+  test('a plan that worked is saved, and the same job next time skips the chat-model planning request', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const checks = ['check status', 'list chats']
+    const same = planner((k, state) => (k.startsWith('p') ? 1 : state.results ? 1 : 1))
+    const planRequests = (w) =>
+      w.bodies.filter((b) => String(b.messages?.[0]?.content).includes('Split the job')).length
+    const w = world({}, { decide: same, chat: asPlan(parts, checks) })
+    await w.start('check Zod and list my chats')
+    expect(planRequests(w)).toBe(1)
+    expect(await w.hub.files.list('plans')).toHaveLength(1)
+    // a second run in the same hub (same files): the saved plan is found and used
+    await w.hub.handle('POST', '/api/chat', '', JSON.stringify({ runId: 'b2', prompt: 'check Zod and list my chats' }))
+    for (let i = 0; i < 600 && w.hub.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
+    expect(planRequests(w)).toBe(1) // no second plan was written
+    expect(w.rows().some((r) => r.includes('Same job as before: using the plan that worked'))).toBe(true)
   })
 })

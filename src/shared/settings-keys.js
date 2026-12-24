@@ -30,6 +30,7 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
+  planReuse: { type: 'bool', about: 'Reuse a plan that worked for the same job (off: every job is planned afresh).' },
   runSeconds: {
     type: 'number',
     min: 20,

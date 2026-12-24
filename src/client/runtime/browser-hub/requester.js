@@ -24,6 +24,20 @@ async function waitOut(first, again, st, retryMs, show) {
   return res
 }
 
+/** A router id (the provider picks a model per request): the one that answered is kept for the rest of the run, so the steps of one job are not answered by different models. */
+const isRouter = (model) => /^openrouter\/(free|auto)$/.test(model)
+function bookOf(st) {
+  st.pinBook ||= { model: '' }
+  return st.pinBook
+}
+/** Keeps the model that answered, once, for the rest of the run (only a router's answer, and only one that took the tools). */
+function keepPin(st, provider, answered, tooled, show) {
+  const book = bookOf(st)
+  if (!isRouter(provider.model) || !answered || book.model || !tooled) return
+  book.model = answered
+  show(st, `${answered} answered: keeping it for the rest of this run`, true, 0, { verb: 'Pinned' })
+}
+
 export function createRequester({ fetchImpl, retryMs, show }) {
   const down = { until: 0 } // the chat model failed at this time: not asked again before it
 
@@ -76,8 +90,22 @@ export function createRequester({ fetchImpl, retryMs, show }) {
     return { res, used }
   }
 
+  /** The model this run has settled on, when the provider is a router and one answered with tools; asked first, and let go at its first failure (the router is used again). */
+  async function pinned(st, provider, messages, tools, toolChoice) {
+    const book = bookOf(st)
+    if (!isRouter(provider.model) || !book.model) return null
+    try {
+      return await attempt(st, { ...provider, model: book.model }, messages, tools, toolChoice)
+    } catch (e) {
+      if (st.signal.aborted) throw e
+      show(st, `${book.model} did not answer: back to ${provider.model}`, false, 0, { verb: 'Pinned' })
+      book.model = ''
+      return null
+    }
+  }
+
   /** The chat model, unless it failed a moment ago; then the fallback model of Settings, or (without one) an answer at once instead of another long wait. */
-  async function ask(st, provider, messages, tools, toolChoice) {
+  async function chatOrSpare(st, provider, messages, tools, toolChoice) {
     const fallback = String(st.settings?.llmFallbackModel || '').trim()
     const spare = fallback && fallback !== provider.model
     if (Date.now() < down.until && !spare)
@@ -99,13 +127,17 @@ export function createRequester({ fetchImpl, retryMs, show }) {
     return attempt(st, { ...provider, model: fallback }, messages, tools, toolChoice)
   }
 
+  const ask = async (st, provider, messages, tools, toolChoice) =>
+    (await pinned(st, provider, messages, tools, toolChoice)) || chatOrSpare(st, provider, messages, tools, toolChoice)
+
   return async function requestTurn(st, provider, messages, tools, toolChoice = null, label = 'The chat model') {
     const t0 = Date.now()
     const at = st.text.length // the row stands where this request's words begin
     const got = await ask(st, provider, messages, tools, toolChoice)
     // how long this request took: the first byte, then the whole answer (said when the stream has been read)
     const head = Date.now() - t0
-    got.res.zodDone = () => {
+    got.res.zodDone = (answered) => {
+      keepPin(st, provider, answered, got.used.length > 0, show)
       const ms = Date.now() - t0
       st.times?.push({ kind: 'model', ms })
       show(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, { verb: 'Timed', at })

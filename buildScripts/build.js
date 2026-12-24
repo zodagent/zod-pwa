@@ -73,12 +73,19 @@ async function main() {
     scriptSrc: `src="/src/client/three/boot.js"`,
   })
   console.log('app ->', relative(ROOT, DIST), `(js=${app.js})`)
+  // the hub runs in a worker (a hidden tab does not slow it): its own bundle, named in version.json for the page to start
+  const worker = await bundleJs({
+    entry: join(ROOT, 'src/client/runtime/browser-hub/worker.js'),
+    outdir: DIST,
+    naming: 'assets/hub-worker-[hash].js',
+  })
+  console.log('hub worker ->', worker)
 
   // version.json: the page compares it with the version it is running to offer "Update now" (runtime/browser-hub)
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
   writeFileSync(
     join(DIST, 'version.json'),
-    JSON.stringify({ version: pkg.version, build: new Date().toISOString() }, null, 2),
+    JSON.stringify({ version: pkg.version, build: new Date().toISOString(), worker }, null, 2),
   )
   // GitHub Pages serves 404.html for unknown paths and must not run Jekyll over the files
   writeFileSync(join(DIST, '.nojekyll'), '')

@@ -24,7 +24,7 @@ export function flatten(messages) {
   })
 }
 
-export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid }) {
+export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid, plans }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
   function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
     const text = st.label ? `[${st.label}] ${text0}` : text0
@@ -307,15 +307,35 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
   }
 
+  /** The plan: one that worked before for the same job (the decision model says so), else one the chat model writes. { nodes, checks, saved } or null. */
+  async function obtainPlan(st, provider, decider, ctx) {
+    const saved = ctx.depth === 0 ? await plans?.find(ctx.objective, decider, st.signal) : null
+    if (!saved) {
+      const fresh = await planOf(st, provider, ctx.objective)
+      return fresh && { ...fresh, saved: null }
+    }
+    const n = saved.uses
+    const said = `Same job as before: using the plan that worked (used ${n} time${n === 1 ? '' : 's'}), no new plan written`
+    showDecision(st, said, true, 0, { verb: 'Plan' })
+    return { nodes: saved.nodes.map((x) => ({ task: x.task, after: [...x.after] })), checks: saved.checks, saved }
+  }
+
+  /** Every part done and every thing asked for shown done: the plan is worth keeping, and a reused one counts as used. */
+  async function keepPlan(ctx, nodes, checks, saved) {
+    if (ctx.depth !== 0) return
+    await plans?.remember(ctx.objective, nodes, checks)
+    if (saved) await plans?.used(saved.id)
+  }
+
   /**
    * A decision to split the job: the chat model writes the plan, the decision model checks it (what depends on what; whether every thing asked for is covered),
    * the parts run (the independent ones together), and what was asked for is checked against the results, with one more round for what is not shown done.
    * False when there was no usable plan.
    */
   async function splitAndRun(st, provider, messages, tools, decider, ctx) {
-    const plan = await planOf(st, provider, ctx.objective)
+    const plan = await obtainPlan(st, provider, decider, ctx)
     if (!plan) return false
-    const { nodes, checks } = plan
+    const { nodes, checks, saved } = plan
     const room = () => Math.max(0, LIMITS.nodes - st.planBook.nodes - nodes.length)
     const missed = (await uncovered(decider, nodes, checks, st.signal)).slice(0, room())
     for (const task of missed) nodes.push({ task, after: [] }) // something asked for that no part covers becomes a part of its own
@@ -340,6 +360,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       showDecision(st, `Not shown done yet, doing it now: ${again.join(' · ')}`)
       await go(extra)
     }
+    if (nodes.every((n) => n.result?.ok) && !again.length) await keepPlan(ctx, nodes, checks, saved)
     const lines = nodes.map(
       (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,
     )
