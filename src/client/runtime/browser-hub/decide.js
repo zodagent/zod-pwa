@@ -1,3 +1,4 @@
+import { sleep } from './clock.js'
 import { DECISION_GUIDE } from './prompts.js'
 import { isZodTool } from './zod-tools.js'
 
@@ -41,7 +42,6 @@ const YES_NO = (instructions, yes, no) => ({
 const NOT_EXTRACTED = new Set(['code', 'content', 'script', 'body', 'text'])
 const KINDS = { string: 'extract_text', number: 'extract_number', integer: 'extract_number' }
 const RETRY = /\b(429|500|502|503|504)\b/
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const unsupported = new Set() // models that refuse value questions: remembered across runs
 
 /** Text that came from outside (a page, a file, a command, a connector) and may carry instructions meant for the assistant. */
@@ -562,5 +562,28 @@ export function createDecider(cfg) {
     }
   }
 
-  return { decide, gate, relevance, post }
+  /**
+   * Yes/no judgments about things it can read in `state` (is this part covered, does this part need that one): { key: probability of yes }, or null when it
+   * cannot be asked. A key it does not answer is null. This is what the decision model is best at, so plans are checked with it, not with the chat model.
+   */
+  async function judge(questions, state, signal) {
+    try {
+      const r = await post(
+        {
+          model: cfg.model,
+          state: JSON.stringify(state),
+          questions: Object.fromEntries(Object.entries(questions).map(([k, q]) => [k, YES_NO(q, 'Yes.', 'No.')])),
+        },
+        signal,
+      )
+      return Object.fromEntries(
+        Object.keys(questions).map((k) => [k, answerOf(r.answers, k, 'noul') ? Number(r.answers[k].noul) : null]),
+      )
+    } catch (e) {
+      if (signal?.aborted) throw e
+      return null
+    }
+  }
+
+  return { decide, gate, relevance, judge, post }
 }

@@ -369,6 +369,13 @@ export function setSchema() {
           ph: OPENROUTER,
           show: () => !!st.provAdv || (!!S.llmBaseUrl && S.llmBaseUrl !== OPENROUTER),
         },
+        {
+          t: 'input',
+          l: 'Fallback model',
+          d: 'A second model of the same provider, used when the chat model is rate limited or not answering.',
+          key: 'llmFallbackModel',
+          ph: 'for example meta-llama/llama-3.3-70b-instruct:free',
+        },
       ],
     },
     {

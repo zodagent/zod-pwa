@@ -3,7 +3,8 @@
 import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { fromOutside } from './decide.js'
-import { LIMITS, parsePlan, schedule } from './planner.js'
+import { readDependencies, uncovered, unmet } from './parts.js'
+import { boardOf, LIMITS, parsePlan, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
@@ -180,6 +181,22 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return d
   }
 
+  /** Free-text arguments drafted without the chat model: a note from the findings, instructions from the task itself. Null when something else is missing. */
+  function draftArgs(st, messages, d) {
+    const task = st.task || String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
+    const from = { note: st.board || task, body: task, content: task, text: task, description: task }
+    const missing = d.missing || []
+    if (!d.args || !missing.length || missing.some((k) => !from[k])) return null
+    showDecision(
+      st,
+      `Drafted ${missing.join(', ')} for ${d.name} from the results: the chat model is not answering`,
+      false,
+      0,
+      { verb: 'Drafted' },
+    )
+    return { ...Object.fromEntries(missing.map((k) => [k, clip(from[k], 800)])), ...d.args }
+  }
+
   /** The calls of one decision: its tool with arguments (the decision model's or the chat model's) and the looks beside it. A string means the arguments could not be formed: what to say. */
   async function callsOf(st, provider, messages, tools, d, step) {
     const tool = tools.find((t) => t.function.name === d.name)
@@ -189,6 +206,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       const written = await writeArgs(st, provider, messages, tool, d.args || {}, d.missing || [])
       args = written && { ...written, ...(d.args || {}) }
     }
+    if (!args) args = draftArgs(st, messages, d) // the chat model is not answering: a note or an instruction can be drafted from what the other parts found
     if (!args)
       return `You could not form the arguments for ${d.name}. Say what you need to know, and ask the person for it.`
     return [{ name: d.name, args }, ...(d.also || []).map((name) => ({ name, args: {} }))].map((c, i) => ({
@@ -245,7 +263,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const system = {
       role: 'system',
       content:
-        'Split the job into 2 to 6 parts, each one short sentence a person could do on its own. Reply with only JSON: [{"task": "...", "after": [0-based numbers of the parts that must be finished first]}]. Leave "after" empty for parts that do not depend on another.',
+        'Split the job into 2 to 6 parts, each one short sentence a person could do on its own, and list "checks": every separate thing the person asked for, as short phrases (a part can cover several; none may be left out). Reply with only JSON: {"parts": [{"task": "...", "after": [0-based numbers of the parts whose result it needs]}], "checks": ["..."]}.',
     }
     try {
       const { res } = await requestTurn(
@@ -269,12 +287,13 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function runPart(st, provider, messages, tools, decider, ctx, nodes, node, i) {
     const sub = Object.create(st)
     Object.assign(sub, { quiet: true, label: `Part ${i + 1}` })
-    const before = node.after.map((j) => `- ${nodes[j].task}: ${clip(nodes[j].result?.text, 300)}`).join('\n')
+    const board = boardOf(nodes, node) // everything the finished parts found, not only the ones this part declared
+    Object.assign(sub, { board, task: node.task })
     const ask = [
       messages[0],
       {
         role: 'user',
-        content: `Part of a bigger job: "${clip(ctx.objective, 300)}"\nYour part: ${node.task}${before ? `\nWhat the parts before this one found:\n${before}` : ''}\nDo this part, then report in a few sentences.`,
+        content: `Part of a bigger job: "${clip(ctx.objective, 300)}"\nYour part: ${node.task}${board ? `\nWhat the other parts found so far:\n${board}` : ''}\nDo this part, then report in a few sentences.`,
       },
     ]
     try {
@@ -288,13 +307,39 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
   }
 
-  /** A decision to split the job: plan it, run the parts (the independent ones together), and put what they did in the history. False when there was no usable plan. */
+  /**
+   * A decision to split the job: the chat model writes the plan, the decision model checks it (what depends on what; whether every thing asked for is covered),
+   * the parts run (the independent ones together), and what was asked for is checked against the results, with one more round for what is not shown done.
+   * False when there was no usable plan.
+   */
   async function splitAndRun(st, provider, messages, tools, decider, ctx) {
-    const nodes = await planOf(st, provider, ctx.objective)
-    if (!nodes) return false
+    const plan = await planOf(st, provider, ctx.objective)
+    if (!plan) return false
+    const { nodes, checks } = plan
+    const room = () => Math.max(0, LIMITS.nodes - st.planBook.nodes - nodes.length)
+    const missed = (await uncovered(decider, nodes, checks, st.signal)).slice(0, room())
+    for (const task of missed) nodes.push({ task, after: [] }) // something asked for that no part covers becomes a part of its own
+    await readDependencies(decider, nodes, st.signal)
     st.planBook.nodes += nodes.length
-    showDecision(st, `Split into ${nodes.length} parts: ${nodes.map((n, i) => `${i + 1}. ${n.task}`).join(' · ')}`)
-    await schedule(nodes, (node, i) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, i))
+    const left = missed.length ? ` (${missed.length} added: the plan had left them out)` : ''
+    showDecision(
+      st,
+      `Split into ${nodes.length} parts${left}: ${nodes.map((n, i) => `${i + 1}. ${n.task}`).join(' · ')}`,
+    )
+    const go = (list) =>
+      schedule(list, (node) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, nodes.indexOf(node)))
+    await go(nodes)
+    const again = (await unmet(decider, nodes, checks, st.signal)).slice(
+      0,
+      Math.max(0, LIMITS.nodes - st.planBook.nodes),
+    )
+    if (again.length) {
+      const extra = again.map((task) => ({ task, after: [] }))
+      nodes.push(...extra)
+      st.planBook.nodes += extra.length
+      showDecision(st, `Not shown done yet, doing it now: ${again.join(' · ')}`)
+      await go(extra)
+    }
     const lines = nodes.map(
       (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,
     )
@@ -325,7 +370,19 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     if (typeof calls === 'string') return { end: true, value: speak(st, provider, messages, calls) }
     run.recalled ||= calls.some((c) => c.name === 'memory_recall')
     run.last = await runCalls(st, messages, calls, run.history)
+    run.outputs.push(`${calls.map((c) => c.name).join(', ')}: ${run.last.text}`)
     return {}
+  }
+
+  /** The end of a loop. A part of a plan whose tool results are short has them as its result (no chat-model request to restate them); anything else is written. */
+  function finishPart(run, d) {
+    const { st, provider, messages, tools, history, before } = run
+    const text = run.outputs.join('\n')
+    if (st.quiet && d.op === 'answer' && run.outputs.length && text.length <= 500) {
+      showChoice(st, d)
+      return text
+    }
+    return endWith(st, provider, messages, tools, d, history.slice(before))
   }
 
   /** One cycle: the budget, the decision, and what it leads to. Returns { end, value } when the loop is over, or {} to go round again. */
@@ -349,7 +406,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const d = first && (await lookAgain(st, decider, state, tools, first))
     if (!d) return { end: true, value: fallback(run) }
     if (d.op === 'plan') return planStep(run, d)
-    if (d.op !== 'call') return { end: true, value: endWith(st, provider, messages, tools, d, history.slice(before)) }
+    if (d.op !== 'call') return { end: true, value: finishPart(run, d) }
     return callStep(run, d, step)
   }
 
@@ -372,6 +429,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       depth: opts.depth || 0,
       budget: opts.budget || budgetOf(st.settings),
       last: null,
+      outputs: [],
       recalled: false,
       planned: false,
     }

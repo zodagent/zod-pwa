@@ -1,37 +1,34 @@
 // One request to the model provider, timed: the first byte and the whole answer are said as a row in the reply when the stream has been read.
+// A chat model that is rate limited or silent is not waited on for ever: waits are short and capped, a model that has just failed is not asked again for 90
+// seconds (the run says so at once, or uses the fallback model of Settings), and the timers keep time in a hidden tab (clock.js).
+import { sleep } from './clock.js'
 import { secs } from './harness.js'
 
-/** A busy provider (429) or a hiccup (503) is waited out, up to four times (its own Retry-After, else 1.5 s, 3 s, 6 s, 12 s): a free model is rate limited all the time. */
+const FIRST_BYTE_MS = 45000
+const DOWN_MS = 90000
+const TROUBLE = /^HTTP (429|5\d\d)|did not start answering|Failed to fetch|NetworkError|Load failed/
+
+/** A busy provider (429) or a hiccup (503) is waited out, up to four times (its own Retry-After, else 1.5 s, 3 s, 6 s, 10 s). */
 async function waitOut(first, again, st, retryMs, show) {
   let res = first
   for (let n = 0; (res.status === 429 || res.status === 503) && n < 4 && !st.signal.aborted; n++) {
     const told = Number(res.headers?.get?.('retry-after')) || 0
-    const wait = Math.min(told > 0 ? told * 1000 : retryMs * 2 ** n, 20000)
+    const wait = Math.min(told > 0 ? told * 1000 : retryMs * 2 ** n, 10000)
     if (n === 0)
       show(st, `The provider is busy (${res.status}): waiting and trying again, up to four times`, false, 0, {
         verb: 'Waiting',
       }) // one row, not one per try
-    await new Promise((r) => setTimeout(r, wait))
+    await sleep(wait)
     res = await again()
   }
   return res
 }
 
-const FIRST_BYTE_MS = 60000
-
 export function createRequester({ fetchImpl, retryMs, show }) {
-  /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
-  return async function requestTurn(
-    st,
-    { base, model, key },
-    messages,
-    tools,
-    toolChoice = null,
-    label = 'The chat model',
-  ) {
-    const t0 = Date.now()
-    const at = st.text.length // the row stands where this request's words begin
-    // a provider that never starts answering (a busy free model can queue for minutes) is given up on, so the run says so instead of waiting for ever
+  const down = { until: 0 } // the chat model failed at this time: not asked again before it
+
+  /** One request to one model: waits out a busy provider, gives up on a silent one, and asks again without tools for a model that takes none. */
+  async function attempt(st, { base, model, key }, messages, tools, toolChoice) {
     const post = async (withTools) => {
       const ctl = new AbortController()
       st.signal.addEventListener('abort', () => ctl.abort(), { once: true }) // Stop also ends a stream that has begun
@@ -63,8 +60,7 @@ export function createRequester({ fetchImpl, retryMs, show }) {
         clearTimeout(timer)
       }
     }
-    let res = await post(true)
-    res = await waitOut(res, () => post(true), st, retryMs, show)
+    let res = await waitOut(await post(true), () => post(true), st, retryMs, show)
     let used = tools
     if (!res.ok && tools.length && (res.status === 400 || res.status === 422)) {
       used = [] // this model does not take tools: it answers without them
@@ -77,16 +73,43 @@ export function createRequester({ fetchImpl, retryMs, show }) {
       } catch {}
       throw new Error(`HTTP ${res.status}${said ? `: ${said}` : ''}`)
     }
+    return { res, used }
+  }
+
+  /** The chat model, unless it failed a moment ago; then the fallback model of Settings, or (without one) an answer at once instead of another long wait. */
+  async function ask(st, provider, messages, tools, toolChoice) {
+    const fallback = String(st.settings?.llmFallbackModel || '').trim()
+    const spare = fallback && fallback !== provider.model
+    if (Date.now() < down.until && !spare)
+      throw new Error(
+        `the chat model is not answering right now (it failed a moment ago): ${secs(down.until - Date.now())} until it is tried again`,
+      )
+    if (Date.now() >= down.until) {
+      try {
+        const got = await attempt(st, provider, messages, tools, toolChoice)
+        down.until = 0
+        return got
+      } catch (e) {
+        if (!TROUBLE.test(String(e?.message)) || st.signal.aborted) throw e
+        down.until = Date.now() + DOWN_MS
+        if (!spare) throw e
+      }
+    }
+    show(st, `${provider.model} is not answering: using ${fallback} for now`, false, 0, { verb: 'Fallback' })
+    return attempt(st, { ...provider, model: fallback }, messages, tools, toolChoice)
+  }
+
+  return async function requestTurn(st, provider, messages, tools, toolChoice = null, label = 'The chat model') {
+    const t0 = Date.now()
+    const at = st.text.length // the row stands where this request's words begin
+    const got = await ask(st, provider, messages, tools, toolChoice)
     // how long this request took: the first byte, then the whole answer (said when the stream has been read)
     const head = Date.now() - t0
-    res.zodDone = () => {
+    got.res.zodDone = () => {
       const ms = Date.now() - t0
       st.times?.push({ kind: 'model', ms })
-      show(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, {
-        verb: 'Timed',
-        at,
-      })
+      show(st, `${label}: first word after ${secs(head)}, whole answer in ${secs(ms)}`, true, ms, { verb: 'Timed', at })
     }
-    return { res, tools: used }
+    return { res: got.res, tools: got.used }
   }
 }

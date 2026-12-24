@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import { budgetOf, DEFAULTS } from '../../src/client/runtime/browser-hub/budget.js'
 import { createDecider } from '../../src/client/runtime/browser-hub/decide.js'
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
+import { createRequester } from '../../src/client/runtime/browser-hub/requester.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
 
 const no = { type: 'noul', noul: 0 }
@@ -52,6 +53,7 @@ function world(settings = {}, { decide, chat }) {
       const b = JSON.parse(init.body)
       bodies.push(b)
       const text = chat ? chat(b) : 'ok'
+      if (text instanceof Response) return text
       return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`, {
         status: 200,
       })
@@ -84,7 +86,7 @@ function world(settings = {}, { decide, chat }) {
     events.filter((e) => e.kind === 'tool_start' && e.run.name === 'decision').map((e) => e.run.args.decision)
   const toolRuns = () => events.filter((e) => e.kind === 'tool_start' && e.run.name !== 'decision').length
   const forced = () => bodies.filter((b) => b.tool_choice)
-  return { start, rows, toolRuns, forced, bodies, decisions }
+  return { start, rows, toolRuns, forced, bodies, decisions, hub, events }
 }
 
 // a 15-step job: fifteen different looks at Zod, then done
@@ -279,5 +281,121 @@ describe('phase 3: an unsure decision gets a second, narrower look before the ch
     expect(now.rows().some((r) => r.includes('looking again at zod_status, chat_manage, models_list'))).toBe(true)
     expect(now.toolRuns()).toBe(1)
     expect(calls(now)).toBe(0)
+  })
+})
+
+// ---- the audit's three scenarios: a part the plan leaves out, a result a part needs, a chat model that is down
+const planJson = (parts, checks) => JSON.stringify({ parts, checks })
+/** A decision model for a planned job: the first look plans; each part runs one tool then finishes; the judgments are scripted per key. */
+const planner = (judgments) => (b, d) => {
+  if (!b.questions.next) {
+    const keys = Object.keys(b.questions)
+    if (keys.some((k) => /^[dc]\d/.test(k)))
+      return Object.fromEntries(keys.map((k) => [k, { type: 'noul', noul: judgments(k, JSON.parse(b.state)) }]))
+    return { part: { type: 'choice', choice: 'all', probabilities: { all: 1 } } }
+  }
+  const st = JSON.parse(b.state)
+  if (String(st.objective).includes('Your part:')) return st.last ? finished : choose('zod_status')
+  const nexts = d.filter((x) => x.questions.next && !String(JSON.parse(x.state).objective).includes('Your part:'))
+  return nexts.length > 1
+    ? finished
+    : { ...calm, next: { type: 'choice', choice: 'plan', probabilities: { plan: 0.95 } } }
+}
+const asPlan = (parts, checks) => (b) =>
+  String(b.messages?.[0]?.content).includes('Split the job') ? planJson(parts, checks) : 'ok'
+
+describe('the audit: what the plan leaves out, what a part needs, a chat model that is down', () => {
+  test('a thing the person asked for that no part covers becomes a part of its own', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const checks = ['check status', 'list chats', 'make the skill weekly-review']
+    const w = world({}, { decide: planner((k) => (k === 'c2' ? 0 : 1)), chat: asPlan(parts, checks) })
+    await w.start('do these three things')
+    const split = w.rows().find((r) => r.includes('Split into'))
+    expect(split).toContain('Split into 3 parts (1 added: the plan had left them out)')
+    expect(split).toContain('make the skill weekly-review')
+    expect(w.rows().some((r) => r.startsWith('[Part 3]'))).toBe(true)
+  })
+  test('what the results do not show done is run once more, then the job is reported', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'list chats', after: [] },
+    ]
+    const w = world(
+      {},
+      {
+        decide: planner((k, state) => (state.results && k === 'c1' ? 0 : 1)),
+        chat: asPlan(parts, ['check status', 'list chats']),
+      },
+    )
+    await w.start('do both')
+    expect(w.rows().some((r) => r.includes('Not shown done yet, doing it now: list chats'))).toBe(true)
+    expect(w.rows().some((r) => r.startsWith('[Part 3]'))).toBe(true)
+  })
+  test('the decision model finds the dependency the plan did not declare, and the part sees the other result', async () => {
+    const parts = [
+      { task: 'check status', after: [] },
+      { task: 'save a note about the status', after: [] },
+    ]
+    const w = world(
+      {},
+      { decide: planner((k) => (k === 'd1_0' ? 1 : 1)), chat: asPlan(parts, ['check status', 'save a note']) },
+    )
+    await w.start('check status then save a note about it')
+    const second = w.decisions.find(
+      (x) => x.questions.next && String(JSON.parse(x.state).objective).includes('Your part: save a note'),
+    )
+    expect(JSON.parse(second.state).objective).toContain('What the other parts found so far')
+    expect(JSON.parse(second.state).objective).toContain('check status:')
+  })
+  test('a chat model that keeps failing is not waited on again, and a fallback model takes over', async () => {
+    const calls = []
+    const st = { signal: new AbortController().signal, text: '', times: [], settings: {} }
+    const ok = () => new Response('data: [DONE]\n\n', { status: 200 })
+    const req = (fail) =>
+      createRequester({
+        retryMs: 1,
+        show: () => {},
+        fetchImpl: async (_u, init) => {
+          calls.push(JSON.parse(init.body).model)
+          return fail(JSON.parse(init.body).model) ? new Response('busy', { status: 429 }) : ok()
+        },
+      })
+    const lone = req(() => true)
+    await expect(lone({ ...st }, { base: 'https://p', model: 'a', key: 'k' }, [], [])).rejects.toThrow(/HTTP 429/)
+    const asked = calls.length
+    await expect(lone({ ...st }, { base: 'https://p', model: 'a', key: 'k' }, [], [])).rejects.toThrow(
+      /not answering right now/,
+    )
+    expect(calls.length).toBe(asked) // the second request did not even go out
+    calls.length = 0
+    const withSpare = req((m) => m === 'a')
+    const got = await withSpare(
+      { ...st, settings: { llmFallbackModel: 'b' } },
+      { base: 'https://p', model: 'a', key: 'k' },
+      [],
+      [],
+    )
+    expect(got.res.ok).toBe(true)
+    expect(calls.at(-1)).toBe('b')
+  })
+  test('with the chat model down, a note is drafted from the request instead of stalling the run', async () => {
+    const w = world(
+      {},
+      {
+        decide: (b, d) =>
+          b.questions.next
+            ? d.filter((x) => x.questions.next).length > 1
+              ? finished
+              : choose('memory_remember')
+            : { name: { type: 'extract_text', value: 'tea' }, note: { type: 'extract_text', value: null } },
+        chat: (b) => (b.tool_choice ? new Response('busy', { status: 429 }) : 'ok'),
+      },
+    )
+    await w.start('remember that I like tea')
+    expect(w.rows().some((r) => r.includes('Drafted note for memory_remember'))).toBe(true)
+    expect(await w.hub.files.read('memory/tea.md')).toContain('remember that I like tea')
   })
 })

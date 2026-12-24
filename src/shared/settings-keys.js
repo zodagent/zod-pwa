@@ -58,6 +58,10 @@ export const SETTING_KEYS = {
   },
   llmModel: { type: 'text', about: 'The chat model.' },
   llmBaseUrl: { type: 'text', about: 'The chat model provider address (OpenAI-compatible).' },
+  llmFallbackModel: {
+    type: 'text',
+    about: 'A second chat model (same provider) used when the chat model is rate limited or not answering.',
+  },
   decisionModel: { type: 'text', about: 'The decision model.' },
   decisionBaseUrl: { type: 'text', about: 'The decision model provider address.' },
   decisionExtract: {

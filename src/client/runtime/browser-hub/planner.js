@@ -5,20 +5,24 @@ export const LIMITS = { depth: 2, nodes: 12, parts: 6, together: 3 }
 /** @typedef {{ task: string, after: number[], result?: { ok: boolean, text: string } }} PlanNode */
 
 /**
- * The chat model's JSON, as [{ task, after }] (2 to 6 parts; `after` lists the parts that must finish first), or null when it is not a usable plan.
- * @returns {PlanNode[] | null}
+ * The chat model's JSON as { nodes, checks }: nodes are [{ task, after }] (2 to 6 parts; `after` lists the parts that must finish first) and checks are the
+ * separate things the person asked for, each a short phrase (what the plan and the result are measured against). Null when it is not a usable plan.
+ * Both `{ "parts": [...], "checks": [...] }` and a bare list of parts are read.
+ * @returns {{ nodes: PlanNode[], checks: string[] } | null}
  */
 export function parsePlan(text) {
   const raw = String(text || '')
-  const from = raw.indexOf('[')
-  const to = raw.lastIndexOf(']')
+  const object = raw.indexOf('{') >= 0 && raw.indexOf('{') < (raw.indexOf('[') < 0 ? Infinity : raw.indexOf('['))
+  const from = raw.indexOf(object ? '{' : '[')
+  const to = raw.lastIndexOf(object ? '}' : ']')
   if (from < 0 || to <= from) return null
-  let list
+  let doc
   try {
-    list = JSON.parse(raw.slice(from, to + 1))
+    doc = JSON.parse(raw.slice(from, to + 1))
   } catch {
     return null
   }
+  const list = Array.isArray(doc) ? doc : doc?.parts
   if (!Array.isArray(list) || list.length < 2 || list.length > LIMITS.parts) return null
   const nodes = list.map((x, i) => ({
     task: String(typeof x === 'string' ? x : x?.task || '')
@@ -28,8 +32,19 @@ export function parsePlan(text) {
       (j) => Number.isInteger(j) && j >= 0 && j < list.length && j !== i,
     ),
   }))
-  return nodes.every((n) => n.task) ? nodes : null
+  const checks = (Array.isArray(doc?.checks) ? doc.checks : [])
+    .map((c) => String(c).trim().slice(0, 160))
+    .filter(Boolean)
+    .slice(0, 10)
+  return nodes.every((n) => n.task) ? { nodes, checks } : null
 }
+
+/** What the finished parts found, one short line each, for a part that is about to start (every finished part, not only the ones it declared). */
+export const boardOf = (nodes, except) =>
+  nodes
+    .filter((n) => n !== except && n.result)
+    .map((n) => `- ${n.task}: ${String(n.result.text).replace(/\s+/g, ' ').slice(0, 240)}`)
+    .join('\n')
 
 /**
  * Runs every node by `run(node, index) -> { ok, text }`: the ones whose dependencies are finished go together (up to `together` at once), then the next wave.
