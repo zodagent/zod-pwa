@@ -94,7 +94,13 @@ export function createRequester({ fetchImpl, retryMs, show }) {
 
   /** How long to leave the chat model alone after a failure: what the provider asked for, else a short wait for a rate limit, else the usual. */
   const holdFor = (e) =>
-    e.holdOff ? Math.min(Math.max(e.holdOff * 1000, 15000), 120000) : /HTTP 429/.test(e.message) ? 45000 : /HTTP 402/.test(e.message) ? 30 * 60000 : DOWN_MS
+    e.holdOff
+      ? Math.min(Math.max(e.holdOff * 1000, 15000), 120000)
+      : /HTTP 429/.test(e.message)
+        ? 45000
+        : /HTTP 402/.test(e.message)
+          ? 30 * 60000
+          : DOWN_MS
 
   /** The model this run has settled on, when the provider is a router and one answered with tools; asked first, and let go at its first failure (the router is used again). */
   async function pinned(st, provider, messages, tools, toolChoice) {

@@ -13,7 +13,11 @@ test('a server that ignores stream:true and answers with one JSON body is read a
   const { got, said } = await run(
     JSON.stringify({
       model: 'm1',
-      choices: [{ message: { content: 'hello', tool_calls: [{ id: 'c1', function: { name: 'files_list', arguments: '{}' } }] } }],
+      choices: [
+        {
+          message: { content: 'hello', tool_calls: [{ id: 'c1', function: { name: 'files_list', arguments: '{}' } }] },
+        },
+      ],
     }),
   )
   expect(got.text).toBe('hello')

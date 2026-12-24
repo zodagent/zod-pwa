@@ -98,7 +98,14 @@ export async function readTurn(res, { onText, onThink }) {
     }
   }
   take(buf.trim())
-  if (!text && !calls.some((c) => c?.name)) plainReply(raw, (t) => (text += t), onText, calls, (m) => (model = m))
+  if (!text && !calls.some((c) => c?.name))
+    plainReply(
+      raw,
+      (t) => (text += t),
+      onText,
+      calls,
+      (m) => (model = m),
+    )
   res.zodDone?.(model) // the request says how long it took, and which model answered (requester.js)
   return { text, calls: calls.filter((c) => c?.name), model }
 }
