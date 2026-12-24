@@ -17,6 +17,8 @@ async function waitOut(first, again, st, retryMs, show) {
   return res
 }
 
+const FIRST_BYTE_MS = 60000
+
 export function createRequester({ fetchImpl, retryMs, show }) {
   /** One request to the provider; a model that will not take tools is asked again without them. Returns { res, tools }. */
   return async function requestTurn(
@@ -29,22 +31,38 @@ export function createRequester({ fetchImpl, retryMs, show }) {
   ) {
     const t0 = Date.now()
     const at = st.text.length // the row stands where this request's words begin
-    const post = (withTools) =>
-      fetchImpl(`${base}/chat/completions`, {
-        method: 'POST',
-        signal: st.signal,
-        headers: {
-          'content-type': 'application/json',
-          ...(key ? { authorization: `Bearer ${key}` } : {}),
-          'x-title': 'Zod',
-        },
-        body: JSON.stringify({
-          model,
-          stream: true,
-          messages,
-          ...(withTools && tools.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
-        }),
-      })
+    // a provider that never starts answering (a busy free model can queue for minutes) is given up on, so the run says so instead of waiting for ever
+    const post = async (withTools) => {
+      const ctl = new AbortController()
+      st.signal.addEventListener('abort', () => ctl.abort(), { once: true }) // Stop also ends a stream that has begun
+      let late = false
+      const timer = setTimeout(() => {
+        late = true
+        ctl.abort()
+      }, FIRST_BYTE_MS)
+      try {
+        return await fetchImpl(`${base}/chat/completions`, {
+          method: 'POST',
+          signal: ctl.signal,
+          headers: {
+            'content-type': 'application/json',
+            ...(key ? { authorization: `Bearer ${key}` } : {}),
+            'x-title': 'Zod',
+          },
+          body: JSON.stringify({
+            model,
+            stream: true,
+            messages,
+            ...(withTools && tools.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
+          }),
+        })
+      } catch (e) {
+        if (late) throw new Error(`the provider did not start answering within ${FIRST_BYTE_MS / 1000} seconds`)
+        throw e
+      } finally {
+        clearTimeout(timer)
+      }
+    }
     let res = await post(true)
     res = await waitOut(res, () => post(true), st, retryMs, show)
     let used = tools
