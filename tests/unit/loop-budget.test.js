@@ -254,7 +254,7 @@ describe('phase 3: an unsure decision gets a second, narrower look before the ch
         }
   }
   test('before (one look): the chat model decides the step; now the decision model settles it with no tool loop', async () => {
-    const calls = (w) => w.bodies.filter((b) => b.tools?.length > 3 && !b.tool_choice).length // the chat model's own tool-calling loop
+    const calls = (w) => w.bodies.filter((b) => b.tools?.length > 0 && !b.tool_choice).length // requests with a tool list and no forced tool: the chat model's own step
     const alwaysDefer = world(
       {},
       {
@@ -274,7 +274,7 @@ describe('phase 3: an unsure decision gets a second, narrower look before the ch
     )
     await alwaysDefer.start('how is zod?')
     expect(calls(alwaysDefer)).toBeGreaterThanOrEqual(1)
-    expect(alwaysDefer.rows().some((r) => r.includes('chat model decides this step'))).toBe(true)
+    expect(alwaysDefer.rows().some((r) => r.includes('consulting the chat model'))).toBe(true)
 
     const now = world({}, { decide: split, chat: () => 'ok' })
     await now.start('how is zod?')

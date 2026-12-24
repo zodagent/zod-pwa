@@ -190,10 +190,11 @@ describe('the harness in a run', () => {
         const b = JSON.parse(init.body)
         bodies.push(b)
         const text = chat ? chat(b, bodies.length) : 'ok'
-        return new Response(
-          `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`,
-          { status: 200 },
-        )
+        const delta =
+          typeof text === 'object' // { tool: name } : the chat model asks for a tool
+            ? { tool_calls: [{ index: 0, id: 'c1', function: { name: text.tool, arguments: '{}' } }] }
+            : { content: text }
+        return new Response(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`, { status: 200 })
       },
     })
     const events = []
@@ -234,6 +235,24 @@ describe('the harness in a run', () => {
         .join(''),
     ).toBe('hi there')
   })
+  test('an unsure decision consults the chat model for one step, and the decision model goes on from there', async () => {
+    let n = 0
+    const unsure = {
+      ...calm,
+      next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.4, zod_status: 0.3 } },
+    }
+    const r = run({
+      decide: () => (++n === 1 ? unsure : { ...finish, done: yes, more_to_do: no }),
+      chat: (b) => (b.tools?.length && !b.tool_choice ? { tool: 'zod_status' } : 'all fine'),
+    })
+    await r.start('how is everything?')
+    const rows = r.events
+      .filter((e) => e.kind === 'tool_start' && e.run.name === 'decision')
+      .map((e) => e.run.args.decision)
+    expect(rows.some((t) => t.includes('consulting the chat model for one step'))).toBe(true)
+    expect(r.events.some((e) => e.kind === 'tool_start' && e.run.name === 'zod_status')).toBe(true) // its step ran through the usual path
+    expect(n).toBeGreaterThanOrEqual(2) // and the decision model decided again afterwards
+  })
   test('an unsure decision hands the step to the chat model with the tools, and says so', async () => {
     const unsure = {
       ...calm,
@@ -242,7 +261,7 @@ describe('the harness in a run', () => {
     const r = run({ decide: () => unsure, chat: () => 'plain' })
     await r.start('list five calming wallpapers')
     const row = r.events.find((e) => e.kind === 'tool_start' && e.run.name === 'decision')
-    expect(row.run.args.decision).toContain('Not sure, so the chat model decides')
+    expect(row.run.args.decision).toContain('consulting the chat model')
     expect(r.bodies[0].tools.length).toBeGreaterThan(0) // the chat model was given the tools, not asked to write without them
   })
   test('when the decision model fails, the person is told and the chat model decides', async () => {

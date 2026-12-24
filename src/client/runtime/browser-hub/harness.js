@@ -8,6 +8,7 @@ import { readDependencies, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
+const MAX_CONSULTS = 3 // after this many the chat model decides the rest of the turn as before
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
@@ -57,9 +58,24 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       null,
       st.quiet ? 'Writing a sub-task result' : 'Writing the reply',
     )
+    const { show, said, clean } = printer(st)
+    await readTurn(res, {
+      onText: (t) => show(clean.push(t)),
+      onThink: (t) => {
+        if (st.quiet) return
+        st.start()
+        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+      },
+    })
+    show(clean.flush())
+    if (!said().trim() && clean.cut) show('I could not put that into words: please ask again.')
+    return said()
+  }
+
+  /** Where the chat model's words go: into the reply (not for a quiet part), cleaned of tool-call tags. */
+  function printer(st) {
     let first = true
     let said = ''
-    const clean = cleaner()
     const show = (t) => {
       if (!t) return
       said += t
@@ -70,17 +86,43 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       st.text += out
       emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
     }
-    await readTurn(res, {
-      onText: (t) => show(clean.push(t)),
-      onThink: (t) => {
-        if (st.quiet) return
-        st.start()
-        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
+    return { show, said: () => said, clean: cleaner() }
+  }
+
+  /**
+   * The decision model is not sure after its second look: it consults the chat model for ONE step among its best candidates. A tool call it returns is run
+   * through the gate like any other and the loop goes on with the decision model; words it returns end the turn. The chat model never owns the loop.
+   */
+  async function consultStep(run, d) {
+    const { st, provider, messages, tools } = run
+    run.consults = (run.consults || 0) + 1
+    showDecision(
+      st,
+      ['Not sure, so consulting the chat model for one step', d.why, d.scores, secs(d.ms)].filter(Boolean).join(' · '),
+      true,
+      d.ms,
+      {
+        verb: 'Consulted',
       },
-    })
+    )
+    const names = d.candidates || []
+    const offer = names.length > 1 ? tools.filter((t) => names.includes(t.function.name)) : tools
+    const { res } = await requestTurn(st, provider, messages, offer, null, 'Consulting the chat model for one step')
+    const { show, said, clean } = printer(st)
+    const turn = await readTurn(res, { onText: (t) => show(clean.push(t)), onThink: () => {} })
     show(clean.flush())
-    if (!said.trim() && clean.cut) show('I could not put that into words: please ask again.')
-    return said
+    const calls = turn.calls
+      .filter((c) => offer.some((t) => t.function.name === c.name))
+      .map((c, i) => ({
+        id: `${(st.label || '').replace(/\W/g, '')}consult_${run.consults}_${i}`,
+        name: c.name,
+        args: c.args || '{}',
+      }))
+    if (!calls.length) return { end: true, value: said() }
+    run.recalled ||= calls.some((c) => c.name === 'memory_recall')
+    run.last = await runCalls(st, messages, calls, run.history)
+    run.outputs.push(`${calls.map((c) => c.name).join(', ')}: ${run.last.text}`)
+    return {}
   }
 
   /**
@@ -433,6 +475,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const d = first && (await lookAgain(st, decider, state, tools, first))
     if (!d) return { end: true, value: fallback(run) }
     if (d.op === 'plan') return planStep(run, d)
+    if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }
     return callStep(run, d, step)
   }
