@@ -10,7 +10,7 @@ import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
-const MAX_CONSULTS = 3 // after this many the chat model decides the rest of the turn as before
+const MAX_CONSULTS = 3 // after this many unsure steps in a run, the turn ends with an account of what was done
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
@@ -91,6 +91,21 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return { show, said: () => said, clean: cleaner() }
   }
 
+  /** One request to the chat model: its tool calls and its words (shown in the reply unless `silent`). */
+  async function askChat(st, provider, messages, offer, { forced = null, label, silent = false }) {
+    const { res } = await requestTurn(st, provider, messages, offer, forced, label)
+    const { show, said, clean } = printer(st)
+    const turn = await readTurn(res, { onText: (t) => silent || show(clean.push(t)), onThink: () => {} })
+    if (!silent) show(clean.flush())
+    return { calls: turn.calls, said: said() }
+  }
+
+  /** A row for what the chat model was asked for: the decision model decides when it is, and this is where it shows. */
+  const consulted = (st, text, d = {}) =>
+    showDecision(st, [text, d.why, d.scores, d.ms && secs(d.ms)].filter(Boolean).join(' · '), true, d.ms || 0, {
+      verb: 'Consulted',
+    })
+
   /**
    * The decision model is not sure after its second look: it consults the chat model for ONE step among its best candidates. A tool call it returns is run
    * through the gate like any other and the loop goes on with the decision model; words it returns end the turn. The chat model never owns the loop.
@@ -98,38 +113,34 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function consultStep(run, d) {
     const { st, provider, messages, tools } = run
     run.consults = (run.consults || 0) + 1
-    showDecision(
-      st,
-      ['Not sure, so consulting the chat model for one step', d.why, d.scores, secs(d.ms)].filter(Boolean).join(' · '),
-      true,
-      d.ms,
-      {
-        verb: 'Consulted',
-      },
-    )
+    consulted(st, 'Not sure, so consulting the chat model for one step', d)
     const names = d.candidates || []
     const offer = names.length > 1 ? tools.filter((t) => names.includes(t.function.name)) : tools
-    const { res } = await requestTurn(st, provider, messages, offer, null, 'Consulting the chat model for one step')
-    const { show, said, clean } = printer(st)
-    const turn = await readTurn(res, { onText: (t) => show(clean.push(t)), onThink: () => {} })
-    show(clean.flush())
-    const calls = turn.calls
+    const { calls, said } = await askChat(st, provider, messages, offer, {
+      label: 'Consulting the chat model for one step',
+    })
+    const picked = calls
       .filter((c) => offer.some((t) => t.function.name === c.name))
       .map((c, i) => ({
         id: `${(st.label || '').replace(/\W/g, '')}consult_${run.consults}_${i}`,
         name: c.name,
         args: c.args || '{}',
       }))
-    if (!calls.length) return { end: true, value: said() }
+    if (!picked.length) return { end: true, value: said }
+    return took(run, picked)
+  }
+
+  /** Runs the calls of a step and keeps what they returned for the part's result. */
+  async function took(run, calls) {
     run.recalled ||= calls.some((c) => c.name === 'memory_recall')
-    run.last = await runCalls(st, messages, calls, run.history)
+    run.last = await runCalls(run.st, run.messages, calls, run.history)
     run.outputs.push(`${calls.map((c) => c.name).join(', ')}: ${run.last.text}`)
     return {}
   }
 
   /**
    * An unsure decision gets one more look from the decision model, with only its own best candidates on offer (a choice among three is easier than among
-   * twenty-four). If it is sure then, that decision stands; if not, the chat model takes over as before.
+   * twenty-four). If it is sure then, that decision stands; if not, it consults the chat model for one step (consultStep).
    */
   async function lookAgain(st, decider, state, tools, d) {
     const names = d.candidates || []
@@ -147,19 +158,15 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The arguments of a tool the decision model chose that it could not read off the request, written by the chat model (made to call exactly that tool); null when it cannot. */
   async function writeArgs(st, provider, messages, tool, known = {}, missing = []) {
     try {
-      const forced = { type: 'function', function: { name: tool.function.name } }
+      const name = tool.function.name
       const note = `These arguments are already set, keep them: ${JSON.stringify(known)}.${missing.length ? ` Give the missing ones: ${missing.join(', ')}.` : ''}`
       const ask = Object.keys(known).length ? [...messages, { role: 'system', content: note }] : messages
-      const { res } = await requestTurn(
-        st,
-        provider,
-        ask,
-        [tool],
-        forced,
-        `Writing the arguments of ${tool.function.name}`,
-      )
-      const turn = await readTurn(res, { onText: () => {}, onThink: () => {} })
-      return JSON.parse(turn.calls.find((c) => c.name === tool.function.name)?.args || '{}') || {}
+      const { calls } = await askChat(st, provider, ask, [tool], {
+        forced: { type: 'function', function: { name } },
+        label: `Writing the arguments of ${name}`,
+        silent: true,
+      })
+      return JSON.parse(calls.find((c) => c.name === name)?.args || '{}') || {}
     } catch (e) {
       if (st.signal.aborted) throw e
       return null
@@ -263,14 +270,9 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     // the decision model read what it could; the chat model is asked only for what is left (or for everything when the decision model could not be asked)
     let args = d.args
     if (!args || d.missing?.length) {
-      showDecision(
+      consulted(
         st,
         `Consulting the chat model for the arguments of ${d.name}${d.missing?.length ? `: ${d.missing.join(', ')}` : ''}`,
-        true,
-        0,
-        {
-          verb: 'Consulted',
-        },
       )
       const written = await writeArgs(st, provider, messages, tool, d.args || {}, d.missing || [])
       args = written && { ...written, ...(d.args || {}) }
@@ -316,15 +318,15 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       d.ms,
     )
 
-  /** A decision that is not a tool call ends the loop: not sure (the chat model, which has the tools, decides), or the words are written. */
-  function endWith(st, provider, messages, tools, d, steps) {
-    if (d.op !== 'defer') {
-      showChoice(st, d)
-      return speak(st, provider, messages, withEvidence(d.brief, steps))
-    }
-    const why = `Not sure, so the chat model decides this step with the tools: ${d.why}`
-    showDecision(st, [why, d.scores, secs(d.ms)].filter(Boolean).join(' · '), true, d.ms)
-    return st.quiet ? '' : converse(st, provider, messages, tools)
+  /** A decision that is not a tool call ends the loop with the words written. (Not sure after the consults it is allowed: the person is told what was done.) */
+  function endWith(st, provider, messages, d, steps) {
+    showChoice(st, d)
+    return speak(
+      st,
+      provider,
+      messages,
+      withEvidence(d.brief || 'Say what was done and what is left, and that you were not sure how to go on.', steps),
+    )
   }
 
   /** The chat model, consulted once, splits a job into parts: [{ task, after }], or null when it gave no usable plan. */
@@ -380,7 +382,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function obtainPlan(st, provider, decider, ctx, tools) {
     const saved = ctx.depth === 0 ? await plans?.find(ctx.objective, decider, st.signal) : null
     if (!saved) {
-      const mine = st.settings.planBy === 'chat' ? null : await planByJev(decider, ctx.objective, tools, st.signal)
+      const mine = await planByJev(decider, ctx.objective, tools, st.signal)
       if (mine) {
         showDecision(st, `Built by the decision model from what the job needs: ${mine.nodes.length} parts`, true, 0, {
           verb: 'Plan',
@@ -507,8 +509,8 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     run.planned = true
     showChoice(run.st, d)
     const ctx = { objective: run.objective, history: run.history, depth: run.depth, budget: run.budget }
-    const planned = await splitAndRun(run.st, run.provider, run.messages, run.tools, run.decider, ctx)
-    return planned ? {} : { end: true, value: fallback(run) }
+    await splitAndRun(run.st, run.provider, run.messages, run.tools, run.decider, ctx)
+    return {} // the parts have run (or there was no usable plan): the decision model decides what is next; a plan is tried once per run
   }
 
   /** The decision to use a tool: its arguments, the call (past the gate) and what came back. */
@@ -517,21 +519,18 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     showChoice(st, d)
     const calls = await callsOf(st, provider, messages, tools, d, step)
     if (typeof calls === 'string') return { end: true, value: speak(st, provider, messages, calls) }
-    run.recalled ||= calls.some((c) => c.name === 'memory_recall')
-    run.last = await runCalls(st, messages, calls, run.history)
-    run.outputs.push(`${calls.map((c) => c.name).join(', ')}: ${run.last.text}`)
-    return {}
+    return took(run, calls)
   }
 
   /** The end of a loop. A part of a plan whose tool results are short has them as its result (no chat-model request to restate them); anything else is written. */
   function finishPart(run, d) {
-    const { st, provider, messages, tools, history, before } = run
+    const { st, provider, messages, history, before } = run
     const text = run.outputs.join('\n')
     if (st.quiet && d.op === 'answer' && run.outputs.length && text.length <= 500) {
       showChoice(st, d)
       return text
     }
-    return endWith(st, provider, messages, tools, d, history.slice(before))
+    return endWith(st, provider, messages, d, history.slice(before))
   }
 
   /** One cycle: the budget, the decision, and what it leads to. Returns { end, value } when the loop is over, or {} to go round again. */
