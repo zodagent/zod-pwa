@@ -8,6 +8,7 @@ export function whyFailed(e, base) {
     return `the provider could not be reached from this browser (is ${base || 'its address'} up, and does it allow requests from web pages?)`
   const status = m.match(/^HTTP (\d{3})/)
   if (status?.[1] === '401' || status?.[1] === '403') return 'the provider refused the key'
+  if (status?.[1] === '402') return 'the provider account is out of credits'
   if (status?.[1] === '404') return 'the provider does not know that model or address'
   if (status?.[1] === '429') {
     const why = m.replace(/^HTTP 429:?\s*/, '').slice(0, 140)
@@ -42,6 +43,26 @@ function addToolParts(calls, parts) {
   }
 }
 
+/** A reply that came as one JSON body, not a stream: its text, tool calls and model are taken as if they had streamed; a provider's error in it is thrown. */
+function plainReply(raw, addText, onText, calls, setModel) {
+  let j
+  try {
+    j = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (j?.error) throw new Error(String(j.error.message || j.error))
+  if (j?.model) setModel(String(j.model))
+  const m = j?.choices?.[0]?.message
+  const body = typeof m?.content === 'string' ? m.content : ''
+  if (body) {
+    addText(body)
+    onText(body)
+  }
+  for (const tc of m?.tool_calls || [])
+    calls.push({ id: tc.id || '', name: tc.function?.name || '', args: tc.function?.arguments || '' })
+}
+
 /** Reads one streamed completion: text and thinking go to the handlers as they arrive; returns the whole text and any tool calls. */
 export async function readTurn(res, { onText, onThink }) {
   const reader = res.body.getReader()
@@ -49,8 +70,10 @@ export async function readTurn(res, { onText, onThink }) {
   let buf = ''
   let text = ''
   const calls = []
+  let raw = '' // lines that are not "data:" (a server that ignores stream:true answers with one plain JSON body)
   let model = '' // the model that really answered (a router such as openrouter/free names it in each chunk)
   const take = (line) => {
+    if (line && !line.startsWith('data:') && !line.startsWith(':') && raw.length < 4_000_000) raw += `${line}\n`
     const j = parseLine(line)
     if (j?.model) model = String(j.model)
     const d = j?.choices?.[0]?.delta
@@ -75,6 +98,7 @@ export async function readTurn(res, { onText, onThink }) {
     }
   }
   take(buf.trim())
+  if (!text && !calls.some((c) => c?.name)) plainReply(raw, (t) => (text += t), onText, calls, (m) => (model = m))
   res.zodDone?.(model) // the request says how long it took, and which model answered (requester.js)
   return { text, calls: calls.filter((c) => c?.name), model }
 }

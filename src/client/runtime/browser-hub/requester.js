@@ -6,7 +6,7 @@ import { secs } from './harness.js'
 
 const FIRST_BYTE_MS = 45000
 const DOWN_MS = 90000
-const TROUBLE = /^HTTP (429|5\d\d)|did not start answering|Failed to fetch|NetworkError|Load failed/
+const TROUBLE = /^HTTP (402|429|5\d\d)|did not start answering|Failed to fetch|NetworkError|Load failed/
 
 /** A busy provider (429) or a hiccup (503) is waited out, up to four times (its own Retry-After, else 1.5 s, 3 s, 6 s, 10 s). */
 async function waitOut(first, again, st, retryMs, show) {
@@ -94,7 +94,7 @@ export function createRequester({ fetchImpl, retryMs, show }) {
 
   /** How long to leave the chat model alone after a failure: what the provider asked for, else a short wait for a rate limit, else the usual. */
   const holdFor = (e) =>
-    e.holdOff ? Math.min(Math.max(e.holdOff * 1000, 15000), 120000) : /HTTP 429/.test(e.message) ? 45000 : DOWN_MS
+    e.holdOff ? Math.min(Math.max(e.holdOff * 1000, 15000), 120000) : /HTTP 429/.test(e.message) ? 45000 : /HTTP 402/.test(e.message) ? 30 * 60000 : DOWN_MS
 
   /** The model this run has settled on, when the provider is a router and one answered with tools; asked first, and let go at its first failure (the router is used again). */
   async function pinned(st, provider, messages, tools, toolChoice) {

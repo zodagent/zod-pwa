@@ -7,6 +7,7 @@ const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…`
 
 /** @param {{ files: any, running: (id: string) => boolean, start: (id: string, prompt: string, extra?: { persona?: string, only?: string[] | null, folder?: string }) => void }} o */
 export function createAgents({ files, running, start }) {
+  const started = new Set() // agents just started: counted even before their chat file is listed
   const ids = async () =>
     (await files.list('chats'))
       .filter((e) => !e.dir && e.name.startsWith('agent-') && e.name.endsWith('.md'))
@@ -26,15 +27,23 @@ export function createAgents({ files, running, start }) {
     const text = String(task || '').trim()
     if (!text) return [false, 'say what the agent should do']
     if (settings.subAgent) return [false, 'a background agent cannot start another']
-    const live = (await ids()).filter(running).length
+    const all = new Set([...(await ids()), ...started])
+    for (const id of started) if (!running(id)) started.delete(id)
+    const live = [...all].filter(running).length
     if (live >= MAX_RUNNING)
       return [false, `${MAX_RUNNING} background agents are already working: read one with agent_result first`]
     const id = `agent-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-    start(id, `Background task (look only, change nothing): ${text}`, {
-      persona,
-      only,
-      folder: settings.workFolder || '',
-    })
+    started.add(id) // in the same step as the check above, so agents started together cannot all pass it
+    try {
+      start(id, `Background task (look only, change nothing): ${text}`, {
+        persona,
+        only,
+        folder: settings.workFolder || '',
+      })
+    } catch (e) {
+      started.delete(id)
+      throw e
+    }
     return [true, `started ${id}. It works in the background and only looks. Read what it finds with agent_result.`]
   }
 

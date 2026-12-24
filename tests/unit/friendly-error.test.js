@@ -12,3 +12,9 @@ test('failures are one calm sentence, never raw JSON or a status code', () => {
   expect(odd).toBe('disk is full')
   expect(odd).not.toContain('{')
 })
+
+test('an account out of credits is said plainly, not as a rate limit', () => {
+  const say = friendlyError('model_error: HTTP 402: Insufficient credits')
+  expect(say).toContain('out of credits')
+  expect(say).not.toContain('limiting')
+})

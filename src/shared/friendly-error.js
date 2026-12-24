@@ -5,6 +5,10 @@ const RULES = [
     'The model provider refused the API key. Check it in Settings, under Models.',
   ],
   [
+    /\b402\b|out of credits|payment required|insufficient (credits|funds|balance)/i,
+    'The model provider says the account is out of credits. Add credits there, or pick another model in Settings.',
+  ],
+  [
     /429|rate.?limit|too many requests|quota|credits/i,
     'The model provider is limiting requests right now. Try again in a minute, or add credits.',
   ],

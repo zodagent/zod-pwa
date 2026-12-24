@@ -2,6 +2,9 @@
 // It never touches the API, sockets or the MCP endpoint, and it never serves an old page when the network works (pages are network-first),
 // so a content update shows at the next load. Only the app's own built files (hashed bundles, fonts, icons) are kept for offline.
 const CACHE = 'zod-shell-v1'
+// Hashed bundles never change under their name: cache-first. Everything else kept for offline (icons, manifest, fonts, vendor) can change under its name,
+// so the network is asked first and the saved copy is used only when it fails.
+const HASHED = /^\/assets\/[^/]+-[a-z0-9]{6,}\.(js|css)$/i
 const KEEP = [
   /^\/assets\//,
   /^\/fonts\//,
@@ -45,17 +48,20 @@ self.addEventListener('fetch', (e) => {
     return
   }
   if (!KEEP.some((re) => re.test(url.pathname))) return
+  const store = (res) => {
+    if (res.ok) {
+      const copy = res.clone()
+      void caches.open(CACHE).then((c) => c.put(req, copy))
+    }
+    return res
+  }
+  if (HASHED.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then(store)))
+    return
+  }
   e.respondWith(
-    caches.match(req).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone()
-            void caches.open(CACHE).then((c) => c.put(req, copy))
-          }
-          return res
-        }),
-    ),
+    fetch(req)
+      .then(store)
+      .catch(() => caches.match(req).then((hit) => hit || Response.error())),
   )
 })

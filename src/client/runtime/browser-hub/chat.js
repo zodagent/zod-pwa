@@ -213,7 +213,7 @@ export function createChatRunner({
         runId,
         `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(args), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,
       )
-      return ok ? clip(said, RESULT_KEEP) : `Error: ${said}`
+      return ok ? clip(said, RESULT_KEEP) : `Error: ${clip(said, RESULT_KEEP)}`
     }
     const blocked = await gate(ctx, call, args)
     if (blocked) return end(false, blocked)
