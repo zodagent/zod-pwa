@@ -274,6 +274,16 @@ describe('the harness in a run', () => {
     expect(r.bodies.length).toBeLessThanOrEqual(6)
     expect(r.events.some((e) => e.kind === 'token' && String(e.text).includes('model calls'))).toBe(true)
   })
+  test('the fallback continues the step count of the run it takes over from', async () => {
+    const r = run({
+      decide: () => new Response('no', { status: 400 }),
+      settings: { runSteps: 2 },
+      chat: () => ({ tool: 'zod_status' }),
+    })
+    await r.start('how is everything?')
+    expect(r.bodies.length).toBeLessThanOrEqual(3)
+    expect(r.events.some((e) => e.kind === 'token' && String(e.text).includes('2 steps'))).toBe(true)
+  })
   test('when the decision model fails, the person is told and the chat model decides', async () => {
     const r = run({ decide: () => new Response('no', { status: 400 }), chat: () => 'plain' })
     await r.start('hello')

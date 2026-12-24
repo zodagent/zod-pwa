@@ -465,14 +465,15 @@ export function createChatRunner({
   })
 
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
-  async function converse(st, provider, messages, tools, why = NO_DECIDER, budget = budgetOf(st.settings)) {
+  async function converse(st, provider, messages, tools, why = NO_DECIDER, budget = budgetOf(st.settings), from = 0) {
     let offer = tools
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const over = budget.over(st, step) // the run's own limits (shared with the decided loop when this is its fallback)
+    for (let n = 0; n < MAX_STEPS; n++) {
+      const step = from + n // continues the step count of the loop it takes over from
+      const over = budget.over(st, step)
       if (over) return stopped(st, `the limit of ${over}`, offer)
       const turnReq = await requestTurn(st, provider, messages, offer)
       offer = turnReq.tools
-      const turn = await streamTurn(st, turnReq.res, step > 0)
+      const turn = await streamTurn(st, turnReq.res, n > 0)
       if (!turn.calls.length) break
       const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
       harness.showDecision(st, `Chose ${calls.map((c) => c.name).join(', ')} (${why})`)
@@ -489,12 +490,12 @@ export function createChatRunner({
         messages.push({ role: 'tool', tool_call_id: c.id, content: await useTool(st, c) })
         if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
       }
-      if (step === MAX_STEPS - 1) stopped(st, 'several steps')
+      if (n === MAX_STEPS - 1) stopped(st, 'several steps')
     }
     return offer
   }
 
-  /** One streamed turn of the chat model into the reply (a later turn is set off from the text before it). */
+  /** One streamed turn into the reply; a later one is set off from the text before it. The loop stops with `stopped` at a limit. */
   function streamTurn(st, res, later) {
     let first = true
     const sep = later && st.text && !/\s$/.test(st.text) ? '\n\n' : ''
@@ -513,7 +514,6 @@ export function createChatRunner({
     })
   }
 
-  /** Says the tool loop stopped at a limit, and that the person can tell it to go on. */
   function stopped(st, what, offer) {
     const note = `\n\n(I stopped at ${what}. Tell me to go on if you want me to continue.)`
     st.start()

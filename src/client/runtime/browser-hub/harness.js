@@ -504,7 +504,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   }
 
   const fallback = (run) =>
-    run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools, EMERGENCY, run.budget)
+    run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools, EMERGENCY, run.budget, run.step)
 
   /** The decision to split the job: plan it and run the parts (the loop then goes on and judges the result), or hand over when there is no usable plan. */
   async function planStep(run, d) {
@@ -538,6 +538,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** One cycle: the budget, the decision, and what it leads to. Returns { end, value } when the loop is over, or {} to go round again. */
   async function cycle(run, step) {
     const { st, provider, messages, tools, decider, history, before } = run
+    run.step = step
     const out = run.budget.over(st, step) // done, stuck and repeating end the loop; this is the limit of last resort
     if (out) return { end: true, value: stopAt(st, provider, messages, history.slice(before), out) }
     await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
