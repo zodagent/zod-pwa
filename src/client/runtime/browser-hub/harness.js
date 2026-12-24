@@ -9,6 +9,7 @@ import { readDependencies, recoveryOf, together, uncovered, unmet } from './part
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { readTurn } from './stream.js'
 
+const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
 const MAX_CONSULTS = 3 // after this many unsure steps in a run, the turn ends with an account of what was done
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
@@ -502,7 +503,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return true
   }
 
-  const fallback = (run) => (run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools))
+  const fallback = (run) => (run.st.quiet ? '' : converse(run.st, run.provider, run.messages, run.tools, EMERGENCY))
 
   /** The decision to split the job: plan it and run the parts (the loop then goes on and judges the result), or hand over when there is no usable plan. */
   async function planStep(run, d) {

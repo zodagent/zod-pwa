@@ -23,6 +23,7 @@ import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.
 
 const MAX_STEPS = 12
 const RESULT_KEEP = 12000
+const NO_DECIDER = 'no decision model linked, so the chat model chooses the step: Settings › Models'
 
 const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const rid = (p) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`
@@ -464,7 +465,7 @@ export function createChatRunner({
   })
 
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
-  async function converse(st, provider, messages, tools) {
+  async function converse(st, provider, messages, tools, why = NO_DECIDER) {
     let offer = tools
     for (let step = 0; step < MAX_STEPS; step++) {
       const turnReq = await requestTurn(st, provider, messages, offer)
@@ -486,10 +487,7 @@ export function createChatRunner({
       })
       if (!turn.calls.length) break
       const calls = turn.calls.map((c, i) => ({ ...c, id: c.id || `call_${step}_${i}` }))
-      harness.showDecision(
-        st,
-        `Chose ${calls.map((c) => c.name).join(', ')} (no decision model linked, so the chat model chooses the step: Settings › Models)`,
-      )
+      harness.showDecision(st, `Chose ${calls.map((c) => c.name).join(', ')} (${why})`)
       messages.push({
         role: 'assistant',
         content: turn.text || null,
