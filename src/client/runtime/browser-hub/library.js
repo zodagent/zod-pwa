@@ -165,7 +165,16 @@ export function createLibrary({ files, link, getSettings }) {
     const list = Array.isArray(tools) ? tools.join(', ') : String(tools)
     await files.write(
       `${kind}/${name}.md`,
-      write(kind, name, String(description).replace(/\n/g, ' ').slice(0, 160), list, String(body).slice(0, 8000)),
+      write(
+        kind,
+        name,
+        String(description || body)
+          .replace(/\n/g, ' ')
+          .trim()
+          .slice(0, 160),
+        list,
+        String(body).slice(0, 8000),
+      ),
     )
     return [true, `saved ${kind === 'skills' ? 'skill' : 'agent'} "${name}"`]
   }

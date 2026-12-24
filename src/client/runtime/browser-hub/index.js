@@ -132,7 +132,15 @@ export function createBrowserHub({
   })
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
-  const chats = createChats({ files, emit, complete })
+  const chats = createChats({
+    files,
+    emit,
+    complete,
+    stop: async (id) => {
+      runner.stop(id)
+      for (let n = 0; n < 30 && runner.running().includes(id); n++) await new Promise((r) => setTimeout(r, 100))
+    },
+  })
   const providerModels = createModelLister({
     fetchImpl,
     getSettings: () => settingsCache,

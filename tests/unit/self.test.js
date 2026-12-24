@@ -155,3 +155,23 @@ test('models: what the provider offers, filtered; wallpapers: a word finds them 
   expect((await w.call('wallpaper_manage', { op: 'set', url: 'https://x/forest/a.jpg' }))[0]).toBe(true)
   expect(w.events.at(-1)).toMatchObject({ action: 'set_wallpaper', params: { url: 'https://x/forest/a.jpg' } })
 })
+
+test('a setting nobody set shows its default, and reset puts it back (the live test could not restore an unset code font)', async () => {
+  const w = world()
+  const got = JSON.parse((await w.call('zod_settings', { op: 'get', key: 'codeFont' }))[1])
+  expect(got.value).toBe(13)
+  await w.call('zod_settings', { op: 'set', key: 'codeFont', value: 15 })
+  expect(w.now().codeFont).toBe(15)
+  expect((await w.call('zod_settings', { op: 'reset', key: 'codeFont' }))[0]).toBe(true)
+  expect(w.now().codeFont).toBe(13)
+  expect((await w.call('zod_settings', { op: 'reset', key: 'llmApiKey' }))[0]).toBe(false)
+})
+
+test('a chat that is still answering is stopped before it is deleted', async () => {
+  const stopped = []
+  const files = createFileStore(memoryAdapter())
+  const chats = createChats({ files, emit: () => {}, complete: async () => '', stop: async (id) => stopped.push(id) })
+  const { id } = await chats.create({ title: 'running' })
+  expect((await chats.remove(id)).ok).toBe(true)
+  expect(stopped).toEqual([id])
+})

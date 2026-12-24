@@ -1,6 +1,6 @@
 // What the agent does to Zod itself: read and change settings, make, rename, move and delete chats, make and remove skills and agents, open a page. Each handler
 // takes (args, ctx) and answers [ok, words]. ctx: { confirm(text) -> Promise<boolean>, chatId, ui(action, params) }.
-import { checkSetting, loosens, SETTING_KEYS } from '../../../shared/settings-keys.js'
+import { checkSetting, defaultOf, loosens, SETTING_KEYS } from '../../../shared/settings-keys.js'
 
 import { previewOf } from './wallpapers.js'
 
@@ -12,14 +12,19 @@ export function createSelf({ getSettings, setSettings, chats, library, runner, e
     if (op === 'get' || op === 'list') {
       const show = (k) => ({
         key: k,
-        value: now[k] ?? null,
+        value: now[k] ?? defaultOf(k) ?? null, // what it is now, or the value it has until it is set
         takes: SETTING_KEYS[k].values || SETTING_KEYS[k].type,
         about: SETTING_KEYS[k].about,
       })
       if (key) return SETTING_KEYS[key] ? [true, say(show(key))] : [false, `no setting "${key}"`]
       return [true, say(Object.keys(SETTING_KEYS).map(show))]
     }
-    if (op !== 'set') return [false, 'op is get or set']
+    if (op === 'reset') {
+      if (!SETTING_KEYS[key]) return [false, `no setting "${key}"`]
+      await setSettings({ [key]: defaultOf(key), ...(SETTING_KEYS[key].also || {}) })
+      return [true, `${key} is back to its default (${defaultOf(key) || 'none'})`]
+    }
+    if (op !== 'set') return [false, 'op is get, set or reset']
     const c = checkSetting(key, value)
     if (c.error) return [false, c.error]
     if (loosens(key, c.value) && !now.yolo) {

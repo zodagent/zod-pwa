@@ -5,7 +5,7 @@ import { folderMeta } from './scope.js'
 
 const ID = /^[\w.-]{1,80}$/
 
-export function createChats({ files, emit, complete }) {
+export function createChats({ files, emit, complete, stop = async (_id) => {} }) {
   const path = (id) => `chats/${id}.md`
   const read = async (id) => {
     const t = await files.read(path(id))
@@ -58,12 +58,14 @@ export function createChats({ files, emit, complete }) {
   }
   async function remove(id) {
     if (!ID.test(String(id)) || (await files.read(path(id))) === null) return { ok: false, error: `no chat "${id}"` }
+    await stop(id) // a chat that is still answering is stopped first, or it would write itself back
     await files.remove(path(id))
     await files.remove(`journal/${id}.md`)
     await told()
     return { ok: true }
   }
   async function clear() {
+    for (const c of await list()) await stop(c.id)
     for (const c of await list()) {
       await files.remove(path(c.id))
       await files.remove(`journal/${c.id}.md`)

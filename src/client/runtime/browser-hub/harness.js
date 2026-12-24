@@ -2,6 +2,7 @@
 // read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
 import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
+import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
 import { readDependencies, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, schedule } from './planner.js'
@@ -58,22 +59,27 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     )
     let first = true
     let said = ''
+    const clean = cleaner()
+    const show = (t) => {
+      if (!t) return
+      said += t
+      if (st.quiet) return
+      st.start()
+      const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
+      first = false
+      st.text += out
+      emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
+    }
     await readTurn(res, {
-      onText: (t) => {
-        said += t
-        if (st.quiet) return
-        st.start()
-        const out = first && st.text && !/\s$/.test(st.text) ? `\n\n${t}` : t
-        first = false
-        st.text += out
-        emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
-      },
+      onText: (t) => show(clean.push(t)),
       onThink: (t) => {
         if (st.quiet) return
         st.start()
         emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
       },
     })
+    show(clean.flush())
+    if (!said.trim() && clean.cut) show('I could not put that into words: please ask again.')
     return said
   }
 

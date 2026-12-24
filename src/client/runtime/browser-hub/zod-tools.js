@@ -28,9 +28,9 @@ export const ZOD_TOOLS = [
   ),
   fn(
     'zod_settings',
-    'Read or change a Zod setting by name: op get (all of them, or one key) or set (key and value). Look (dark/light/auto), sound, wallpaper, language, code font, the folder it works in, the backup folder, the models, and how the agent works (planMode, yolo = Auto, permissions). For a colour such as "sea green" use theme_make.',
+    'Read or change a Zod setting by name: op get (all of them, or one key; a setting nobody has set shows its default), set (key and value) or reset (key: back to its default). Look (dark/light/auto), sound, wallpaper, language, code font, the folder it works in, the backup folder, the models, and how the agent works (planMode, yolo = Auto, permissions). For a colour such as "sea green" use theme_make.',
     {
-      op: { type: 'string', enum: ['get', 'set'] },
+      op: { type: 'string', enum: ['get', 'set', 'reset'] },
       key: { type: 'string', enum: Object.keys(SETTING_KEYS) },
       value: { description: 'The new value, for set: on/off, a word from the list get shows, a number or short text.' },
     },

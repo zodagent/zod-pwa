@@ -8,16 +8,22 @@ export const SETTING_KEYS = {
     about: "Zod's look: dark, light, or follow the system. Also drops a custom colour theme.",
     also: { colorTheme: 'default' },
   },
-  colorTheme: { type: 'text', about: 'A named colour theme ("default" is Zod\'s own).' },
-  wallOn: { type: 'bool', about: 'Show the wallpaper.' },
-  sound: { type: 'bool', about: 'Sound effects.' },
-  expandSections: { type: 'bool', about: 'Show tool calls and thinking open instead of folded.' },
-  codeFont: { type: 'number', min: 10, max: 24, about: 'Code font size.' },
-  lang: { type: 'text', about: 'The language of the app, as a code such as en, de, ar.' },
-  respLang: { type: 'text', about: 'The language the agent answers in ("" for the language you write in).' },
-  planMode: { type: 'bool', about: 'Plan mode: the agent describes what it would do and uses no tools.' },
-  yolo: { type: 'bool', guard: true, about: 'Auto mode: run without asking.' },
-  permSafe: { type: 'enum', values: ['allow', 'ask', 'deny'], guard: true, about: 'What looking-only tools may do.' },
+  colorTheme: { def: 'default', type: 'text', about: 'A named colour theme ("default" is Zod\'s own).' },
+  wallOn: { def: true, type: 'bool', about: 'Show the wallpaper.' },
+  sound: { def: true, type: 'bool', about: 'Sound effects.' },
+  expandSections: { def: true, type: 'bool', about: 'Show tool calls and thinking open instead of folded.' },
+  codeFont: { def: 13, type: 'number', min: 10, max: 24, about: 'Code font size.' },
+  lang: { def: 'en', type: 'text', about: 'The language of the app, as a code such as en, de, ar.' },
+  respLang: { def: '', type: 'text', about: 'The language the agent answers in ("" for the language you write in).' },
+  planMode: { def: false, type: 'bool', about: 'Plan mode: the agent describes what it would do and uses no tools.' },
+  yolo: { def: false, type: 'bool', guard: true, about: 'Auto mode: run without asking.' },
+  permSafe: {
+    def: 'allow',
+    type: 'enum',
+    values: ['allow', 'ask', 'deny'],
+    guard: true,
+    about: 'What looking-only tools may do.',
+  },
   permAsk: {
     type: 'enum',
     values: ['allow', 'ask', 'deny'],
@@ -30,7 +36,11 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
-  planReuse: { type: 'bool', about: 'Reuse a plan that worked for the same job (off: every job is planned afresh).' },
+  planReuse: {
+    def: true,
+    type: 'bool',
+    about: 'Reuse a plan that worked for the same job (off: every job is planned afresh).',
+  },
   runSeconds: {
     type: 'number',
     min: 20,
@@ -49,31 +59,34 @@ export const SETTING_KEYS = {
     max: 200,
     about: 'The most steps one run may take (a backstop; it normally ends when it is done).',
   },
-  workFolder: { type: 'text', about: 'The folder the agent works in.' },
-  backupFolder: { type: 'text', about: 'The folder the backup goes to.' },
+  workFolder: { def: '', type: 'text', about: 'The folder the agent works in.' },
+  backupFolder: { def: '', type: 'text', about: 'The folder the backup goes to.' },
   contextWindow: {
     type: 'number',
     min: 4000,
     max: 2000000,
     about: "How many tokens of chat the model is given (0 for the model's own).",
   },
-  llmModel: { type: 'text', about: 'The chat model.' },
-  llmBaseUrl: { type: 'text', about: 'The chat model provider address (OpenAI-compatible).' },
+  llmModel: { def: '', type: 'text', about: 'The chat model.' },
+  llmBaseUrl: { def: '', type: 'text', about: 'The chat model provider address (OpenAI-compatible).' },
   llmFallbackModel: {
     type: 'text',
     about: 'A second chat model (same provider) used when the chat model is rate limited or not answering.',
   },
-  decisionModel: { type: 'text', about: 'The decision model.' },
-  decisionBaseUrl: { type: 'text', about: 'The decision model provider address.' },
+  decisionModel: { def: '', type: 'text', about: 'The decision model.' },
+  decisionBaseUrl: { def: '', type: 'text', about: 'The decision model provider address.' },
   decisionExtract: {
     type: 'bool',
     about:
       'Let the decision model read the arguments of a tool off your request (off: the chat model writes them all).',
   },
-  decisionOff: { type: 'bool', about: 'Turn the default decision model (Jev on OpenRouter) off.' },
+  decisionOff: { def: false, type: 'bool', about: 'Turn the default decision model (Jev on OpenRouter) off.' },
 }
 
 /** Whether a change loosens what the agent may do: Auto on, or a permission set to allow. */
+/** The value a setting has until it is set. */
+export const defaultOf = (key) => SETTING_KEYS[key]?.def
+
 export const loosens = (key, value) => !!SETTING_KEYS[key]?.guard && (value === true || value === 'allow')
 
 /** The value as the setting takes it, or { error }. */
