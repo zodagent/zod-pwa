@@ -60,3 +60,23 @@ export function createCompleter({ fetchImpl, getSettings, getKey }) {
     return String(j.choices?.[0]?.message?.content || '')
   }
 }
+
+/** The models the linked provider offers (its own /models list): { ok, models } or { ok: false, error }. */
+export function createModelLister({ fetchImpl, getSettings, getKey }) {
+  return async () => {
+    const cfg = providerOf(getSettings(), getKey('llmApiKey'))
+    try {
+      const r = await fetchImpl(`${cfg.base}/models`, {
+        headers: cfg.key ? { authorization: `Bearer ${cfg.key}` } : {},
+      })
+      if (!r.ok) return { ok: false, error: `the provider answered ${r.status}` }
+      const j = await r.json()
+      return {
+        ok: true,
+        models: (j.data || j.models || []).map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean),
+      }
+    } catch {
+      return { ok: false, error: 'the provider could not be reached from this browser' }
+    }
+  }
+}

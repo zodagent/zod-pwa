@@ -13,7 +13,7 @@ import { createI18n } from './i18n.js'
 import { createLibrary as createSkills } from './library.js'
 import { createMake } from './make.js'
 import { createNotifications } from './notifications.js'
-import { createCompleter, decisionOf, providerOf } from './provider.js'
+import { createCompleter, createModelLister, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
 import { createSelf } from './self.js'
 import { createStatus } from './status.js'
@@ -135,6 +135,11 @@ export function createBrowserHub({
   const complete = createCompleter({ fetchImpl, getSettings: () => settingsCache, getKey: (k) => secretStore.get(k) })
   const i18n = createI18n({ files, complete })
   const chats = createChats({ files, emit, complete })
+  const providerModels = createModelLister({
+    fetchImpl,
+    getSettings: () => settingsCache,
+    getKey: (k) => secretStore.get(k),
+  })
   const self = createSelf({
     getSettings: () => settingsCache,
     setSettings,
@@ -142,6 +147,8 @@ export function createBrowserHub({
     library: skills,
     runner: () => runner,
     emit,
+    providerModels,
+    wallpapers: () => library.list(),
   })
   let windowState = {} // where the window says it is (the page open, the chat shown)
   const make = createMake({
