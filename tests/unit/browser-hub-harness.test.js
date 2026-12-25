@@ -4,6 +4,8 @@ import { createDecider, fromOutside, ruleFlag, shortlist } from '../../src/clien
 import { flatten } from '../../src/client/runtime/browser-hub/harness.js'
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
+import { createRunner, decodeWeights } from '../../src/client/runtime/micro/unified-infer.js'
+import { UNIFIED_PACK } from '../../src/client/runtime/micro/unified-pack.js'
 
 const tool = (n, d = n) => ({
   type: 'function',
@@ -233,6 +235,20 @@ describe('the harness in a run', () => {
       for (const [k, v] of Object.entries(row)) expect(k === 'k' || typeof v === 'number').toBe(true)
     expect(JSON.stringify(rows)).not.toContain('hunter2')
     expect(JSON.stringify(rows)).not.toContain('secret')
+  })
+
+  test('each note also holds what the network would have chosen, from numbers it saw, and replaying them gives the same choice', async () => {
+    const r = run({ decide: () => finish, chat: () => 'hi there' })
+    await r.start('hello')
+    const rows = JSON.parse((await r.hub.files.read('traces/rows.json')) || '[]').filter((x) => x.k === 'cycle')
+    expect(rows.length).toBeGreaterThan(0)
+    const runner = createRunner(decodeWeights(UNIFIED_PACK))
+    for (const row of rows) {
+      const seen = Array.from({ length: 12 }, (_, i) => row[`s${i}`])
+      expect(seen.every((v) => typeof v === 'number')).toBe(true)
+      expect(runner.step(seen).best).toBe(row.net) // reproducible from the note alone
+      expect(row.ver).toBeGreaterThan(0)
+    }
   })
 
   test('with decision notes switched off, none are kept', async () => {

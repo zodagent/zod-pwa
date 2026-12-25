@@ -33,6 +33,8 @@
     "micro:replay": "bun run buildScripts/micro-replay.mjs",
     "micro:knobs": "bun run buildScripts/knobs-lab.mjs",
     "micro:unified": "bun run buildScripts/unified-lab.mjs",
+    "micro:pack:unified": "bun run buildScripts/micro-pack-unified.mjs",
+    "micro:shadow": "bun run buildScripts/micro-shadow.mjs",
     "micro:mechanism": "bun run buildScripts/mechanism-lab.mjs",
     "bench:loop": "bun run buildScripts/bench-loop.mjs",
     "check:size": "bun run buildScripts/check-size.mjs",

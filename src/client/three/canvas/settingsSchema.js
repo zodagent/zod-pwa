@@ -299,7 +299,7 @@ export function setSchema() {
       id: 'notes',
       cat: 'DATA',
       title: 'Decision notes',
-      desc: 'Numbers about how Zod decided, so small helpers can be checked against real use. Never your words, files or keys; kept on this device only.',
+      desc: 'Numbers about how Zod decided, and what a small helper would have chosen beside it (it decides nothing), so helpers can be checked against real use. Never your words, files or keys; kept on this device only.',
       tag: 'decision notes traces learn numbers private device export erase',
       rows: [
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
