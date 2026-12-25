@@ -11,12 +11,12 @@ export function sourceOf(a) {
   return 'decision'
 }
 
-// The three layers, named as in the science of fast and slow thinking, each with Zod's name on it: System 0 (the small reflex network on this device), System 1 (the decision model: fast, intuitive
-// choices) and System 2 (the chat model, an LLM: slow, deliberate language).
-const WHO = { decision: 'Zod System 1', local: 'Zod System 0', chat: 'Zod System 2', zod: 'Zod' }
-const LOCAL_LINE = /^(System 0|Local model): /
+// The three layers, named from dual-process theory (see research/NAMING.md), each with Zod's name on it: System 1 (the decision model: fast, learned, intuitive choices), System 2 (the chat model,
+// an LLM: slow, deliberate language) and System 3 (the small network on this device: metacognition, it watches and arbitrates which system handles a step).
+const WHO = { decision: 'Zod System 1', local: 'Zod System 3', chat: 'Zod System 2', zod: 'Zod' }
+const LOCAL_LINE = /^(System 3|System 0|Local model): / // the older names of the same line are still read
 
-/** The label and subject a decision row shows: "Zod System 1 chose memory_recall", "Zod System 0 continue", "Zod System 2 writing the reply: ...". */
+/** The label and subject a decision row shows: "Zod System 1 chose memory_recall", "Zod System 3 continue", "Zod System 2 writing the reply: ...". */
 export function decisionHead(a) {
   const src = sourceOf(a)
   const text0 = String(a.decision == null ? '' : a.decision).split('\n')[0]
@@ -33,7 +33,7 @@ export function parseDecision(raw, src = 'decision') {
   if (LOCAL_LINE.test(line)) {
     const [act, margin, did, took] = line.replace(LOCAL_LINE, '').split(' | ')
     return [
-      ['by', 'Zod System 0 · the reflex network, on this device'],
+      ['by', 'Zod System 3 · the metacognitive network, on this device'],
       ['chose', act],
       ['margin', String(margin || '').replace(/^margin /, '')],
       ['status', did || ''],
@@ -70,5 +70,5 @@ export function sourcesOf(list) {
     e.ms += Number(r.durationMs) || 0
     by.set(src, e)
   }
-  return ['decision', 'local', 'chat', 'tool'].filter((k) => by.has(k)).map((k) => by.get(k))
+  return ['decision', 'chat', 'local', 'tool'].filter((k) => by.has(k)).map((k) => by.get(k))
 }

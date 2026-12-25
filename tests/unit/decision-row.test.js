@@ -46,21 +46,27 @@ test('the other lines say whose work they are, and keep a plain "what" row', () 
   ])
 })
 
-test('the local network has its own row: Zod System 0, its choice, margin, whether it acted, and its time', () => {
-  const line = 'System 0: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
+test('the local network has its own row: Zod System 3, its choice, margin, whether it acted, and its time', () => {
+  const line = 'System 3: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
   expect(decisionHead({ decision: line, local: 1, verb: '' })).toEqual({
-    verb: 'Zod System 0',
+    verb: 'Zod System 3',
     subj: 'continue',
     src: 'local',
     local: true,
   })
   const rows = Object.fromEntries(parseDecision(line))
-  expect(rows.by).toBe('Zod System 0 · the reflex network, on this device')
+  expect(rows.by).toBe('Zod System 3 · the metacognitive network, on this device')
   expect(rows.chose).toBe('continue')
   expect(rows.margin).toBe('2.32')
   expect(rows.status).toContain('watching')
   expect(rows.took).toBe('0.3 ms')
   expect(decisionHead({ decision: CHOSE }).local).toBeUndefined() // the API decision model keeps its own look
+})
+
+test('an older saved line (Local model: / System 0:) is still read as the local network', async () => {
+  const { parseDecision } = await import('../../src/client/three/canvas/decisionParse.js')
+  for (const p of ['Local model: ', 'System 0: ', 'System 3: '])
+    expect(Object.fromEntries(parseDecision(`${p}continue | margin 2.1 | watching: x | 0.2 ms`)).chose).toBe('continue')
 })
 
 test('each row is told apart by who did the work: decision model, local model, chat model, or Zod itself', async () => {
@@ -75,7 +81,7 @@ test('each row is told apart by who did the work: decision model, local model, c
   expect(sourceOf({ decision: 'x/y:free answered: keeping it for the rest of this run', verb: 'Pinned' })).toBe('chat')
   expect(
     sourceOf({
-      decision: 'System 0: continue | margin 2.32 | watching: the decision model decides | 0.3 ms',
+      decision: 'System 3: continue | margin 2.32 | watching: the decision model decides | 0.3 ms',
       local: 1,
     }),
   ).toBe('local')
@@ -91,7 +97,7 @@ test('each row is told apart by who did the work: decision model, local model, c
     { name: 'decision', args: { decision: CHOSE }, durationMs: 100 },
     {
       name: 'decision',
-      args: { decision: 'System 0: continue | margin 2 | watching: x | 0.2 ms', local: 1 },
+      args: { decision: 'System 3: continue | margin 2 | watching: x | 0.2 ms', local: 1 },
       durationMs: 0,
     },
     { name: 'decision', args: { decision: 'Writing the reply: x', verb: 'Timed' }, durationMs: 31000 },
@@ -100,8 +106,8 @@ test('each row is told apart by who did the work: decision model, local model, c
   ]
   expect(sourcesOf(list)).toEqual([
     { src: 'decision', n: 2, ms: 1000 },
-    { src: 'local', n: 1, ms: 0 },
     { src: 'chat', n: 1, ms: 31000 },
+    { src: 'local', n: 1, ms: 0 },
     { src: 'tool', n: 1, ms: 400 },
   ])
 })

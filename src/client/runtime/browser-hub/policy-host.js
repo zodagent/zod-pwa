@@ -49,7 +49,7 @@ function localLine(r, took, ms) {
       ? 'took over: ended the run'
       : 'took over: handed this step to the chat model'
     : 'watching: the decision model decides'
-  return `System 0: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
+  return `System 3: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
 }
 
 export function createPolicyHost({ traces, getSettings = () => ({}) }) {
