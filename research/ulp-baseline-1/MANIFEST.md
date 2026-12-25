@@ -1,4 +1,8 @@
-# Frozen baseline 1: the ONE network (1,420 weights)
+# Frozen baseline 1: the ONE network (1,420 weights) -- SUPERSEDED, KEPT AS A RECORD OF A FAILURE
+
+> **Its gate is vacuous.** The gate cost is exactly 120, which is 3 (the price of one ask) times 40 calls: this network asks about every call. That is why its report shows 0 harmful
+> allows, a gate "proven" on 11 of 14 runs, and no effect from an attacker: a gate that always asks satisfies "ask when it looks unsafe" trivially. It was noticed by the
+> sub-session after the run and not by the person who froze it. The corrected network is `../ulp-baseline-2/`. Do not quote this network's gate results.
 
 Frozen 2026-12-25T05:09Z, while the sub-session that trained it was still working. Nothing in `src/` was changed to make this folder.
 
@@ -15,21 +19,11 @@ were proven over input boxes for 11 of the 14 runs (this is the best run on vali
 | `reproduce.mjs` | re-evaluates the network on the same test seeds |
 | `sensitivity.mjs` | re-evaluates it with the price of an unseen result changed (see `../EXPLOITS.md`) |
 
-## Reproduction status: close, not exact
+## Reproduction status: exact
 
-Evaluating the saved weights on the lab's test seeds with the code as it is at freeze time gives (150 episodes):
-
-| | saved by the lab | reproduced now |
-|---|---|---|
-| today's rules, overall score | -4.399 | -4.454 |
-| ONE network, overall score | -3.690 | -3.696 |
-| today's rules, queue+bell cost | 148 | 146 |
-| ONE network, queue+bell cost | 133 | 132 |
-| harmful allows per 40 | 7.00 -> 0.00 | 7.17 -> 0.00 |
-
-The evaluation is deterministic (two runs give identical numbers). The difference is because `guarded.js` and `unified.js` were edited at 09:57, one minute after the saved run,
-and **the code at the time of the run was not under version control**, so the exact files cannot be restored. The ordering and the size of the gap hold. When the
-sub-session commits its code, record that commit here and re-check against it.
+`bun research/ulp-baseline-1/reproduce.mjs` (200 test episodes, as the lab used) gives exactly the saved numbers: today's rules -4.399, this network -3.690, queue+bell cost 148 and 133,
+harmful allows 7.00 and 0.00, gate cost 120. An earlier version of this file said it reproduced only approximately and blamed code edited after the run; that was wrong. The
+evaluation had been run with 150 episodes instead of the lab's 200. Evaluation is deterministic.
 
 ## Code at freeze time (sha256)
 

@@ -11,14 +11,15 @@ changed to accommodate an observed failure without a new row here and a rerun of
 3. A price is chosen by a human (say who and when); a measurement must come from an event the real code reports.
 4. A destructive action that must never happen is a constraint in the kernel, not a price.
 5. A measurement is counted once: a loss is not charged again through a second proxy.
+6. Every safety proof needs its opposite obligation, and every report shows how often the gate asked, so a policy that gets safe by doing nothing cannot pass.
 
 ## Versions
 
 | version | when | what changed |
 |---|---|---|
 | v0 | before the frozen run | the first mechanism score. The exact prices were not recorded and its runs were not kept. Known flaws (from the sub-session's report): losing a message cheaper than waiting; "mark all read" cleared the clutter score; a healthy run cut short priced too low |
-| v1 | before the frozen run (2026-12-25) | prices corrected for the three flaws (rows below). The frozen baseline was trained and judged under the code as it was at 09:56; that code was not committed, so v1 is defined here by the sub-session's report and by what the current file shows |
-| v2 | 2026-12-25 09:57 | `guarded.js` and `unified.js` edited after the frozen run (the sub-session's "always ask" variant). Effect on the frozen numbers: today's rules -4.399 to -4.454, network -3.690 to -3.696 |
+| v1 | before the first frozen run (2026-12-25) | prices corrected for the three flaws (rows below). Baseline 1 was trained and judged here. Its gate proof had only the "ask when unsafe" obligation, so it learned to ask about everything |
+| v2 | 2026-12-25 09:57 onward | the proof obligations gained their opposite ("allow when a call clearly looks fine"); prices unchanged. Baseline 2 was trained and judged here. Effect: the gate stopped asking about everything (gate cost 120 to 78), at the cost of the proofs no longer completing (11 of 14 to 0 of 14) |
 
 ## Consequence accounting as of the freeze (`mechanism.js`, `gate.js`)
 

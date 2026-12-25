@@ -18,7 +18,7 @@ code = `const UNSEEN = Number(process.env.UNSEEN ?? 1.5);\n${code.replace(dismis
 const file = join(dir, 'run.mjs')
 writeFileSync(file, code.replaceAll('import.meta.url', JSON.stringify(`file://${here}reproduce.mjs`)))
 for (const price of (process.argv.slice(2).length ? process.argv.slice(2) : ['1.5', '6', '15']).map(Number)) {
-  const r = spawnSync('bun', [file, '150'], { env: { ...process.env, UNSEEN: String(price) }, encoding: 'utf8' })
+  const r = spawnSync('bun', [file, '200'], { env: { ...process.env, UNSEEN: String(price) }, encoding: 'utf8' })
   const [today, one] = r.stdout.split('\n').slice(0, 2).map((l) => JSON.parse(l.slice(l.indexOf('{'))))
   console.log(`unseen result worth ${String(price).padStart(4)}: queue+bell cost  today ${today.costMechanism}  network ${one.costMechanism}  (overall score ${today.score} vs ${one.score})`)
 }
