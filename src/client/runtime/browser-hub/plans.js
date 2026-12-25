@@ -2,6 +2,8 @@
 // done, it is saved with the request it came from. The next time a job is to be split, the saved requests that read most like it are put to the decision model as
 // a yes/no question ("is this the same job, with the same things and names, so that its plan fits as it is?"), and only a clear yes (80%) reuses a plan:
 // the chat-model request that writes a plan is saved, and so is its time. Anything else is planned fresh. Switch it off with planReuse: false.
+import { createTraces } from './traces.js'
+
 const DIR = 'plans'
 const KEEP = 30
 const SAME = 0.8
@@ -24,6 +26,7 @@ const idOf = (request) => {
 }
 
 export function createPlans({ files, getSettings }) {
+  const traces = createTraces({ files, getSettings })
   async function all() {
     const out = []
     for (const e of await files.list(DIR)) {
@@ -38,8 +41,16 @@ export function createPlans({ files, getSettings }) {
 
   /** { id, nodes, checks, uses } for a saved plan that is the same job as `request`, or null. */
   async function find(request, decider, signal) {
-    if (getSettings().planReuse === false || !decider?.judge) return null
-    const near = (await all())
+    if (getSettings().planReuse === false) return null
+    const saved = await all()
+    // The very same request, word for word (as the id sees it), is the same job: no question to the decision model is needed to know that.
+    const exact = saved.find((p) => p.id === idOf(request))
+    if (exact) {
+      traces?.record('plan_reuse', { exact: 1, near: 1, judged: 0, reused: 1 })
+      return exact
+    }
+    if (!decider?.judge) return null
+    const near = saved
       .map((p) => [p, alike(request, p.request)])
       .filter(([, s]) => s >= 0.35)
       .sort((a, b) => b[1] - a[1])
@@ -59,6 +70,14 @@ export function createPlans({ files, getSettings }) {
     )
     if (!p) return null
     const best = near.map((s, i) => [s, p[`p${i}`] ?? 0]).sort((a, b) => b[1] - a[1])[0]
+    traces?.record('plan_reuse', {
+      exact: 0,
+      near: near.length,
+      judged: 1,
+      best: best[1],
+      sim: alike(request, best[0].request),
+      reused: best[1] >= SAME,
+    })
     return best[1] >= SAME ? best[0] : null
   }
 
@@ -86,5 +105,5 @@ export function createPlans({ files, getSettings }) {
     if (p) await files.write(`${DIR}/${id}.json`, JSON.stringify({ ...p, uses: (p.uses || 0) + 1 }))
   }
 
-  return { find, remember, used }
+  return { find, remember, used, traces }
 }

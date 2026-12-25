@@ -36,6 +36,12 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
+  traces: {
+    def: true,
+    type: 'bool',
+    about:
+      'Keep numeric notes (no text) of how the agent decided, on this device only, so small helpers can be checked against real runs.',
+  },
   planReuse: {
     def: true,
     type: 'bool',

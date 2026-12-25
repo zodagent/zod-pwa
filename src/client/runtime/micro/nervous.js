@@ -121,18 +121,28 @@ function relevant(ask, reading, event, n, arousal) {
 
 const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
 
-/** The words for what the interaction reflex chose to bring up: real numbers from real state, never invented. */
-/** @param {string} choice @param {any} q */
+const pendingLine = (q) => {
+  const n = Math.round(q.pendingRoutines || 0)
+  return n > 0 ? `${plural(n, 'routine')} pending.` : null
+}
+const resumeLine = (q) =>
+  q.unfinished > 0
+    ? `${plural(Math.round(q.unfinished), 'unfinished item')} from last time: want to pick up where you left off?`
+    : null
+
+/**
+ * The words for what the interaction reflex chose to bring up: real numbers from real state, never invented. The reflex says whether and how to speak; if the topic it
+ * picked has nothing true behind it, the next most useful true thing is said instead, or nothing.
+ * @param {string} choice @param {any} q
+ */
 export function messageFor(choice, q) {
-  const pending = Math.round(q.pendingRoutines || 0)
   switch (choice) {
     case 'show_pending':
-      return pending > 0 ? `${plural(pending, 'routine')} pending.` : null
+      return pendingLine(q)
     case 'suggest_resume':
-      return q.unfinished > 0
-        ? `${plural(Math.round(q.unfinished), 'unfinished item')} from last time: want to pick up where you left off?`
-        : null
+      return resumeLine(q) ?? pendingLine(q)
     case 'status_summary': {
+      const pending = Math.round(q.pendingRoutines || 0)
       const parts = [
         pending > 0 ? `${plural(pending, 'routine')} pending` : 'no routines pending',
         q.providers ? 'a model is connected' : 'no model connected',
@@ -140,7 +150,7 @@ export function messageFor(choice, q) {
       return `${parts.join(', ')}.`
     }
     case 'acknowledge':
-      return 'Noted.'
+      return q.recentChange ? 'Noted.' : null // only when something really changed
     default:
       return null
   }

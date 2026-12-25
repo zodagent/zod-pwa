@@ -328,6 +328,10 @@ test('the harness can refuse a reflex, and the status message only says what is 
     'no routines pending, no model connected.',
   )
   expect(messageFor('stay_silent', {})).toBeNull()
+  expect(messageFor('suggest_resume', { unfinished: 0, pendingRoutines: 2 })).toBe('2 routines pending.') // nothing unfinished: the next true thing
+  expect(messageFor('suggest_resume', { unfinished: 0, pendingRoutines: 0 })).toBeNull()
+  expect(messageFor('acknowledge', { recentChange: false })).toBeNull() // nothing changed: nothing is acknowledged
+  expect(messageFor('acknowledge', { recentChange: true })).toBe('Noted.')
 })
 
 test('only the reflexes that are relevant run on a tick', () => {

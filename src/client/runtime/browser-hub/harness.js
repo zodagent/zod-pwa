@@ -8,6 +8,7 @@ import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { readTurn } from './stream.js'
+import { cycleRow } from './traces.js'
 
 const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
@@ -556,6 +557,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const first = await decideStep(st, decider, state, tools)
     const d = first && (await lookAgain(st, decider, state, tools, first))
     if (!d) return { end: true, value: fallback(run) }
+    plans.traces?.record('cycle', cycleRow(run, step, first, d))
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }

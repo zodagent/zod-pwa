@@ -29,6 +29,7 @@
     "format": "biome format --write",
     "check": "biome ci --diagnostic-level=error && bun run check:size && bun run check:safety && bun run check:types && bun run knip && bun run test",
     "micro:lab": "bun run buildScripts/micro-lab.mjs",
+    "micro:pack": "bun run buildScripts/micro-pack.mjs",
     "micro:knobs": "bun run buildScripts/knobs-lab.mjs",
     "bench:loop": "bun run buildScripts/bench-loop.mjs",
     "check:size": "bun run buildScripts/check-size.mjs",
