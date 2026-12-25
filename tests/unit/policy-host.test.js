@@ -215,7 +215,7 @@ test('the local model speaks in the chat only when model in charge is on, and sa
   host({ traces: false, modelInCharge: true }).policy.cycle(fakeRun(['a']), 0, call, call, say)
   expect(said).toHaveLength(1)
   expect(said[0].text).toMatch(
-    /^Local model: (continue|retry|wait|switch|escalate|finish|stop|defer) \| margin -?\d+\.\d\d \| (watching|took over)[^|]*\| \d+\.\d ms$/,
+    /^System 0: (continue|retry|wait|switch|escalate|finish|stop|defer) \| margin -?\d+\.\d\d \| (watching|took over)[^|]*\| \d+\.\d ms$/,
   )
   expect(said[0].ms).toBeGreaterThanOrEqual(0)
 })

@@ -304,7 +304,7 @@ export function setSchema() {
       rows: [
         tg(
           'Let the model run the agent',
-          'On: the small learned model may hand a step to the chat model when it is unsure (costs a chat request). Ending runs is a separate switch. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
+          'On: Zod System 0, the small learned network on this device, may hand a step to the chat model (System 2) when it is unsure (costs a chat request). Ending runs is a separate switch. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
           'modelInCharge',
         ),
         tg(

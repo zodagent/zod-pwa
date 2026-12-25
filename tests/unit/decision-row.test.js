@@ -7,12 +7,12 @@ const CHOSE =
 
 test('a "Chose" line is Zod chose <tool>, and opens into who decided, what, the odds, what it judged and the time', () => {
   expect(decisionHead({ decision: CHOSE })).toEqual({
-    verb: 'Decision model',
+    verb: 'Zod System 1',
     subj: 'chose memory_recall',
     src: 'decision',
   })
   const rows = Object.fromEntries(parseDecision(CHOSE))
-  expect(rows.by).toBe("Zod's decision model typesafe/jev-1.16")
+  expect(rows.by).toBe('Zod System 1 · the decision model typesafe/jev-1.16')
   expect(rows.chose).toBe('memory_recall')
   expect(rows.odds).toContain('zod_status 92%')
   expect(rows.judged).toContain('stuck 1%')
@@ -24,15 +24,15 @@ test('the other lines say whose work they are, and keep a plain "what" row', () 
   expect(
     decisionHead({ verb: 'Consulted', decision: 'Consulting the chat model for the arguments of models_list' }),
   ).toEqual({
-    verb: 'Decision model',
+    verb: 'Zod System 1',
     subj: 'Consulting the chat model for the arguments of models_list',
     src: 'decision',
   })
   expect(
     decisionHead({ verb: 'Pinned', decision: 'x/y:free answered: keeping it for the rest of this run' }).verb,
-  ).toBe('Chat model')
+  ).toBe('Zod System 2')
   expect(decisionHead({ decision: 'Chose to answer: typesafe/jev-1.16: a 1%' })).toEqual({
-    verb: 'Decision model',
+    verb: 'Zod System 1',
     subj: 'chose answer',
     src: 'decision',
   })
@@ -46,16 +46,16 @@ test('the other lines say whose work they are, and keep a plain "what" row', () 
   ])
 })
 
-test('the local network has its own row: Local model, its choice, margin, whether it acted, and its time', () => {
-  const line = 'Local model: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
+test('the local network has its own row: Zod System 0, its choice, margin, whether it acted, and its time', () => {
+  const line = 'System 0: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
   expect(decisionHead({ decision: line, local: 1, verb: '' })).toEqual({
-    verb: 'Local model',
+    verb: 'Zod System 0',
     subj: 'continue',
     src: 'local',
     local: true,
   })
   const rows = Object.fromEntries(parseDecision(line))
-  expect(rows.by).toBe('Local model, on this device')
+  expect(rows.by).toBe('Zod System 0 · the reflex network, on this device')
   expect(rows.chose).toBe('continue')
   expect(rows.margin).toBe('2.32')
   expect(rows.status).toContain('watching')
@@ -75,23 +75,23 @@ test('each row is told apart by who did the work: decision model, local model, c
   expect(sourceOf({ decision: 'x/y:free answered: keeping it for the rest of this run', verb: 'Pinned' })).toBe('chat')
   expect(
     sourceOf({
-      decision: 'Local model: continue | margin 2.32 | watching: the decision model decides | 0.3 ms',
+      decision: 'System 0: continue | margin 2.32 | watching: the decision model decides | 0.3 ms',
       local: 1,
     }),
   ).toBe('local')
   expect(sourceOf({ decision: 'The whole reply took 97 s: 5 decisions 5.5 s, 3 chat model requests 86 s' })).toBe('zod')
   expect(decisionHead({ decision: CHOSE })).toEqual({
-    verb: 'Decision model',
+    verb: 'Zod System 1',
     subj: 'chose memory_recall',
     src: 'decision',
   })
-  expect(decisionHead({ decision: 'Writing the reply: x', verb: 'Timed' }).verb).toBe('Chat model')
+  expect(decisionHead({ decision: 'Writing the reply: x', verb: 'Timed' }).verb).toBe('Zod System 2')
   const list = [
     { name: 'decision', args: { decision: CHOSE }, durationMs: 900 },
     { name: 'decision', args: { decision: CHOSE }, durationMs: 100 },
     {
       name: 'decision',
-      args: { decision: 'Local model: continue | margin 2 | watching: x | 0.2 ms', local: 1 },
+      args: { decision: 'System 0: continue | margin 2 | watching: x | 0.2 ms', local: 1 },
       durationMs: 0,
     },
     { name: 'decision', args: { decision: 'Writing the reply: x', verb: 'Timed' }, durationMs: 31000 },

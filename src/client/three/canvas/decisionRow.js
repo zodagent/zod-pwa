@@ -1,4 +1,4 @@
-// Zod's own decisions in the tool panel, told apart from the calls the model makes by a quiet text colour on the label (violet: the decision model, teal: the small network on this device),
+// Zod's own decisions in the tool panel, told apart from the calls the model makes by a quiet text colour on the label (System 1, the decision model: violet; System 0, the small network on this device: teal; System 2, the chat model: amber),
 // and an open row that says WHO decided, WHAT it chose, with what odds, and how long it took.
 
 import { decisionHead, parseDecision, sourceOf } from './decisionParse.js'
@@ -10,7 +10,7 @@ import { wrap } from './uiControls.js'
 
 /** One muted hue for each source, so a row says at a glance whose work it is: the decision model (violet), the local network (teal), the chat model (amber). */
 export const SRC = { decision: '#a79fe0', local: '#6fc3b8', chat: '#d1ac62', zod: '#8c8a84', tool: '#8c8a84' }
-export const LABEL = { decision: 'Decision model', local: 'Local model', chat: 'Chat model', tool: 'Tools' }
+export const LABEL = { decision: 'Zod System 1', local: 'Zod System 0', chat: 'Zod System 2', tool: 'Tools' }
 /** The colour of a row's label: its source's hue for Zod's own rows, grey for a tool call. */
 export const verbColor = (tv) => (tv.kind === 'decision' ? SRC[tv.src] || SRC.decision : '#8c8a84')
 

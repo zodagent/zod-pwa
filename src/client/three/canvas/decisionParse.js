@@ -11,14 +11,16 @@ export function sourceOf(a) {
   return 'decision'
 }
 
-const WHO = { decision: 'Decision model', local: 'Local model', chat: 'Chat model', zod: 'Zod' }
+// The three layers, named as in the science of fast and slow thinking, each with Zod's name on it: System 0 (the small reflex network on this device), System 1 (the decision model: fast, intuitive
+// choices) and System 2 (the chat model, an LLM: slow, deliberate language).
+const WHO = { decision: 'Zod System 1', local: 'Zod System 0', chat: 'Zod System 2', zod: 'Zod' }
+const LOCAL_LINE = /^(System 0|Local model): /
 
-/** The label and subject a decision row shows: "Decision model chose memory_recall", "Local model continue", "Chat model writing the reply: ...". */
+/** The label and subject a decision row shows: "Zod System 1 chose memory_recall", "Zod System 0 continue", "Zod System 2 writing the reply: ...". */
 export function decisionHead(a) {
   const src = sourceOf(a)
   const text0 = String(a.decision == null ? '' : a.decision).split('\n')[0]
-  if (src === 'local')
-    return { verb: WHO.local, subj: text0.replace(/^Local model: /, '').split(' | ')[0], src, local: true }
+  if (src === 'local') return { verb: WHO.local, subj: text0.replace(LOCAL_LINE, '').split(' | ')[0], src, local: true }
   const chose = /^Chose ([^:]+):/.exec(text0)
   if (src === 'decision' && chose && !a.verb)
     return { verb: WHO.decision, subj: `chose ${chose[1].replace(/^to /, '')}`, src }
@@ -28,10 +30,10 @@ export function decisionHead(a) {
 /** A decision's line as labelled fields: [key, value] pairs. "Chose X: model: a 84% · b 9% | done 0% · stuck 1% · 936 ms" has a model, odds, what it judged and a time. */
 export function parseDecision(raw, src = 'decision') {
   const line = String(raw == null ? '' : raw).split('\n')[0]
-  if (line.startsWith('Local model: ')) {
-    const [act, margin, did, took] = line.slice(13).split(' | ')
+  if (LOCAL_LINE.test(line)) {
+    const [act, margin, did, took] = line.replace(LOCAL_LINE, '').split(' | ')
     return [
-      ['by', 'Local model, on this device'],
+      ['by', 'Zod System 0 · the reflex network, on this device'],
       ['chose', act],
       ['margin', String(margin || '').replace(/^margin /, '')],
       ['status', did || ''],
@@ -42,13 +44,13 @@ export function parseDecision(raw, src = 'decision') {
   const m = /^Chose (.+?): ([^:]+): (.*)$/.exec(head)
   if (!m)
     return [
-      ['by', src === 'chat' ? 'Chat model (the LLM)' : 'Zod'],
+      ['by', src === 'chat' ? 'Zod System 2 · the chat model (an LLM)' : 'Zod'],
       ['what', line],
     ]
   const judged = (tail || '').split(' · ')
   const took = judged.length && TIME.test(judged.at(-1)) ? judged.pop() : ''
   const rows = [
-    ['by', `Zod's decision model ${m[2]}`],
+    ['by', `Zod System 1 · the decision model ${m[2]}`],
     ['chose', m[1].replace(/^to /, '')],
     ['odds', m[3].split(' · ').join('   ')],
   ]
