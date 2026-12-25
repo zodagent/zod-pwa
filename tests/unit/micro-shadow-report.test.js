@@ -92,3 +92,34 @@ test('notes made with different mappings are counted apart', () => {
   const r = shadowReport([row(1, 1), row(2, 2), row(3, 2), row(4)])
   expect(r.maps).toEqual({ 1: 2, 2: 2 }) // a note with no mapping field predates the field: mapping 1
 })
+
+test('the consequence report counts what the network sees, how much was known, and what model-in-charge did', async () => {
+  const { consequenceReport } = await import('../../src/client/runtime/micro/consequence-report.js')
+  const row = (t, step, extra = {}) => ({
+    k: 'cycle',
+    t,
+    step,
+    net: 0,
+    netMargin: 0.5,
+    ver: 1,
+    map: 2,
+    lastOk: 1,
+    pk: 0,
+    mdk: 0,
+    lim: 0,
+    ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, i === 0 ? 0.5 : 0])),
+    ...extra,
+  })
+  const r = consequenceReport([
+    row(1000, 0, { ctl: 2 }),
+    row(2000, 1, { pk: 1, lastOk: 1 }),
+    row(3000, 0, { ctl: 1, netMargin: 0.1 }),
+  ])
+  expect(r.shadow).toBe(3)
+  expect(r.inputs[0].zero).toBe(0)
+  expect(r.inputs[1].zero).toBe(1)
+  expect(r.knownness.planRan).toBeCloseTo(1 / 3)
+  expect(r.interventions).toEqual({ ended: 1, handed: 1, handedNext: 1, handedWorked: 1 })
+  expect(r.margins.atLeast025).toBeCloseTo(2 / 3)
+  expect(consequenceReport([]).shadow).toBe(0)
+})

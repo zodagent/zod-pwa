@@ -1,5 +1,6 @@
 // What the shadow saw: bun run micro:shadow -- notes.json   (notes exported from Settings > Data > Decision notes)
 import { readFileSync } from 'node:fs'
+import { consequenceReport } from '../src/client/runtime/micro/consequence-report.js'
 import { shadowReport } from '../src/client/runtime/micro/shadow-report.js'
 
 const file = process.argv[2]
@@ -35,6 +36,24 @@ console.log(
 console.log(
   `the network would have ended the run early on ${r.after.premature} cycles; for ${r.after.known} of them the next cycle is known and the step the decision model chose worked ${r.after.worked} times; for ${r.after.unknown} the outcome is not known yet`,
 )
+const c = consequenceReport(JSON.parse(readFileSync(file, 'utf8')))
+console.log('\nwhat the network sees (the twelve step numbers): how often zero, min..max, mean')
+for (const i of c.inputs)
+  console.log(
+    `  ${i.slot.padEnd(12)}${pct(i.zero).padStart(7)} zero  ${i.min.toFixed(2)}..${i.max.toFixed(2)}  mean ${i.mean.toFixed(2)}`,
+  )
+const k = c.knownness
+console.log(
+  `known: a plan had run in ${pct(k.planRan)}, the decision model gave a done number in ${pct(k.modelGaveDone)}, the provider was slowing us in ${pct(k.limited)} (of ${k.withExtras} notes with these fields)`,
+)
+console.log(
+  `margin of the network's choice: 10th ${c.margins.p10.toFixed(2)}, median ${c.margins.p50.toFixed(2)}, 90th ${c.margins.p90.toFixed(2)}; ${pct(c.margins.atLeast025)} lead by 0.25 or more (the takeover threshold)`,
+)
+const v = c.interventions
+console.log(
+  `model in charge: ended ${v.ended} runs; handed ${v.handed} steps to the chat model (next cycle known for ${v.handedNext}, the following step worked ${v.handedWorked} times)`,
+)
+console.log(`not recorded yet, so not in this report: ${c.notRecorded.join('; ')}`)
 console.log(
   '\nThe network was trained in simulation and reads a mapped version of the real state: a mismatch here is information, not yet a fault.',
 )
