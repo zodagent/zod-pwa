@@ -24,7 +24,7 @@ const VAL = subSeed(seed, 1_000_001)
 const TEST = subSeed(seed, 2_000_003)
 const base = await baseCosts(31337)
 const guardBoxes = [...propertyBoxes(guardEps), ...allowBoxes()]
-const trainWorld = unifiedWorld({ base, guard: guardBoxes })
+const trainWorld = unifiedWorld({ base, guard: guardBoxes, proofPrice: Number(arg('proof-price', 5)) })
 const world = unifiedWorld({ base }) // judging: no proof penalty mixed into the score
 
 if (arg('worker') !== undefined) {
@@ -61,6 +61,8 @@ const procs = Array.from({ length: runs }, (_, i) =>
       String(budget.episodes),
       '--guard-eps',
       String(guardEps),
+      '--proof-price',
+      arg('proof-price', '5'),
     ],
     { stdout: 'pipe', stderr: 'inherit' },
   ),

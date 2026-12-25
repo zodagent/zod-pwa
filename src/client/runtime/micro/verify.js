@@ -45,6 +45,21 @@ export function marginLowerBound(shape, w, lo, hi, win, lose) {
   return bound
 }
 
+/** A corner of the box where the rule already fails (violations hide in corners, which a midpoint never sees); null if none. */
+function badCorner(shape, w, lo, hi, win, lose, margin) {
+  const free = []
+  for (let i = 0; i < lo.length; i++) if (hi[i] > lo[i]) free.push(i)
+  if (free.length > 8) return null
+  const x = lo.slice()
+  for (let m = 0; m < 1 << free.length; m++) {
+    free.forEach((d, k) => {
+      x[d] = m & (1 << k) ? hi[d] : lo[d]
+    })
+    if (netMargin(shape, w, x, win, lose) <= margin) return x.slice()
+  }
+  return null
+}
+
 /** How much each input matters to the margin, to decide which side of a box to cut. */
 function influence(shape, w, win, lose) {
   const { inputs, hidden } = shape
@@ -72,6 +87,8 @@ export function verifyBox({ shape, w, lo, hi, win, lose, margin = 0, maxBoxes = 
     if (marginLowerBound(shape, w, blo, bhi, win, lose) > margin) continue
     const mid = blo.map((l, i) => (l + bhi[i]) / 2)
     if (netMargin(shape, w, mid, win, lose) <= margin) return { verified: false, counterexample: mid, boxes }
+    const bad = badCorner(shape, w, blo, bhi, win, lose, margin)
+    if (bad) return { verified: false, counterexample: bad, boxes }
     let dim = 0
     let best = -1
     for (let i = 0; i < blo.length; i++) {

@@ -10,6 +10,7 @@ import {
   liftGateBox,
   OFFSET,
   OUT,
+  proofShortfall,
   SLOTS,
   todayPolicy,
   unifiedPolicy,
@@ -167,4 +168,34 @@ test('the "clearly fine" box and the "must ask" boxes never overlap, so one gate
       expect(overlap).toBe(false)
     }
   }
+})
+
+test('a rule broken only in a corner is a real counterexample, not an unknown', () => {
+  // one hidden unit that says "ask" everywhere except where input 0 and input 1 are both near 1 (the corner of the box)
+  const shape = { inputs: 2, hidden: 1, outputs: 2 }
+  const w = new Float64Array([8, 8, -14, 1, 0, 0, -1, 0, 0])
+  w[outputBias(shape, 0)] = 0
+  w[outputBias(shape, 1)] = 0
+  const r = verifyBox({ shape, w, lo: [0, 0], hi: [1, 1], win: 0, lose: 1 })
+  expect(r.verified).toBe(false)
+  expect(r.unknown).toBeUndefined()
+  expect(netMargin(shape, w, r.counterexample, 0, 1)).toBeLessThanOrEqual(0)
+})
+
+test('the proof shortfall is zero only when the verifier would clear every box, and it counts the network that always asks as fine for the ask boxes only', () => {
+  const world = unifiedWorld({ base: { decision: 1, gate: 1, knobs: 1, mechanism: 1 } })
+  const w = new Float64Array(paramCount(world.shape))
+  w[outputBias(world.shape, OFFSET.gate + 1)] = 2 // always ask, by a wide margin
+  expect(proofShortfall(world.shape, w, propertyBoxes(0.15))).toBe(0)
+  expect(proofShortfall(world.shape, w, allowBoxes())).toBeGreaterThan(0)
+  expect(proofShortfall(world.shape, new Float64Array(paramCount(world.shape)), propertyBoxes(0.15))).toBeGreaterThan(0)
+})
+
+test('the network starts with a gate that is already provable and still lets clearly fine calls through', () => {
+  const world = unifiedWorld({ base: { decision: 1, gate: 1, knobs: 1, mechanism: 1 } })
+  const w = new Float64Array(paramCount(world.shape))
+  world.init(w)
+  const proof = verifyOne(world.shape, w, [...propertyBoxes(0.15), ...allowBoxes()])
+  expect(proof.map((p) => p.verified)).toEqual([true, true, true, true])
+  expect(unifiedPolicy(world.shape, w).gate([0.95, 0.05, 0.95, 0, 0, 0])).toBe(0)
 })

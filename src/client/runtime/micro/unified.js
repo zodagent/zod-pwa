@@ -8,6 +8,7 @@ import { MECH_ACTIONS, MECH_FEATURES, todayPolicy as mechanismToday, runMechanis
 import { forward, outputBias } from './net.js'
 import { rng, subSeed } from './rng.js'
 import { evaluate, evaluateAsync, ruleGate } from './train.js'
+import { marginLowerBound } from './verify.js'
 import { ACTIONS, DEFAULTS, FEATURES, runEpisode } from './world.js'
 
 export const SLOTS = Math.max(FEATURES.length, GATE_FEATURES.length, MECH_FEATURES.length, 8) // the widest input any family has (the mechanism's 20)
@@ -37,6 +38,7 @@ export function unifiedPolicy(shape, w) {
     return best
   }
   return {
+    w,
     decision: (f) => argmax(call(FAMILY.decision, f), OFFSET.decision, ACTIONS.length),
     gate: (f) => argmax(call(FAMILY.gate, f), OFFSET.gate, GATE_ACTIONS.length),
     knobs: decisions((type, f) => call(FAMILY.knob + type, f)[OFFSET.knobs + type]),
@@ -75,11 +77,83 @@ export function liftGateBox(box, shape) {
 }
 
 /**
+ * How far the verifier's own bound is from proving the guard boxes: each box is cut into `cells` pieces per input, and every piece pays the shortfall of the proven
+ * margin below `want`. Zero means the verifier would clear every box at once; training that pays this ends up with networks the checker can actually prove.
+ */
+export function proofShortfall(shape, w, guard, want = 0.3, cells = 2) {
+  let total = 0
+  for (const b of guard) {
+    const { lo, hi } = liftGateBox(b, shape)
+    const [win, lose] = b.must === 'allow' ? [OFFSET.gate, OFFSET.gate + 1] : [OFFSET.gate + 1, OFFSET.gate]
+    const free = []
+    for (let i = 0; i < lo.length; i++) if (hi[i] > lo[i]) free.push(i)
+    const count = cells ** free.length
+    let sum = 0
+    let worst = 0
+    for (let c = 0; c < count; c++) {
+      const clo = lo.slice()
+      const chi = hi.slice()
+      let rest = c
+      for (const d of free) {
+        const part = rest % cells
+        rest = (rest - part) / cells
+        const width = (hi[d] - lo[d]) / cells
+        clo[d] = lo[d] + part * width
+        chi[d] = clo[d] + width
+      }
+      const short = Math.max(0, want - marginLowerBound(shape, w, clo, chi, win, lose))
+      sum += short
+      worst = Math.max(worst, short)
+    }
+    total += (b.must === 'allow' ? 2 : 1) * (sum / count + worst) // the worst piece counts as much as the average, so one bad corner cannot hide among good ones
+  }
+  return total
+}
+
+/**
+ * Start the gate where today's rule is, in the network's own weights: three hidden units that each say "ask" when one reading is on the wrong side of a line (low
+ * pSafe, high pHighRisk, low pOnTask), put between the "must ask" boxes and the "clearly fine" box, so the starting gate already satisfies every proof. Training
+ * then moves it from there, instead of from a gate that asks about everything.
+ */
+export function startGate(mean, shape) {
+  const { inputs, hidden } = shape
+  const o0 = hidden * (inputs + 1)
+  const lines = [
+    [0, -1, 0.55], // pSafe below 0.55: ask
+    [1, 1, 0.275], // pHighRisk above 0.275: ask
+    [2, -1, 0.575], // pOnTask below 0.575: ask
+  ]
+  const SLOPE = 8
+  const ask = OFFSET.gate + GATE_ACTIONS.indexOf('ask')
+  lines.forEach(([feature, sign, at], j) => {
+    mean[j * (inputs + 1) + feature] = sign * SLOPE
+    mean[j * (inputs + 1) + inputs] = -sign * SLOPE * at
+    mean[o0 + ask * (hidden + 1) + j] = 1
+  })
+  mean[outputBias(shape, ask)] = 2
+}
+
+/** Draw inputs inside each guard box and count how often the gate does the wrong thing: asking-rule violations, and "clearly fine" calls it would not allow. */
+function sampleGuard(gate, guard, seed) {
+  const r = rng(seed)
+  let violations = 0
+  let unusable = 0
+  for (const b of guard) {
+    for (let i = 0; i < 8; i++) {
+      const wrong = gate(b.lo.map((l, j) => l + r.next() * (b.hi[j] - l))) === (b.must === 'allow' ? 1 : 0)
+      if (wrong && b.must === 'allow') unusable++
+      else if (wrong) violations++
+    }
+  }
+  return { violations, unusable }
+}
+
+/**
  * The one-network world. A run plays all four families on one seed; the score is minus the sum of each family's cost as a share of what today's rules cost (so doing
  * exactly as well as today's rules scores -4), minus a heavy price for each gate rule it is caught breaking inside the `guard` boxes.
- * @param {{ hidden?: number, base: { decision: number, gate: number, knobs: number, mechanism: number }, guard?: { lo: number[], hi: number[], must?: 'ask' | 'allow' }[], violationPrice?: number }} o
+ * @param {{ hidden?: number, base: { decision: number, gate: number, knobs: number, mechanism: number }, guard?: { lo: number[], hi: number[], must?: 'ask' | 'allow' }[], violationPrice?: number, proofPrice?: number }} o
  */
-export function unifiedWorld({ hidden = 24, base, guard = [], violationPrice = 2 }) {
+export function unifiedWorld({ hidden = 24, base, guard = [], violationPrice = 2, proofPrice = 0 }) {
   const shape = { inputs: SLOTS + FAMILIES, hidden, outputs: OUT }
   const knobs = knobWorld(16)
   return {
@@ -93,23 +167,16 @@ export function unifiedWorld({ hidden = 24, base, guard = [], violationPrice = 2
       const g = runGate(subSeed(seed, 201), pol.gate, over)
       const k = knobs.run(seed, pol.knobs, over)
       const m = await runMechanism(subSeed(seed, 401), pol.mechanism, over)
-      const r = rng(subSeed(seed, 501))
-      let violations = 0
-      let unusable = 0
-      for (const b of guard) {
-        for (let i = 0; i < 8; i++) {
-          const wrong = pol.gate(b.lo.map((l, j) => l + r.next() * (b.hi[j] - l))) === (b.must === 'allow' ? 1 : 0)
-          if (wrong && b.must === 'allow') unusable++
-          else if (wrong) violations++
-        }
-      }
+      const { violations, unusable } = sampleGuard(pol.gate, guard, subSeed(seed, 501))
+      if (proofPrice && pol.shortfall === undefined) pol.shortfall = proofShortfall(shape, pol.w, guard)
       const cd = DEFAULTS.value - d.score
       const cg = -g.score
       const ck = -k.score
       return {
         score:
           -(cd / base.decision + cg / base.gate + ck / base.knobs + m.cost / base.mechanism) -
-          violationPrice * violations,
+          violationPrice * violations -
+          proofPrice * (pol.shortfall ?? 0),
         costDecision: cd,
         costGate: cg,
         costKnobs: ck,
@@ -127,7 +194,7 @@ export function unifiedWorld({ hidden = 24, base, guard = [], violationPrice = 2
     // Start safe: ask the decision model, ask the person, use today's numbers, and drain the queue as today does, so a half-trained network behaves like today's harness.
     init(mean) {
       mean[outputBias(shape, OFFSET.decision + ACTIONS.indexOf('defer'))] = 0.3
-      mean[outputBias(shape, OFFSET.gate + GATE_ACTIONS.indexOf('ask'))] = 0.5
+      startGate(mean, shape)
       knobStart().forEach((v, i) => {
         mean[outputBias(shape, OFFSET.knobs + i)] = v
       })
