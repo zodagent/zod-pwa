@@ -304,7 +304,7 @@ export function setSchema() {
       rows: [
         tg(
           'Let the model run the agent',
-          'On: the small learned model may end a run it judges finished or hopeless. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
+          'On: the small learned model may end a run it judges finished or hopeless, or hand a step to the chat model when it is unsure. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
           'modelInCharge',
         ),
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),

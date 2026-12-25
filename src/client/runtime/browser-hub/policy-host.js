@@ -11,7 +11,7 @@ import { cycleRow } from './traces.js'
 const SAME_PLAN = 0.8 // a saved plan is reused only on a clear yes from the decision model
 const STUCK_AT = 4 // the same step this many times in a row ends the loop with an answer
 const TAKE_OVER_MARGIN = 0.25 // in charge: the network ends a run only when its choice leads the next one by this much (not tuned on real runs: see research/)
-const ENDS = new Set(['finish', 'stop']) // the only step answers the harness can act on today; the rest are still only noted
+const ENDS = new Set(['finish', 'stop']) // step answers the harness can act on today: end the run (an answer now) or defer (consult the chat model for this step); the rest have no control to attach to and are only noted
 
 export const KINDS = {
   stuck: { slots: ['sameInARow'], answers: ['go on', 'answer now'] },
@@ -27,6 +27,20 @@ const RULES = {
 
 /** The shadow: a number that says which weights it was (so a note can be replayed against the same ones). */
 const VERSION = Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16)
+
+/** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
+function takeOver(d, r) {
+  if (d.op !== 'call' || r.margin < TAKE_OVER_MARGIN) return null
+  const act = STEP_ACTIONS[r.best]
+  if (ENDS.has(act))
+    return {
+      ctl: 1,
+      out: { op: 'answer', why: `the model ended the run (${act})`, brief: 'Say what was done and what is left.' },
+    }
+  if (act === 'defer')
+    return { ctl: 2, out: { op: 'defer', why: 'the model was not sure of this step', candidates: [] } }
+  return null
+}
 
 export function createPolicyHost({ traces, getSettings = () => ({}) }) {
   let runner = null
@@ -58,14 +72,10 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
             row[`s${i}`] = v
           })
           Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
-          // In charge: a call the network would end becomes an answer now (the same exit the stuck rule uses). Permissions, the gate and the budget are not touched.
-          if (charge && d.op === 'call' && ENDS.has(STEP_ACTIONS[r.best]) && r.margin >= TAKE_OVER_MARGIN) {
-            out = {
-              op: 'answer',
-              why: `the model ended the run (${STEP_ACTIONS[r.best]})`,
-              brief: 'Say what was done and what is left.',
-            }
-            row.ctl = 1
+          const t = charge ? takeOver(d, r) : null
+          if (t) {
+            out = t.out
+            row.ctl = t.ctl
           }
         } catch {}
       }

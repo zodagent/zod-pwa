@@ -170,6 +170,8 @@ test('the note keeps what the decision model thought of "done" beside the vitals
   expect(a).toEqual(b)
 })
 
+const STEP = ['continue', 'retry', 'wait', 'switch', 'escalate', 'finish', 'stop', 'defer']
+
 test('model in charge: it ends a call only when the network leads finish or stop by the margin, and never when the setting is off', () => {
   const net = createRunner(decodeWeights(UNIFIED_PACK))
   const r = rng(11)
@@ -190,10 +192,11 @@ test('model in charge: it ends a call only when the network leads finish or stop
       ['finish', 'stop'].includes(
         ['continue', 'retry', 'wait', 'switch', 'escalate', 'finish', 'stop', 'defer'][pick.best],
       ) && pick.margin >= 0.25
-    expect(on !== call).toBe(ends)
-    if (ends) {
+    const defers = STEP[pick.best] === 'defer' && pick.margin >= 0.25
+    expect(on !== call).toBe(ends || defers)
+    if (ends || defers) {
       took++
-      expect(on.op).toBe('answer')
+      expect(on.op).toBe(ends ? 'answer' : 'defer')
     }
     const ans = { op: 'answer' }
     expect(host({ modelInCharge: true }).policy.cycle(structuredClone(a), i, ans, ans)).toBe(ans) // only a call can be turned into an answer
