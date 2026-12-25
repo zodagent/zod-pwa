@@ -1,7 +1,7 @@
 // ── A chat as markdown: the one reader and writer of the format (the server writes the files, the canvas reads them) ──────────────────
 // See server/chat/chat-files.js for the shape of the file. Pure: no files, no registry.
 
-const KEEP_OUT = new Set(['role', 'text', 'toolRuns', 'error', 'thinking', 'flowLog', 'archive'])
+const KEEP_OUT = new Set(['role', 'text', 'toolRuns', 'error', 'thinking', 'flowLog', 'archive', 'thought'])
 const SUMMARY = 160
 
 const oneLine = (v, n = SUMMARY) => {
@@ -13,7 +13,7 @@ const oneLine = (v, n = SUMMARY) => {
 }
 
 // a line of text that would read as structure (a turn heading, the meta comment, a tool line) is escaped with a backslash
-const STRUCT = /^(\\*)(## |<!-- | {4}- (?:tool|error|hint) )/
+const STRUCT = /^(\\*)(## |<!-- | {4}- (?:tool|error|hint|thought) )/
 const escapeText = (text) =>
   String(text)
     .split('\n')
@@ -22,7 +22,7 @@ const escapeText = (text) =>
 const unescapeText = (text) =>
   text
     .split('\n')
-    .map((l) => (/^\\+(## |<!-- | {4}- (?:tool|error|hint) )/.test(l) ? l.slice(1) : l))
+    .map((l) => (/^\\+(## |<!-- | {4}- (?:tool|error|hint|thought) )/.test(l) ? l.slice(1) : l))
     .join('\n')
 
 const iso = (ms) => (ms ? new Date(ms).toISOString() : '')
@@ -60,6 +60,8 @@ export function toMarkdown(run) {
     if (Object.keys(meta).length) out.push(`<!-- ${JSON.stringify(meta).replace(/--/g, '-\\u002d')} -->`)
     out.push('', escapeText(String(m.text || '')).replace(/\n+$/, ''))
     const lines = []
+    // what the model thought, kept whole on one line (a JSON string: its line breaks are \n inside it) so a reloaded chat still shows it
+    if (typeof m.thought === 'string' && m.thought.trim()) lines.push(`    - thought ${JSON.stringify(m.thought)}`)
     for (const t of m.toolRuns || []) {
       if (!t) continue
       const name = String(t.name || 'tool').replace(/\s+/g, '_')
@@ -97,6 +99,15 @@ const readArgs = (s) => {
     return JSON.parse(s)
   } catch {
     return s
+  }
+}
+
+const readThought = (s) => {
+  try {
+    const v = JSON.parse(s)
+    return typeof v === 'string' ? v : ''
+  } catch {
+    return ''
   }
 }
 
@@ -139,6 +150,7 @@ export function fromMarkdown(text) {
     }
     const toolRuns = []
     let error = null
+    let thought = ''
     const textLines = []
     for (const l0 of body) {
       // a picture the tool returned ends its line: ⟦image <address> <name>⟧
@@ -156,15 +168,18 @@ export function fromMarkdown(text) {
           ...(t[5] ? { result: t[5] } : {}),
           ...(im ? { image: { url: im[1], name: im[2].replace(/_/g, ' ') } } : {}),
         })
-      } else if (l.startsWith('    - error ')) error = { type: 'api', message: l.slice(12) }
+      } else if (l.startsWith('    - thought ')) thought = readThought(l.slice(14))
+      else if (l.startsWith('    - error ')) error = { type: 'api', message: l.slice(12) }
       else if (l.startsWith('    - hint ') && error) error.hint = l.slice(11)
       else textLines.push(l)
     }
     while (textLines.length && !textLines[textLines.length - 1].trim()) textLines.pop()
     if (textLines[0] === '') textLines.shift()
+    /** @type {any} */
     const msg = { ...meta, role, text: unescapeText(textLines.join('\n')) }
     if (toolRuns.length) msg.toolRuns = toolRuns
     if (error) msg.error = error
+    if (thought) msg.thought = thought
     run.messages.push(msg)
   }
   return run.id ? run : null

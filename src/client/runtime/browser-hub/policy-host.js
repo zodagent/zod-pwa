@@ -42,11 +42,41 @@ function takeOver(d, r, mayEnd) {
   return null
 }
 
+/** The row the chat shows for the local network: its choice and its margin, and whether it only watched or acted. `ms` is how long it took to answer. */
+function localLine(r, took, ms) {
+  const act = took
+    ? took.ctl === 1
+      ? 'took over: ended the run'
+      : 'took over: handed this step to the chat model'
+    : 'watching: the decision model decides'
+  return `Local model: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
+}
+
 export function createPolicyHost({ traces, getSettings = () => ({}) }) {
   let runner = null
   const shadow = () => {
     runner ||= createRunner(decodeWeights(UNIFIED_PACK))
     return runner
+  }
+  /** The network looks at the same state: its choice goes into the note and, when it is in charge, into the chat; the decision to use (d, or the network's takeover). Never throws. */
+  function glance(run, step, d, row, charge, say) {
+    try {
+      const f = stepState(run, step)
+      const t0 = performance.now()
+      const r = shadow().step(f)
+      const ms = performance.now() - t0
+      f.forEach((v, i) => {
+        row[`s${i}`] = v
+      })
+      Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
+      const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true) : null
+      if (charge) say?.(localLine(r, t, ms), ms) // the person sees the local model at work, in its own style
+      if (!t) return d
+      row.ctl = t.ctl
+      return t.out
+    } catch {
+      return d
+    }
   }
   return {
     kinds: KINDS,
@@ -60,25 +90,10 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
      * Notes the agent loop's cycle (what was known, what the decision model decided) and, beside it, what the network would have chosen from the same state. The network cannot
      * change the run: any failure in it is swallowed.
      */
-    cycle(run, step, first, d) {
+    cycle(run, step, first, d, say) {
       const charge = getSettings().modelInCharge === true
       const row = traces ? cycleRow(run, step, first, d) : {}
-      let out = d
-      if (getSettings().traces !== false || charge) {
-        try {
-          const f = stepState(run, step)
-          const r = shadow().step(f)
-          f.forEach((v, i) => {
-            row[`s${i}`] = v
-          })
-          Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
-          const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true) : null
-          if (t) {
-            out = t.out
-            row.ctl = t.ctl
-          }
-        } catch {}
-      }
+      const out = getSettings().traces !== false || charge ? glance(run, step, d, row, charge, say) : d
       if (!traces) return out
       try {
         Object.assign(row, noteExtras(run))

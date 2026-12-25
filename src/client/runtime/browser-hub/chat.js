@@ -18,6 +18,7 @@ import { decisionOf, providerOf } from './provider.js'
 import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
+import { thinking } from './thought-keep.js'
 import { ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
 import { zodHooks } from './zod-hooks.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
@@ -462,6 +463,7 @@ export function createChatRunner({
     senderName: 'Zod',
     model,
     ...(st.toolRuns.length ? { toolRuns: st.toolRuns } : {}),
+    ...(st.thought ? { thought: st.thought } : {}),
   })
 
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
@@ -507,10 +509,7 @@ export function createChatRunner({
         st.text += out
         emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
       },
-      onThink: (t) => {
-        st.start()
-        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
-      },
+      onThink: (t) => thinking(st, emit, t),
     })
   }
 

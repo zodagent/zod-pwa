@@ -9,6 +9,7 @@ import { readDependencies, recoveryOf, together, uncovered, unmet } from './part
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { sameRun } from './policy-state.js'
 import { readTurn } from './stream.js'
+import { thinking } from './thought-keep.js'
 
 const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
@@ -32,7 +33,7 @@ export function flatten(messages) {
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid, plans }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
-  function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
+  function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length, local = false } = {}) {
     const text = st.label ? `[${st.label}] ${text0}` : text0
     const id = rid('d')
     const run = {
@@ -40,7 +41,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       name: 'decision',
       status: 'running',
       doing: text,
-      args: { decision: text, ...(verb ? { verb } : {}) },
+      args: { decision: text, ...(verb ? { verb } : {}), ...(local ? { local: 1 } : {}) },
       startedAt: Date.now(),
       at,
     }
@@ -65,11 +66,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const { show, said, clean } = printer(st)
     await readTurn(res, {
       onText: (t) => show(clean.push(t)),
-      onThink: (t) => {
-        if (st.quiet) return
-        st.start()
-        emit(st.runId, { kind: 'thinking', runId: st.runId, mid: st.mid, text: t })
-      },
+      onThink: (t) => !st.quiet && thinking(st, emit, t),
     })
     show(clean.flush())
     if (!said().trim() && clean.cut) show('I could not put that into words: please ask again.')
@@ -557,7 +554,9 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const first = await decideStep(st, decider, state, tools)
     const looked = first && (await lookAgain(st, decider, state, tools, first))
     if (!looked) return { end: true, value: fallback(run) }
-    const d = plans.policy.cycle(run, step, first, looked) // the host may end the run when the model is in charge
+    const d = plans.policy.cycle(run, step, first, looked, (t, ms) =>
+      showDecision(run.st, t, true, ms, { local: true }),
+    ) // the host may end the run when the model is in charge
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }

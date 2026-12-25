@@ -1,26 +1,48 @@
-// The model's thinking, shown in the chat. While it thinks (no words yet) the last few lines are shown under "Thinking"; once it has answered,
-// a quiet "Thought" line opens the whole thing. Quiet on purpose: it is the model's working, not the answer.
+// The model's thinking, shown in the chat as markdown, quieter than the answer: dimmed and indented. While it thinks (no words yet) the last
+// blocks of the thought are shown under "Thinking"; once it has answered, a quiet "Thought" line opens the whole thing (a very long one is cut at a block, with "Show all").
+// It is the model's working, not the answer.
 
 import { dirty, H_, st } from './appState.js'
+import { drawMd } from './composerAndMarkdown.js'
 import { text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { V } from './shared.js'
-import { wrap } from './uiControls.js'
+import { fitHead, fitTail } from './thoughtFit.js'
 
-const LINE = 17
+const DIM = 0.78 // how much of the answer's brightness a thought keeps
+const INDENT = 38
+const TAIL_H = 120 // the live tail of a thought that is still being written
+const OPEN_H = 560 // an opened thought, before "Show all"
 
-/** While it is still thinking: the tail of the thought, up to 4 lines, at (X, y). Returns the height used. */
-export function thoughtTail(m, X, y) {
-  if (!m?.thought) return 0
-  const lines = wrap(m.thought.replace(/\s+/g, ' ').trim(), V.TW - 30, 12.5).slice(-4)
-  lines.forEach((l, i) => {
-    text(l, X + 24, y + i * LINE, { size: 12.5, color: '#6f6d68' })
-  })
-  return lines.length * LINE + 6
+/** How tall a markdown text comes out at this width (measured, not drawn). */
+function heightOf(src, w, fam) {
+  const dry = V.dry
+  V.dry = true
+  const r = drawMd(src, 0, 0, w, fam, 0)
+  V.dry = dry
+  return r.bottom + 6
 }
 
-/** After it answered: "Thought" with a chevron; open, the whole thought (up to 24 lines). Returns the y below it. */
-export function thoughtLine(m, X, c) {
+/** The thought as markdown, dimmed and indented, at (x, y). Returns where it ends. */
+function drawThought(src, X, y, w, fam) {
+  const ga = V.GA
+  V.GA = ga * DIM
+  const r = drawMd(src, X + INDENT, y, w - INDENT + 24, fam, 0)
+  V.GA = ga
+  return r
+}
+
+/** While it is still thinking: the tail of the thought at (X, y). Returns the height used. */
+export function thoughtTail(m, X, y, fam) {
+  if (!m?.thought) return 0
+  const w = V.TW - 30
+  const src = fitTail(String(m.thought).slice(-1800), TAIL_H, (s) => heightOf(s, w - INDENT + 24, fam))
+  const r = drawThought(src, X, y, w, fam)
+  return r.bottom - y + 6
+}
+
+/** After it answered: "Thought" with a chevron; open, the whole thought. Returns the y below it. */
+export function thoughtLine(m, X, c, fam) {
   if (!m?.thought) return c
   const id = `th${m.mid || m.ts}`,
     open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.expandSections !== false // the setting opens it; a click still flips it
@@ -32,11 +54,23 @@ export function thoughtLine(m, X, c) {
   })
   c += 24
   if (open) {
-    const lines = wrap(m.thought.replace(/\s+/g, ' ').trim(), V.TW - 30, 12.5).slice(0, 24)
-    lines.forEach((l, i) => {
-      text(l, X + 24, c + i * LINE, { size: 12.5, color: '#8c8a84' })
-    })
-    c += lines.length * LINE + 8
+    const w = V.TW - 30
+    const inner = w - INDENT + 24
+    const part = m.thoughtAll
+      ? { src: String(m.thought), cut: false }
+      : fitHead(m.thought, OPEN_H, (s) => heightOf(s, inner, fam))
+    const r = drawThought(part.src, X, c, w, fam)
+    c = r.bottom + 10
+    if (part.cut || m.thoughtAll) {
+      const label = m.thoughtAll ? 'Show less' : 'Show all',
+        lid = `${id}all`
+      text(label, X + INDENT, c, { size: 12.5, weight: 600, color: H_(lid) ? '#a9c7ff' : '#7aa7ff' })
+      hit(X + INDENT - 6, c - 12, 90, 24, lid, () => {
+        m.thoughtAll = !m.thoughtAll
+        dirty()
+      })
+      c += 24
+    }
   }
   return c
 }

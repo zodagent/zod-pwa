@@ -39,3 +39,19 @@ test('the other lines keep their own verb, in Zod\'s voice, and a plain "what" r
     ['what', ''],
   ])
 })
+
+test('the local network has its own row: Local model, its choice, margin, whether it acted, and its time', () => {
+  const line = 'Local model: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
+  expect(decisionHead({ decision: line, local: 1, verb: '' })).toEqual({
+    verb: 'Local model',
+    subj: 'continue',
+    local: true,
+  })
+  const rows = Object.fromEntries(parseDecision(line))
+  expect(rows.by).toBe('Local model, on this device')
+  expect(rows.chose).toBe('continue')
+  expect(rows.margin).toBe('2.32')
+  expect(rows.status).toContain('watching')
+  expect(rows.took).toBe('0.3 ms')
+  expect(decisionHead({ decision: CHOSE }).local).toBeUndefined() // the API decision model keeps its own look
+})

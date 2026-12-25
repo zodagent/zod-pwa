@@ -10,8 +10,8 @@ test('thinking events collect on the reply being written, in order, and are capp
   applyEvent(list, live, { kind: 'thinking', runId: 'r', mid: 'm1', text: 'First, the facts.' })
   applyEvent(list, live, { kind: 'thinking', runId: 'r', mid: 'm1', text: 'Then the check.' })
   expect(list[0].thought).toBe('First, the facts. Then the check.')
-  applyEvent(list, live, { kind: 'thinking', runId: 'r', mid: 'm1', text: 'x'.repeat(5000) })
-  expect(list[0].thought.length).toBe(4000)
+  applyEvent(list, live, { kind: 'thinking', runId: 'r', mid: 'm1', text: 'x'.repeat(25000) })
+  expect(list[0].thought.length).toBe(20000)
 })
 
 test('a saved chat keeps the thought with its reply', () => {

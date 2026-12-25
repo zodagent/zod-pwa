@@ -10,6 +10,18 @@ const play = (events, model = 'Sonnet') => {
 }
 
 describe('zodLive applyEvent', () => {
+  test('a streamed thought keeps its own spaces and line breaks, so it stays markdown and no word is split', () => {
+    const { list } = play([
+      { kind: 'msg_start', msg: { mid: 'm1' } },
+      ...['**Plan**', '\n\n', '- anal', 'yze', ' the', ' ask', '\n', '- reply'].map((text) => ({
+        kind: 'thinking',
+        mid: 'm1',
+        text,
+      })),
+    ])
+    expect(list[0].thought).toBe('**Plan**\n\n- analyze the ask\n- reply')
+  })
+
   test('a streamed reply grows one message and ends it', () => {
     const { list, live, out } = play([
       { kind: 'msg_start', msg: { mid: 'm1' } },
@@ -224,5 +236,33 @@ describe('the look the object holds and the canvas draws', () => {
       colorTheme: 'default',
       llmModel: 'm',
     })
+  })
+})
+
+describe('a thought survives the chat file', () => {
+  test('written with the reply and read back, whole, even with lines that look like structure', async () => {
+    const { toMarkdown, fromMarkdown } = await import('../../src/shared/chat-markdown.js')
+    const thought = '**Plan**\n\n- one\n    - tool fake ok #1\n## not a heading\n\n```js\nconst a = 1\n```'
+    const run = {
+      id: 'c1',
+      title: 't',
+      messages: [
+        { role: 'user', text: 'hi' },
+        {
+          role: 'assistant',
+          text: 'hello',
+          thought,
+          toolRuns: [{ id: 'x', name: 'zod_status', status: 'ok', args: {}, result: 'fine' }],
+        },
+        { role: 'assistant', text: 'no thought here' },
+      ],
+    }
+    const back = fromMarkdown(toMarkdown(run))
+    expect(back.messages[1].thought).toBe(thought)
+    expect(back.messages[1].text).toBe('hello')
+    expect(back.messages[1].toolRuns).toHaveLength(1)
+    expect(back.messages[2].thought).toBeUndefined()
+    const text = toMarkdown(run)
+    expect(text.split('\n').filter((l) => l.startsWith('    - thought ')).length).toBe(1) // one line, so the file stays readable and splittable
   })
 })

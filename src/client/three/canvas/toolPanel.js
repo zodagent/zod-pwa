@@ -5,7 +5,7 @@
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
-import { decisionBody, decisionHead, drawBand, verbColor } from './decisionRow.js'
+import { decisionBody, decisionHead, verbColor } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { codeSegs } from './markdownParser.js'
@@ -424,7 +424,6 @@ export function toolPanel(list, X, W, c, idp) {
       cy = y + RH / 2,
       id = `${idp}${i}`,
       hv = H_(id)
-    drawBand(X, y, W, RH, tv.kind) // a decision of Zod's has its own band, so it is not mistaken for a tool call
     // the mark: a spinner while it runs, then a small square, green when it worked and red when it did not
     if (bad) rect(X + 17, cy - 3.5, 7, 7, '#e5534b')
     else if (run)
@@ -435,7 +434,7 @@ export function toolPanel(list, X, W, c, idp) {
         align: 'c',
       })
     else rect(X + 17, cy - 3.5, 7, 7, '#3fb97a', { opacity: 0.8 })
-    const vw = text(tv.verb, X + 38, cy, { size: 13.5, color: verbColor(tv.kind) })
+    const vw = text(tv.verb, X + 38, cy, { size: 13.5, color: verbColor(tv) })
     const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0)),
       right = X + W - 34 - (dur ? mw(dur, 12) + 64 : 0) - (r.image?.url ? 40 : 0)
     let subj = tv.subj

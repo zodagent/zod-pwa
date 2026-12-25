@@ -210,7 +210,7 @@ function flow(blocks, c) {
         })
         text('Thinking', X + 24, c, { size: 15, color: COL.mute })
         dirty()
-        const used = thoughtTail(m, X, c + 24)
+        const used = thoughtTail(m, X, c + 24, fam)
         bottom = c + 11 + used
         c += 46 + used
         if (m.approval) {
@@ -300,7 +300,7 @@ function flow(blocks, c) {
         }
       }
       if (m && done && m.tools?.length >= 3) c += runSummary(m, X, c, V.TW) // a long run opens with one line on what it did
-      c = thoughtLine(m, X, c) // what the model thought, one quiet line that opens
+      c = thoughtLine(m, X, c, fam) // what the model thought, one quiet line that opens
       c = approvalCard(m, X, c) // something waiting for the person's OK
       const mdMode = done ? 0 : performance.now() - (m?.typedAt || 0) < 350 ? 2 : 1
       const draw = (txt, y, caret = mdMode) => drawMd(done ? txt : settled(txt), X, y, V.TW, fam, caret) // while it streams, a half-arrived list or heading marker is held back: it would flicker

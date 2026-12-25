@@ -205,3 +205,17 @@ test('model in charge: it ends a call only when the network leads finish or stop
   }
   console.log('model in charge took over in', took, 'of 400 random states')
 })
+
+test('the local model speaks in the chat only when model in charge is on, and says whether it acted', () => {
+  const said = []
+  const say = (text, ms) => said.push({ text, ms })
+  const call = { op: 'call', name: 'zod_status' }
+  host({ traces: false }).policy.cycle(fakeRun(['a']), 0, call, call, say)
+  expect(said).toHaveLength(0) // off: the network is a silent shadow
+  host({ traces: false, modelInCharge: true }).policy.cycle(fakeRun(['a']), 0, call, call, say)
+  expect(said).toHaveLength(1)
+  expect(said[0].text).toMatch(
+    /^Local model: (continue|retry|wait|switch|escalate|finish|stop|defer) \| margin -?\d+\.\d\d \| (watching|took over)[^|]*\| \d+\.\d ms$/,
+  )
+  expect(said[0].ms).toBeGreaterThanOrEqual(0)
+})

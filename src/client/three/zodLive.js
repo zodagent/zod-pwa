@@ -5,6 +5,7 @@
 
 import { searchIn } from '../../shared/chat-markdown.js'
 import { friendlyError } from '../../shared/friendly-error.js'
+import { joinThought } from '../../shared/thought-join.js'
 import { attachPayload, notePayload, noteUsage } from './canvas/payloads.js'
 import { G } from './canvas/shared.js'
 import {
@@ -107,7 +108,7 @@ const HANDLERS = {
   },
   thinking(_list, _live, e, _model, m) {
     if (!m) return false
-    m.thought = `${m.thought ? `${m.thought} ` : ''}${e.text || ''}`.slice(-4000)
+    m.thought = joinThought(m.thought, e.text)
     return true
   },
   token(_list, _live, e, _model, m) {
