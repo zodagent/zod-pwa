@@ -15,10 +15,10 @@ export function runSummary(m, X, c, w) {
     words = `${n} steps${bad ? `, ${bad} failed` : ', all worked'}`
   text(words, X + 4, c + 10, { size: 17, weight: 500, fam: MONO, color: '#f1efe9', nb: 1 })
   rect(X, c + 24, w, 2, bad ? '#e5534b' : '#3fb97a', { opacity: 0.85 })
-  // who did what, each in its own hue: how many steps and how much time the decision model, the local model, the chat model and the tools took
+  // who did what, each in its own hue: how many steps and how much time System 1 (by its model's name), System 2, Zod System 3 (with its version) and the tools took
   let sx = X + 4
-  for (const { src, n, ms } of sourcesOf(m.tools)) {
-    const part = `${LABEL[src]} ${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
+  for (const { src, n, ms, model } of sourcesOf(m.tools)) {
+    const part = `${LABEL[src]}${model ? ` · ${model}` : ''} ×${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
     text(part, sx, c + 44, { size: 12, color: SRC[src], nb: 1 })
     sx += mw(part, 12) + 24
   }

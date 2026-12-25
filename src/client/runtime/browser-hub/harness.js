@@ -4,6 +4,7 @@ import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
+import { decisionArgs, modelsOf } from './decision-args.js'
 import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
@@ -41,7 +42,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       name: 'decision',
       status: 'running',
       doing: text,
-      args: { decision: text, ...(verb ? { verb } : {}), ...(local ? { local: 1 } : {}) },
+      args: decisionArgs(st, text, verb, local),
       startedAt: Date.now(),
       at,
     }
@@ -566,7 +567,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function converseDecided(st, provider, messages, tools, decider, opts = {}) {
     const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
     const history = await journalOf(st.runId) // what earlier turns of this chat already did
-    Object.assign(st, { gateState: { objective, history }, decider }) // the call gate judges a change in this context
+    Object.assign(st, { gateState: { objective, history }, decider, models: modelsOf(provider, decider) }) // the call gate judges a change in this context
     st.planBook ||= { nodes: 0 } // every part of a plan counts against one limit
     const run = {
       st,

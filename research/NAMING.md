@@ -17,10 +17,14 @@ Why the chat's labels read "Zod System 1 / 2 / 3", what the names borrow from, a
 
 ## The names used in Zod
 
+System 1 and System 2 are other people's models, so the chat shows them by their own names (`System 1 · typesafe/jev-1.16`, `System 2 · openrouter/free`), with no Zod on
+them; the hub stamps the reply's real model names on each decision row. Only System 3 is Zod's own model, so only it carries the Zod name and a version
+(`Zod System 3 · v e250e613`: the first eight characters of its weights' hash, with the observation mapping version in its card).
+
 | Name | What it is in Zod | Why the name fits | Where it does not |
 |---|---|---|---|
-| **Zod System 1** | the decision model (`typesafe/jev-...`, an API) | fast, learned from experience, answers in typed choices rather than prose | it is a hosted model, not "intuition"; it can be wrong with confidence |
-| **Zod System 2** | the chat model (an LLM) | slow, deliberate, writes language and drafts tool arguments (17-30 s of a 97 s run) | it is not always careful: it also answers fast and loosely |
+| **System 1** | the decision model (`typesafe/jev-...`, an API) | fast, learned from experience, answers in typed choices rather than prose | it is a hosted model, not "intuition"; it can be wrong with confidence |
+| **System 2** | the chat model (an LLM) | slow, deliberate, writes language and drafts tool arguments (17-30 s of a 97 s run) | it is not always careful: it also answers fast and loosely |
 | **Zod System 3** | the 1,420-weight network on this device | SOFAI's metacognitive role: it does not do the work, it watches the state and chooses whether to carry on, hand a step to System 2, or (behind a separate switch) end the run | today it only observes (shadow) unless "model in charge" is on; its safety is not proven |
 
 Colours in the chat: System 1 violet, System 2 amber, System 3 teal, all muted.

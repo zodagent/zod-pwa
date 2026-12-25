@@ -576,5 +576,5 @@ export function createDecider(cfg) {
     }
   }
 
-  return { decide, gate, relevance, judge, post }
+  return { decide, gate, relevance, judge, post, model: cfg.model }
 }
