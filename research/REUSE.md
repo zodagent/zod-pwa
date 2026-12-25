@@ -59,7 +59,13 @@ Test (judgement only, 600 tasks per family): always run 205.3, freshness 193.7, 
 
 ## The active path through the real harness
 
-`tests/unit/reuse-harness.test.js` drives the real harness with a mock decision model and mock chat model (no live calls): 14 alternating looking-only calls. With the switches off, or only `modelInCharge` on, nothing is reused and the decision model is never asked about reuse. With both on, **nothing was reused or asked either**: the decision model had already read the (empty) arguments, so the network, correctly by the simulator's costs, answered "run again" (no chat-model draft to skip). So the branch that reuses (and the yes/no question) has been tested only at the policy-host level (`tests/unit/reuse.test.js`), **not yet end to end with the real weights**; doing that needs a scenario where the decision model cannot read the arguments and a mock chat model that returns tool calls.
+`tests/unit/reuse-harness.test.js` drives the real harness with a mock decision model and a mock chat model (no live calls), alternating looking-only calls:
+
+- Switches off, or only `modelInCharge` on: nothing is reused and the decision model is never asked about reuse.
+- Both on, **arguments already read by the decision model** (`zod_status`, `models_list`): nothing is reused or asked; the network answers "run again" (no chat-model draft to skip, so by the simulator's costs running is right).
+- Both on, **arguments the decision model did not read confidently** (`chat_manage`, whose op the mock decision model is unsure of): in a run of 10 calls the network asked the decision model 4 times. With a mock "yes", 4 calls were reused, 6 tool runs were made (10 without reuse), and fewer chat-model requests to draft arguments were made. With a mock "no", nothing was reused and all 10 ran. Each reuse replaced exactly one tool run.
+
+This shows the path works end to end with the shipped weights. It does **not** show the real decision model answers well: the "yes" and "no" are scripted.
 
 ## What cannot be fixed from here
 

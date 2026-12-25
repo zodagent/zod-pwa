@@ -15,25 +15,29 @@ const finished = {
   next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.95 } },
 }
 
-async function run(settings, reuseAnswer, looks = 14) {
+/** The mock decision model: reuse questions get the scripted answer; argument extraction is unsure of chat_manage's op; the next-step question alternates the two tools, then finishes. */
+function answer(b, ctx) {
+  if (b.questions.reuse) {
+    ctx.asked.push(b)
+    return { reuse: { type: 'noul', noul: ctx.reuseAnswer } }
+  }
+  if (!b.questions.next)
+    return b.questions.op ? { op: { type: 'choice', choice: 'list', probabilities: { list: 0.1 } } } : {}
+  ctx.nexts++
+  return ctx.nexts > ctx.looks ? finished : choose(ctx.nexts % 2 ? 'zod_status' : ctx.tool)
+}
+
+async function run(settings, reuseAnswer, looks = 14, tool = 'models_list') {
   const asked = []
-  let nexts = 0
+  const drafts = []
+  const ctx = { nexts: 0, looks, tool, reuseAnswer, asked }
   const files = createFileStore(memoryAdapter())
   const hub = createBrowserHub({
     files,
     retryMs: 1,
     fetchImpl: async (url, init = {}) => {
       const u = String(url)
-      if (u.endsWith('/decisions')) {
-        const b = JSON.parse(init.body)
-        if (b.questions.reuse) {
-          asked.push(b)
-          return Response.json({ answers: { reuse: { type: 'noul', noul: reuseAnswer } } })
-        }
-        if (!b.questions.next) return Response.json({ answers: {} })
-        nexts++
-        return Response.json({ answers: nexts > looks ? finished : choose(nexts % 2 ? 'zod_status' : 'models_list') })
-      }
+      if (u.endsWith('/decisions')) return Response.json({ answers: answer(JSON.parse(init.body), ctx) })
       if (u.endsWith('/models')) return Response.json({ data: [{ id: 'm', context_length: 32000 }] })
       return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\ndata: [DONE]\n\n`, {
         status: 200,
@@ -66,6 +70,7 @@ async function run(settings, reuseAnswer, looks = 14) {
     .filter((e) => e.kind === 'tool_start' && e.run.name === 'decision')
     .map((e) => e.run.args.decision)
   return {
+    drafts: drafts.length,
     asked,
     traceRows,
     rows,
@@ -101,4 +106,28 @@ test('both switches on, through the real harness: nothing changes when the argum
       no: { runs: noRun.toolRuns, reused: reused(noRun), asked: noRun.asked.length },
     }),
   )
+})
+
+test('arguments the decision model cannot read: the network asks, a yes reuses the earlier result with no chat-model draft, a no runs the tool', async () => {
+  const base = await run({ modelInCharge: true }, 1, 10, 'chat_manage')
+  const yes = await run({ modelInCharge: true, modelCanReuse: true }, 1, 10, 'chat_manage')
+  const no = await run({ modelInCharge: true, modelCanReuse: true }, 0, 10, 'chat_manage')
+  const reused = (r) => r.rows.filter((x) => x.startsWith('Reused')).length
+  console.log(
+    'E2E',
+    JSON.stringify({
+      base: base.toolRuns,
+      yes: [yes.toolRuns, reused(yes), yes.asked.length, yes.drafts],
+      no: [no.toolRuns, reused(no), no.asked.length, no.drafts],
+      baseDrafts: base.drafts,
+    }),
+  )
+  expect(yes.asked.length).toBeGreaterThan(0)
+  expect(reused(yes)).toBeGreaterThan(0)
+  expect(yes.toolRuns + reused(yes)).toBe(base.toolRuns)
+  const drafted = (r) => r.rows.filter((x) => x.includes('Consulting the chat model for the arguments')).length
+  expect(drafted(yes)).toBeLessThan(drafted(base)) // fewer chat-model requests to draft arguments
+  expect(drafted(base)).toBeGreaterThan(0)
+  expect(reused(no)).toBe(0)
+  expect(no.toolRuns).toBe(base.toolRuns)
 })
