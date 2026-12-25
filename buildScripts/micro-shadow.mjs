@@ -29,7 +29,7 @@ console.log(
   `could the question have been skipped? ${pct(r.couldSkip)} of cycles: the network said "answer" and so did the decision model`,
 )
 console.log(
-  `the network would have ended the run early on ${r.prematureAnswers} cycles; on ${r.after.premature} of them the next cycle is known and the step the decision model chose worked ${r.after.prematureWorked} times`,
+  `the network would have ended the run early on ${r.after.premature} cycles; for ${r.after.known} of them the next cycle is known and the step the decision model chose worked ${r.after.worked} times; for ${r.after.unknown} the outcome is not known yet`,
 )
 console.log(
   '\nThe network was trained in simulation and reads a mapped version of the real state: a mismatch here is information, not yet a fault.',

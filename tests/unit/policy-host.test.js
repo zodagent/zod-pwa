@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
 import { createPolicyHost, KINDS } from '../../src/client/runtime/browser-hub/policy-host.js'
-import { STEP_SLOTS, sameRun, stepState } from '../../src/client/runtime/browser-hub/policy-state.js'
+import {
+  MAPPING_VERSION,
+  STEP_SLOTS,
+  STEP_SOURCES,
+  sameRun,
+  stepState,
+} from '../../src/client/runtime/browser-hub/policy-state.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
 import { createTraces } from '../../src/client/runtime/browser-hub/traces.js'
 import { rng } from '../../src/client/runtime/micro/rng.js'
@@ -81,6 +87,7 @@ test("each cycle note also holds the network's choice and the numbers it saw, an
   expect(again.best).toBe(row.net)
   expect(Math.round(again.margin * 1000) / 1000).toBe(row.netMargin)
   expect(row.ver).toBe(Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16))
+  expect(row.map).toBe(MAPPING_VERSION) // which mapping made these numbers
 })
 
 test('with notes switched off nothing is kept, and a failing shadow never breaks the run or the note', async () => {
@@ -100,4 +107,24 @@ test('with notes switched off nothing is kept, and a failing shadow never breaks
   const [row] = await on.traces.rows('cycle')
   expect(row).toMatchObject({ k: 'cycle', step: 1, op: 0 })
   expect(row.net).toBeUndefined() // no shadow answer, but the note is there
+})
+
+test('every step vital says where it comes from, and a vital marked absent really is always zero', () => {
+  expect(Object.keys(STEP_SOURCES)).toEqual(STEP_SLOTS)
+  expect(
+    Object.values(STEP_SOURCES).every(
+      ([kind, why]) => ['direct', 'derived', 'proxy', 'absent'].includes(kind) && why.length > 10,
+    ),
+  ).toBe(true)
+  const r = rng(3)
+  const absent = STEP_SLOTS.map((n, i) => [n, i]).filter(([n]) => STEP_SOURCES[n][0] === 'absent')
+  expect(absent.map(([n]) => n)).toEqual(['limited', 'evidence'])
+  for (let i = 0; i < 200; i++) {
+    const gists = Array.from({ length: r.int(8) }, () => (r.chance(0.4) ? 'a -> failed: x' : `t${r.int(2)} -> ok: y`))
+    const f = stepState(
+      fakeRun(gists, r.chance(0.5) ? { ok: true, text: 'x', outside: false } : null, { depth: r.int(3) }),
+      r.int(30),
+    )
+    for (const [, idx] of absent) expect(f[idx]).toBe(0)
+  }
 })

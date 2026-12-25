@@ -1,0 +1,27 @@
+100 episodes, the lab's test seeds. cost =   154.72 today,   134.18 rules,   144.09 network
+
+ component or move        today   rules  network  network - today
+ k_actions                 0.50    2.36   42.07            41.57
+ act0                    114.98  111.54   81.55           -33.43
+ k_clutter                30.39   18.38    9.14           -21.25
+ k_delay                  90.86   85.75   72.10           -18.76
+ k_hung                   25.50   20.38   13.80           -11.70
+ cost                    154.72  134.18  144.09           -10.62
+ dismissFresh              0.00    0.00    6.40             6.40
+ act2                      1.25    1.22    7.53             6.28
+ act1                      3.77    3.81    9.74             5.97
+ wasted                    0.00    0.00    1.39             1.39
+ completed                 6.21    6.33    4.84            -1.37
+ shifted                   5.02    5.03    3.83            -1.19
+ queued                    8.47    8.33    7.57            -0.90
+ direct                    3.02    3.16    3.92             0.90
+ dismissStale              0.00    2.65    0.71             0.71
+ sendOverStuck             0.00    0.00    0.62             0.62
+ k_interrupt               6.90    6.75    6.38            -0.53
+ interruptions             4.60    4.50    4.25            -0.35
+ left                      3.45    3.30    3.74             0.29
+ k_stall                   0.56    0.56    0.60             0.04
+ approvalsMissed           0.04    0.04    0.02            -0.02
+ arrived                  11.49   11.49   11.49             0.00
+
+(12 possible moves; the network used only the ones that show a count above)

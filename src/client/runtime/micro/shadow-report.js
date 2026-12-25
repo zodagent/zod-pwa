@@ -32,7 +32,8 @@ export function shadowReport(rows) {
   ).length
 
   const matrix = Object.fromEntries(KINDS.map((a) => [a, Object.fromEntries(KINDS.map((b) => [b, 0]))]))
-  const after = { prematureWorked: 0, premature: 0 }
+  // what happened after the network would have ended a run the decision model went on with: the next cycle says whether the step worked (known), or there is no next cycle yet (unknown)
+  const after = { premature: 0, known: 0, worked: 0, unknown: 0 }
   for (const r of shadow) {
     const net = NET_KIND[STEP_ACTIONS[r.net]]
     const op = OP_KIND[r.op]
@@ -40,10 +41,12 @@ export function shadowReport(rows) {
     matrix[net][op]++
     if (net === 'answer' && op === 'act') {
       // the network would have ended the run here and the decision model kept going: did the step it chose work?
+      after.premature++
       const next = cycles.find((c) => c.t > r.t && c.step === r.step + 1 && c.t - r.t < 300000)
-      if (next) {
-        after.premature++
-        if (next.lastOk === 1) after.prematureWorked++
+      if (!next) after.unknown++
+      else {
+        after.known++
+        if (next.lastOk === 1) after.worked++
       }
     }
   }

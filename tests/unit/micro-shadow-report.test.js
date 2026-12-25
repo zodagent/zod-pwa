@@ -65,3 +65,12 @@ test('with no shadow notes it says so instead of inventing numbers', () => {
   expect(shadowReport([])).toEqual({ rows: 0, shadow: 0 })
   expect(shadowReport([{ k: 'cycle', t: 1, op: 0, step: 0 }])).toEqual({ rows: 1, shadow: 0 })
 })
+
+test('an outcome that is not known yet is counted as unknown, not as a failure or a success', () => {
+  const state = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, 0]))
+  // the network chose "finish" (5) while the decision model chose to call (0); the first has a later cycle that worked, the second has none
+  const early = (t, step) => ({ k: 'cycle', t, step, op: 0, net: 5, netMargin: 1, ver: 1, lastOk: 1, ...state })
+  const rows = [early(1000, 0), { ...early(2000, 1), net: 0 }, early(900000, 0)]
+  const r = shadowReport(rows)
+  expect(r.after).toEqual({ premature: 2, known: 1, worked: 1, unknown: 1 })
+})

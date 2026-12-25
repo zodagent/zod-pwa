@@ -58,5 +58,8 @@ So the shadow can say little about "skip the question because the run is finishe
 
 - `ulp-baseline-2/`: the frozen corrected network, its report, the hashes of the code it was judged with, and two scripts that re-evaluate it
 - `ulp-baseline-1/`: the first network, whose gate was vacuous (superseded)
+- `PROGRAMME.md`: the research programme, the eight experiments and where each stands
+- `OBSERVATION-AUDIT.md`: what the network is given in the app and where each input comes from (with `observation-coverage.txt`)
+- `QUEUE-BELL-AUDIT.md`: why the corrected network is worse than today's rules on the queue and bell (with each baseline's `mechanism-breakdown.txt`)
 - `EXPLOITS.md`: the three scoring exploits, what they share, and the sensitivity test
 - `SCORING-LEDGER.md`: every consequence the score charges, with provenance and versions

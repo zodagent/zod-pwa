@@ -17,6 +17,37 @@ const failedRun = (history) => {
   return n
 }
 
+/** Which mapping produced a state. A better mapping is a new number, so notes made with different mappings are never mixed. */
+export const MAPPING_VERSION = 1
+
+/**
+ * Where each step vital comes from in the real harness (the simulator's meaning is in micro/world.js). direct: the harness records exactly this. derived: computed from what it
+ * records, same meaning. proxy: a stand-in with a different meaning. absent: the harness has nothing, the slot is always 0.
+ */
+export const STEP_SOURCES = {
+  progress: ['proxy', 'steps taken so far, saturating; the simulator knows how far along the objective is'],
+  errStreak: ['derived', 'failed tool results in a row, from the history'],
+  repeats: ['derived', 'the same result again and again, from the history'],
+  changed: ['derived', 'the last result differs from the one before, from the history'],
+  delta: ['proxy', 'the last step worked, as 0.6; the simulator measures progress made'],
+  latency: [
+    'proxy',
+    "how long the last DECISION took; provider request times exist (st.times, kind 'model') but this mapping does not use them",
+  ],
+  limited: [
+    'absent',
+    "the requester sees the provider's 429 and 503 and waits them out, but records nothing the harness reads: a source exists, the plumbing does not",
+  ],
+  toolErr: ['direct', 'the last tool result failed'],
+  callsUsed: ['derived', 'decisions made so far over the run budget'],
+  stepsUsed: ['direct', 'cycle number over the step limit'],
+  idle: ['proxy', 'the same as repeats here; the simulator counts steps since progress'],
+  evidence: [
+    'absent',
+    "nothing in the harness says the objective is met; the decision model judges it, and even a plan's unmet checks are judged by it",
+  ],
+}
+
 export const STEP_SLOTS = [
   'progress',
   'errStreak',
@@ -46,7 +77,7 @@ export function stepState(run, step) {
     mine.length >= 2 && mine.at(-1).gist !== mine.at(-2).gist ? 1 : 0, // changed: the last result differs from the one before
     last?.ok ? 0.6 : 0, // delta: the last step produced something
     clip((decisions.at(-1)?.ms || 0) / 5000), // latency: how long the last decision took
-    0, // limited: the provider's "slow down" is not visible here
+    0, // limited: the requester sees it, but records nothing the harness reads
     last && !last.ok ? 1 : 0, // toolErr
     clip(decisions.length / limits.calls), // callsUsed
     clip(step / limits.steps), // stepsUsed
