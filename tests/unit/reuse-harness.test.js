@@ -108,3 +108,14 @@ test('with the arguments not read confidently by the decision model: the same, a
   expect(drafted(base)).toBeGreaterThan(0)
   expect(drafted(on)).toBeLessThan(drafted(base))
 })
+
+test('decision records v2 are written through the real harness, numbers only', async () => {
+  const r = await run({}, 1, 4)
+  const cycles = r.traceRows.filter((x) => x.k === 'cycle')
+  expect(cycles.length).toBeGreaterThan(2)
+  const calls = cycles.filter((x) => x.rec === 2 && x.op === 0)
+  expect(calls.length).toBeGreaterThan(1)
+  expect(calls.every((x) => x.pTop === 0.95 && x.det === 1 && typeof x.tid === 'number')).toBe(true)
+  expect(calls.at(-1).calls).toBeGreaterThan(0) // the state store followed the run
+  expect(JSON.stringify(r.traceRows)).not.toMatch(/zod_status|models_list|check Zod/) // no names, no words
+})

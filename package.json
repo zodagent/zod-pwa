@@ -36,6 +36,7 @@
     "micro:pack:unified": "bun run buildScripts/micro-pack-unified.mjs",
     "micro:shadow": "bun run buildScripts/micro-shadow.mjs",
     "micro:reuse": "bun run buildScripts/reuse-lab.mjs",
+    "micro:records": "bun run buildScripts/micro-records.mjs",
     "micro:coverage": "bun run buildScripts/micro-coverage.mjs",
     "micro:mechanism": "bun run buildScripts/mechanism-lab.mjs",
     "bench:loop": "bun run buildScripts/bench-loop.mjs",

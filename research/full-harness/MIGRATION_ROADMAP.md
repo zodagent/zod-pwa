@@ -2,6 +2,10 @@
 
 Principle: **every step ships behind an off-by-default switch, keeps today's behaviour as the floor, and has a gate that can fail.** No phase is "done" because code exists; it is done when its gate is measured. Where a gate fails the roadmap says what to do instead. Effort is given as relative size (S small, M medium, L large) because nothing here has been scheduled or measured.
 
+## Status (updated after the research phase)
+
+**Phase 0 is built, in part, and nothing after it is.** What exists and is tested: the typed state store (`browser-hub/state-store.js`: facts by tool and arguments as hashes, epoch counters per class, freshness; it reproduces the reuse features that are parsed from history lines, tested on 200 random histories), decision records v2 (`browser-hub/records.js`, written beside every cycle note: the decision model's confidence in its chosen and runner-up step, how many steps it chose among, a hash of the tool, the store's counters, freshness of the chosen tool's latest result; numbers only, unknown left out), and a report (`bun run micro:records -- notes.json`) that shows coverage, the decision model's confidence against whether the next step worked, and how often calls repeat a tool whose result had changed. **Not built:** authority verdicts and approvals in the record, a task record with checks and evidence, true propensities (the logging policy is deterministic, flagged `det`), a replay of *heads* over v2 records, and every phase from 1 onward. **Not done:** collecting real data. The report has been run only on synthetic rows and mock-model runs; it has said nothing yet about real use. Phase 0's gate (a week of real use, privacy review) is therefore **not met**.
+
 ## Phase 0: the data engine (no behaviour change) — size M
 
 Why first: every later phase needs state, candidates, propensities and outcomes, none of which are recorded (`EXISTING_HARNESS_AUDIT.md` rows 10, 22, 23).

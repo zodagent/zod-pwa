@@ -193,6 +193,23 @@ const twoOf = (a) =>
     .slice(0, 2)
     .join(' or ')
 const pct = (p) => `${Math.round(Number(p) * 100)}%`
+/** The decision model's own numbers for the decision records (numbers only): how sure it was of the step it chose and of the runner-up, how many steps it chose among, and its stuck and needs-the-person judgments. */
+export function confidences(answers = {}, offered = 0) {
+  const ps = Object.values(answers.next?.probabilities || {})
+    .map(Number)
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a)
+  const yes = (k) =>
+    answers[k]?.type === 'noul' && Number.isFinite(Number(answers[k].noul)) ? Number(answers[k].noul) : null
+  return {
+    pTop: ps[0] ?? null,
+    pSecond: ps[1] ?? null,
+    nOffered: offered,
+    pStuck: yes('stuck'),
+    pNeeds: yes('needs_person'),
+  }
+}
+
 /** What the model scored, as a line: the step choices best first, then each yes/no judgment (injection, stuck, done, ...). */
 export function scoreText(answers = {}) {
   const next = answers.next?.probabilities
@@ -469,6 +486,7 @@ export function createDecider(cfg) {
         ...out,
         scores: scoreText(r.answers),
         pDone: answerOf(r.answers, 'done', 'noul') ? Number(r.answers.done.noul) : null,
+        ...confidences(r.answers, offered.length),
       }
     )
   }

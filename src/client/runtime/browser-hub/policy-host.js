@@ -17,6 +17,8 @@ import {
   STEP_SLOTS,
   stepState,
 } from './policy-state.js'
+import { recordFields } from './records.js'
+import { createStateStore } from './state-store.js'
 import { cycleRow } from './traces.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
@@ -217,6 +219,13 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
       // for the NEXT cycle's note: what the decision model thought of 'done' just now (null when it gave no usable number)
       run.modelDone = Number.isFinite(d.pDone) ? d.pDone : null
       if (getSettings().traces !== false || getSettings().modelCanReuse === true) reuseNote(run, out, row)
+      try {
+        // decision records v2: the state store is fed from the run's history, and its numbers go into the note (hidden from enumeration so a run can still be cloned)
+        if (!run.state)
+          Object.defineProperty(run, 'state', { value: createStateStore(), enumerable: false, writable: true })
+        run.state.sync(run.history)
+        Object.assign(row, recordFields(out, first, run.state))
+      } catch {} // only extras
       traces.record('cycle', row)
       return out
     },
