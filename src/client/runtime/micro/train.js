@@ -6,7 +6,7 @@ import { REFLEX_WORLDS } from './reflexes.js'
 import { rng, subSeed } from './rng.js'
 import { ACTIONS, FEATURES, runEpisode } from './world.js'
 
-/** @typedef {{ shape: { inputs: number, hidden: number, outputs: number }, run: (seed: number, decide: (f: number[], info?: any) => number, over?: any) => any, features: string[], actions: string[], safe: number, capability: string, inputSchema: string, vocab: string, nullAction: string, abstainAction: string | null, kind?: string, init?: (mean: Float64Array) => void, policy?: (w: Float64Array) => any, rules?: Record<string, (f: number[]) => number>, ruleName?: string, training?: object, shifts?: { label: string, over: object }[] }} World */
+/** @typedef {{ shape: { inputs: number, hidden: number, outputs: number }, run: (seed: number, decide: (f: number[], info?: any) => number, over?: any) => any, features: string[], actions: string[], safe: number, capability: string, inputSchema: string, vocab: string, nullAction: string, abstainAction: string | null, kind?: string, init?: (mean: Float64Array) => void, params?: number, policy?: (w: Float64Array) => any, rules?: Record<string, (f: number[]) => number>, ruleName?: string, training?: object, shifts?: { label: string, over: object }[] }} World */
 
 /** @type {Record<string, World>}
  * A world a policy can live in: how big its network is, how one episode is played, which output is the safe fallback and how to score "doing nothing smart". */
@@ -64,7 +64,7 @@ export function evaluate(world, decide, master, n, over = {}) {
 /** The first weights of a policy: small random ones, then the world's own safe start (today's numbers, or a lean toward the safe output). */
 function startMean(world, r) {
   const s = world.shape
-  const mean = new Float64Array(s.inputs * s.hidden + s.hidden + s.hidden * s.outputs + s.outputs)
+  const mean = new Float64Array(world.params ?? s.inputs * s.hidden + s.hidden + s.hidden * s.outputs + s.outputs)
   for (let i = 0; i < mean.length; i++) mean[i] = r.gauss() * 0.3
   // Start on the safe side, so early policies behave like today's harness while they learn to trust themselves.
   if (world.init) world.init(mean)
@@ -145,6 +145,67 @@ export function train({
     onGeneration?.(g, best, avg)
   }
   return { weights: mean, history }
+}
+
+// ---- the same, for worlds whose physics is asynchronous (real code that awaits a file store) --------------------------------------------------------
+
+async function playAllAsync(world, weights, eps, over) {
+  const d = world.policy ? world.policy(weights) : policyFrom(world, weights)
+  let s = 0
+  for (const e of eps) s += (await world.run(e, d, over)).score
+  return s / eps.length
+}
+
+/** Mean of every numeric result over `n` test episodes of an asynchronous world. */
+export async function evaluateAsync(world, decide, master, n, over = {}) {
+  /** @type {Record<string, number>} */
+  const sum = {}
+  for (let i = 0; i < n; i++) {
+    const e = await world.run(testSeed(master, i), decide, over)
+    for (const k in e) if (typeof e[k] === 'number' || typeof e[k] === 'boolean') sum[k] = (sum[k] || 0) + +e[k]
+  }
+  return Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / n]))
+}
+
+/** Evolution as in train(), for a world whose run() returns a promise. */
+export async function trainAsync({
+  world,
+  seed,
+  generations = 60,
+  pop = 48,
+  episodes = 8,
+  sigma = 0.15,
+  rate = 6,
+  over = {},
+  onGeneration,
+}) {
+  const r = rng(seed)
+  let mean = startMean(world, r)
+  const n = mean.length
+  for (let g = 0; g < generations; g++) {
+    const eps = Array.from({ length: episodes }, (_, i) => trainSeed(seed, g * episodes + i))
+    const noise = []
+    const fit = []
+    for (let k = 0; k < pop / 2; k++) {
+      const eps0 = new Float64Array(n)
+      for (let i = 0; i < n; i++) eps0[i] = r.gauss()
+      for (const sign of [1, -1]) {
+        fit.push(
+          await playAllAsync(
+            world,
+            mean.map((m, i) => m + sign * sigma * eps0[i]),
+            eps,
+            over,
+          ),
+        )
+        noise.push(eps0.map((x) => x * sign))
+      }
+    }
+    const step = weightedSum(rankShape(fit), noise, n)
+    mean = mean.map((m, i) => m + (step[i] * sigma * rate) / fit.length)
+    onGeneration?.(g, Math.max(...fit), fit.reduce((a, b) => a + b, 0) / fit.length)
+  }
+  return { weights: mean }
 }
 
 // ---- baselines for the decision world -------------------------------------------------------------------------------------------------------------
