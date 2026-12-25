@@ -7,6 +7,7 @@ import { G, V } from './shared.js'
 import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
+import { eraseTraces, exportTraces } from './tracesPanel.js'
 import { setWallTarget, WALL_TARGETS, wallTarget } from './wallDesktop.js'
 import { favs, showFavsOnly } from './wallFavs.js'
 
@@ -294,6 +295,24 @@ export function setSchema() {
       ],
     },
     { id: 'backup', cat: 'DATA', title: 'Backup', tag: 'backup restore folder copy export', rows: [] },
+    {
+      id: 'notes',
+      cat: 'DATA',
+      title: 'Decision notes',
+      desc: 'Numbers about how Zod decided, so small helpers can be checked against real use. Never your words, files or keys; kept on this device only.',
+      tag: 'decision notes traces learn numbers private device export erase',
+      rows: [
+        tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
+        {
+          t: 'button',
+          l: 'Export the notes',
+          d: 'Save them as a file you can look at.',
+          label: 'Export',
+          fn: exportTraces,
+        },
+        { t: 'button', l: 'Erase the notes', d: 'Delete every note kept so far.', label: 'Erase', fn: eraseTraces },
+      ],
+    },
     {
       id: 'provider',
       cat: 'MODELS',
