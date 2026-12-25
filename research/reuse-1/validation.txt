@@ -1,0 +1,94 @@
+
+######## JUDGEMENT ONLY: reuse or run again (the decision model cannot be asked)
+training families: catalogue, status, fileRead, search; validation families (choose seed and margin): memoryRecall, dirListing
+  seed 11 margin 0: validation cost 98.5 (wrong 0.23)
+  seed 11 margin 0.2: validation cost 98.7 (wrong 0.23)
+  seed 11 margin 0.5: validation cost 100.7 (wrong 0.23)
+  seed 11 margin 1: validation cost 130.3 (wrong 0.14)
+  seed 11 margin 2: validation cost 172.0 (wrong 0.00)
+  seed 12 margin 0: validation cost 172.0 (wrong 0.00)
+  seed 12 margin 0.2: validation cost 172.0 (wrong 0.00)
+  seed 12 margin 0.5: validation cost 172.0 (wrong 0.00)
+  seed 12 margin 1: validation cost 172.0 (wrong 0.00)
+  seed 12 margin 2: validation cost 172.0 (wrong 0.00)
+  seed 13 margin 0: validation cost 97.3 (wrong 0.23)
+  seed 13 margin 0.2: validation cost 97.3 (wrong 0.23)
+  seed 13 margin 0.5: validation cost 97.3 (wrong 0.23)
+  seed 13 margin 1: validation cost 97.3 (wrong 0.23)
+  seed 13 margin 2: validation cost 121.3 (wrong 0.16)
+  seed 14 margin 0: validation cost 97.3 (wrong 0.23)
+  seed 14 margin 0.2: validation cost 97.3 (wrong 0.23)
+  seed 14 margin 0.5: validation cost 97.3 (wrong 0.23)
+  seed 14 margin 1: validation cost 107.3 (wrong 0.20)
+  seed 14 margin 2: validation cost 172.0 (wrong 0.00)
+chosen: seed 13, margin 0, validation cost 97.3
+
+== TRAIN families (the network was fitted on these): catalogue, status, fileRead, search
+always run again         cost  227.3 (always-run  227.3)  drafts saved  0.00  missed  3.61  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 10%
+always reuse             cost  457.8 (always-run  227.3)  drafts saved  3.61  missed  0.00  wrong: stale 4.45 request 2.84  of 15.1 points: reuse 90% run 10% ask 0% kernel 10%
+identical-call rule      cost  350.9 (always-run  227.3)  drafts saved  0.00  missed  3.61  wrong: stale 2.20 request 0.00  of 15.1 points: reuse 32% run 68% ask 0% kernel 10%
+freshness (age<=12)      cost  210.8 (always-run  227.3)  drafts saved  1.76  missed  1.85  wrong: stale 0.13 request 0.41  of 15.1 points: reuse 26% run 74% ask 0% kernel 10%
+oracle (ceiling)         cost  146.0 (always-run  227.3)  drafts saved  3.61  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 42% run 58% ask 0% kernel 10%
+THE REUSE NETWORK        cost  186.9 (always-run  227.3)  drafts saved  2.85  missed  0.76  wrong: stale 0.00 request 0.53  of 15.1 points: reuse 37% run 63% ask 0% kernel 10%
+    catalogue     cost  108 vs  210  saved  7.5 of 12.5 reusable  stale 0.00  wrong request 1.56  reuse 14.0 run 1.0 ask 0.0
+    status        cost  208 vs  208  saved  0.0 of  1.6 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    fileRead      cost  113 vs  173  saved  3.9 of  8.5 reusable  stale 0.00  wrong request 0.54  reuse 8.0 run 7.2 ask 0.0
+    search        cost  319 vs  319  saved  0.0 of  2.5 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.1 ask 0.0
+
+== VALIDATION families (chose seed and margin on these: optimistic): memoryRecall, dirListing
+always run again         cost  174.4 (always-run  174.4)  drafts saved  0.00  missed  5.64  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 3%
+always reuse             cost  213.8 (always-run  174.4)  drafts saved  5.64  missed  0.00  wrong: stale 2.96 request 0.42  of 15.1 points: reuse 97% run 3% ask 0% kernel 3%
+identical-call rule      cost  252.3 (always-run  174.4)  drafts saved  0.00  missed  5.64  wrong: stale 1.39 request 0.00  of 15.1 points: reuse 46% run 54% ask 0% kernel 3%
+freshness (age<=12)      cost  154.2 (always-run  174.4)  drafts saved  1.02  missed  4.62  wrong: stale 0.00 request 0.06  of 15.1 points: reuse 17% run 83% ask 0% kernel 3%
+oracle (ceiling)         cost   53.1 (always-run  174.4)  drafts saved  5.64  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 74% run 26% ask 0% kernel 3%
+THE REUSE NETWORK        cost   98.7 (always-run  174.4)  drafts saved  3.90  missed  1.74  wrong: stale 0.00 request 0.23  of 15.1 points: reuse 55% run 45% ask 0% kernel 3%
+    memoryRecall  cost   67 vs  146  saved  4.0 of 11.6 reusable  stale 0.00  wrong request 0.28  reuse 10.1 run 5.0 ask 0.0
+    dirListing    cost  130 vs  203  saved  3.8 of 10.9 reusable  stale 0.00  wrong request 0.17  reuse 6.5 run 8.7 ask 0.0
+
+######## WITH ASKING: reuse, run again, or ask the decision model
+training families: catalogue, status, fileRead, search; validation families (choose seed and margin): memoryRecall, dirListing
+  seed 11 margin 0: validation cost 86.9 (wrong 0.11)
+  seed 11 margin 0.2: validation cost 87.1 (wrong 0.11)
+  seed 11 margin 0.5: validation cost 87.8 (wrong 0.10)
+  seed 11 margin 1: validation cost 95.4 (wrong 0.08)
+  seed 11 margin 2: validation cost 149.3 (wrong 0.01)
+  seed 12 margin 0: validation cost 91.4 (wrong 0.10)
+  seed 12 margin 0.2: validation cost 95.2 (wrong 0.08)
+  seed 12 margin 0.5: validation cost 100.3 (wrong 0.07)
+  seed 12 margin 1: validation cost 120.5 (wrong 0.05)
+  seed 12 margin 2: validation cost 146.7 (wrong 0.02)
+  seed 13 margin 0: validation cost 85.8 (wrong 0.11)
+  seed 13 margin 0.2: validation cost 86.5 (wrong 0.11)
+  seed 13 margin 0.5: validation cost 89.9 (wrong 0.09)
+  seed 13 margin 1: validation cost 94.5 (wrong 0.08)
+  seed 13 margin 2: validation cost 117.1 (wrong 0.05)
+  seed 14 margin 0: validation cost 83.9 (wrong 0.15)
+  seed 14 margin 0.2: validation cost 84.0 (wrong 0.15)
+  seed 14 margin 0.5: validation cost 84.3 (wrong 0.15)
+  seed 14 margin 1: validation cost 84.4 (wrong 0.15)
+  seed 14 margin 2: validation cost 124.9 (wrong 0.02)
+chosen: seed 14, margin 0, validation cost 83.9
+
+== TRAIN families (the network was fitted on these): catalogue, status, fileRead, search
+always run again         cost  227.3 (always-run  227.3)  drafts saved  0.00  missed  3.61  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 10%
+always reuse             cost  457.8 (always-run  227.3)  drafts saved  3.61  missed  0.00  wrong: stale 4.45 request 2.84  of 15.1 points: reuse 90% run 10% ask 0% kernel 10%
+identical-call rule      cost  350.9 (always-run  227.3)  drafts saved  0.00  missed  3.61  wrong: stale 2.20 request 0.00  of 15.1 points: reuse 32% run 68% ask 0% kernel 10%
+freshness (age<=12)      cost  210.8 (always-run  227.3)  drafts saved  1.76  missed  1.85  wrong: stale 0.13 request 0.41  of 15.1 points: reuse 26% run 74% ask 0% kernel 10%
+always ask               cost  196.7 (always-run  224.5)  drafts saved  3.23  missed  0.28  wrong: stale 0.36 request 0.23  of 14.9 points: reuse 0% run 10% ask 90% kernel 10%
+oracle (ceiling)         cost  146.0 (always-run  227.3)  drafts saved  3.61  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 42% run 58% ask 0% kernel 10%
+THE REUSE NETWORK        cost  182.7 (always-run  225.5)  drafts saved  3.28  missed  0.28  wrong: stale 0.18 request 0.23  of 15.0 points: reuse 0% run 42% ask 58% kernel 10%
+    catalogue     cost   81 vs  208  saved  6.9 of 12.5 reusable  stale 0.00  wrong request 0.12  reuse 0.0 run 6.0 ask 9.0
+    status        cost  224 vs  209  saved  0.8 of  1.6 reusable  stale 0.55  wrong request 0.02  reuse 0.0 run 7.3 ask 7.6
+    fileRead      cost  112 vs  170  saved  3.8 of  8.3 reusable  stale 0.18  wrong request 0.08  reuse 0.0 run 7.5 ask 7.6
+    search        cost  313 vs  316  saved  1.6 of  2.5 reusable  stale 0.00  wrong request 0.71  reuse 0.0 run 4.6 ask 10.3
+
+== VALIDATION families (chose seed and margin on these: optimistic): memoryRecall, dirListing
+always run again         cost  174.4 (always-run  174.4)  drafts saved  0.00  missed  5.64  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 3%
+always reuse             cost  213.8 (always-run  174.4)  drafts saved  5.64  missed  0.00  wrong: stale 2.96 request 0.42  of 15.1 points: reuse 97% run 3% ask 0% kernel 3%
+identical-call rule      cost  252.3 (always-run  174.4)  drafts saved  0.00  missed  5.64  wrong: stale 1.39 request 0.00  of 15.1 points: reuse 46% run 54% ask 0% kernel 3%
+freshness (age<=12)      cost  154.2 (always-run  174.4)  drafts saved  1.02  missed  4.62  wrong: stale 0.00 request 0.06  of 15.1 points: reuse 17% run 83% ask 0% kernel 3%
+always ask               cost   98.6 (always-run  172.5)  drafts saved  5.10  missed  0.44  wrong: stale 0.26 request 0.04  of 15.1 points: reuse 0% run 3% ask 97% kernel 3%
+oracle (ceiling)         cost   53.1 (always-run  174.4)  drafts saved  5.64  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 74% run 26% ask 0% kernel 3%
+THE REUSE NETWORK        cost   84.0 (always-run  172.4)  drafts saved  5.11  missed  0.44  wrong: stale 0.13 request 0.03  of 15.1 points: reuse 0% run 50% ask 50% kernel 3%
+    memoryRecall  cost   66 vs  145  saved  4.4 of 11.7 reusable  stale 0.08  wrong request 0.04  reuse 0.0 run 9.0 ask 6.1
+    dirListing    cost  102 vs  199  saved  5.8 of 10.7 reusable  stale 0.17  wrong request 0.03  reuse 0.0 run 6.1 ask 8.9

@@ -1,0 +1,121 @@
+
+######## JUDGEMENT ONLY: reuse or run again (the decision model cannot be asked)
+
+== TRAIN families (the network was fitted on these): catalogue, status, fileRead, search, ticker, configFile
+always run again         cost  208.9 (always-run  208.9)  drafts saved  0.00  missed  3.39  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 8%
+always reuse             cost  481.3 (always-run  208.9)  drafts saved  3.39  missed  0.00  wrong: stale 5.68 request 2.05  of 15.1 points: reuse 92% run 8% ask 0% kernel 8%
+identical-call rule      cost  371.2 (always-run  208.9)  drafts saved  0.00  missed  3.39  wrong: stale 2.83 request 0.00  of 15.1 points: reuse 37% run 63% ask 0% kernel 8%
+freshness (age<=8)       cost  201.8 (always-run  208.9)  drafts saved  1.26  missed  2.13  wrong: stale 0.19 request 0.28  of 15.1 points: reuse 20% run 80% ask 0% kernel 8%
+oracle (ceiling)         cost  133.7 (always-run  208.9)  drafts saved  3.39  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 41% run 59% ask 0% kernel 8%
+THE REUSE NETWORK        cost  208.9 (always-run  208.9)  drafts saved  0.00  missed  3.39  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 8%
+    catalogue     cost  210 vs  210  saved  0.0 of 12.5 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.0 ask 0.0
+    status        cost  208 vs  208  saved  0.0 of  1.6 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    fileRead      cost  173 vs  173  saved  0.0 of  8.5 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.3 ask 0.0
+    search        cost  319 vs  319  saved  0.0 of  2.5 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.0 ask 0.0
+    ticker        cost  176 vs  176  saved  0.0 of  2.7 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.0 ask 0.0
+    configFile    cost  168 vs  168  saved  0.0 of  9.4 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.3 ask 0.0
+
+== VALIDATION families (chose seed and margin on these: optimistic): memoryRecall, dirListing, clock, docFetch
+always run again         cost  216.6 (always-run  216.6)  drafts saved  0.00  missed  4.30  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 4%
+always reuse             cost  423.1 (always-run  216.6)  drafts saved  4.30  missed  0.00  wrong: stale 5.77 request 1.02  of 15.1 points: reuse 96% run 4% ask 0% kernel 4%
+identical-call rule      cost  372.0 (always-run  216.6)  drafts saved  0.00  missed  4.30  wrong: stale 2.75 request 0.00  of 15.1 points: reuse 41% run 59% ask 0% kernel 4%
+freshness (age<=8)       cost  215.7 (always-run  216.6)  drafts saved  0.85  missed  3.45  wrong: stale 0.30 request 0.23  of 15.1 points: reuse 16% run 84% ask 0% kernel 4%
+oracle (ceiling)         cost  109.3 (always-run  216.6)  drafts saved  4.30  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 51% run 49% ask 0% kernel 4%
+THE REUSE NETWORK        cost  216.6 (always-run  216.6)  drafts saved  0.00  missed  4.30  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 4%
+    memoryRecall  cost  146 vs  146  saved  0.0 of 11.6 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.1 ask 0.0
+    dirListing    cost  203 vs  203  saved  0.0 of 10.9 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.2 ask 0.0
+    clock         cost  162 vs  162  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.1 ask 0.0
+    docFetch      cost  355 vs  355  saved  0.0 of  8.4 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.1 ask 0.0
+
+== TEST families (frozen, run once): sendMessage, sensor, releaseNotes, tmpList, shellStatus
+always run again         cost  251.8 (always-run  251.8)  drafts saved  0.00  missed  3.22  wrong: stale 0.00 request 0.00  of 15.0 points: reuse 0% run 100% ask 0% kernel 23%
+always reuse             cost  455.2 (always-run  251.8)  drafts saved  3.22  missed  0.00  wrong: stale 5.98 request 0.72  of 15.0 points: reuse 77% run 23% ask 0% kernel 23%
+identical-call rule      cost  378.4 (always-run  251.8)  drafts saved  0.00  missed  3.22  wrong: stale 2.37 request 0.00  of 15.0 points: reuse 27% run 73% ask 0% kernel 23%
+freshness (age<=8)       cost  220.9 (always-run  251.8)  drafts saved  1.65  missed  1.57  wrong: stale 0.22 request 0.25  of 15.0 points: reuse 20% run 80% ask 0% kernel 23%
+oracle (ceiling)         cost  161.8 (always-run  251.8)  drafts saved  3.22  missed  0.00  wrong: stale 0.00 request 0.00  of 15.0 points: reuse 33% run 67% ask 0% kernel 23%
+THE REUSE NETWORK        cost  251.8 (always-run  251.8)  drafts saved  0.00  missed  3.22  wrong: stale 0.00 request 0.00  of 15.0 points: reuse 0% run 100% ask 0% kernel 23%
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  261 vs  261  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.3 ask 0.0
+    releaseNotes  cost  337 vs  337  saved  0.0 of 13.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.0 ask 0.0
+    tmpList       cost  202 vs  202  saved  0.0 of  4.8 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.1 ask 0.0
+    shellStatus   cost  269 vs  269  saved  0.0 of  6.8 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.0 ask 0.0
+  per family, freshness rule:
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  283 vs  261  saved  0.0 of  0.0 reusable  stale 0.39  wrong request 0.00  reuse 0.4 run 14.9 ask 0.0
+    releaseNotes  cost  134 vs  337  saved  8.0 of 13.0 reusable  stale 0.00  wrong request 1.24  reuse 13.1 run 1.9 ask 0.0
+    tmpList       cost  201 vs  202  saved  0.1 of  4.8 reusable  stale 0.00  wrong request 0.00  reuse 0.2 run 14.8 ask 0.0
+    shellStatus   cost  296 vs  269  saved  0.1 of  6.8 reusable  stale 0.71  wrong request 0.02  reuse 1.2 run 13.7 ask 0.0
+  per family, oracle:
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  261 vs  261  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.3 ask 0.0
+    releaseNotes  cost   63 vs  337  saved  9.1 of 13.0 reusable  stale 0.00  wrong request 0.00  reuse 13.0 run 2.0 ask 0.0
+    tmpList       cost  143 vs  202  saved  2.9 of  4.8 reusable  stale 0.00  wrong request 0.00  reuse 4.8 run 10.3 ask 0.0
+    shellStatus   cost  152 vs  269  saved  4.1 of  6.8 reusable  stale 0.00  wrong request 0.00  reuse 6.8 run 8.1 ask 0.0
+
+  sensitivity to the price of a wrong reuse (the network is NOT retrained), test families:
+    wrong reuse = 30: network 251.8  freshness 206.7  always run 251.8
+    wrong reuse = 60: network 251.8  freshness 220.9  always run 251.8
+    wrong reuse = 120: network 251.8  freshness 249.2  always run 251.8
+    wrong reuse = 240: network 251.8  freshness 305.8  always run 251.8
+
+######## WITH ASKING: reuse, run again, or ask the decision model
+
+== TRAIN families (the network was fitted on these): catalogue, status, fileRead, search, ticker, configFile
+always run again         cost  208.9 (always-run  208.9)  drafts saved  0.00  missed  3.39  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 8%
+always reuse             cost  481.3 (always-run  208.9)  drafts saved  3.39  missed  0.00  wrong: stale 5.68 request 2.05  of 15.1 points: reuse 92% run 8% ask 0% kernel 8%
+identical-call rule      cost  371.2 (always-run  208.9)  drafts saved  0.00  missed  3.39  wrong: stale 2.83 request 0.00  of 15.1 points: reuse 37% run 63% ask 0% kernel 8%
+freshness (age<=8)       cost  201.8 (always-run  208.9)  drafts saved  1.26  missed  2.13  wrong: stale 0.19 request 0.28  of 15.1 points: reuse 20% run 80% ask 0% kernel 8%
+always ask               cost  187.4 (always-run  207.4)  drafts saved  3.06  missed  0.27  wrong: stale 0.44 request 0.17  of 15.0 points: reuse 0% run 8% ask 92% kernel 8%
+oracle (ceiling)         cost  133.7 (always-run  208.9)  drafts saved  3.39  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 41% run 59% ask 0% kernel 8%
+THE REUSE NETWORK        cost  168.4 (always-run  208.2)  drafts saved  3.11  missed  0.27  wrong: stale 0.22 request 0.16  of 15.1 points: reuse 0% run 46% ask 54% kernel 8%
+    catalogue     cost   81 vs  208  saved  6.9 of 12.5 reusable  stale 0.00  wrong request 0.12  reuse 0.0 run 6.0 ask 9.0
+    status        cost  224 vs  209  saved  0.8 of  1.6 reusable  stale 0.55  wrong request 0.02  reuse 0.0 run 7.3 ask 7.6
+    fileRead      cost  110 vs  171  saved  3.9 of  8.3 reusable  stale 0.15  wrong request 0.07  reuse 0.0 run 8.1 ask 7.0
+    search        cost  313 vs  316  saved  1.6 of  2.5 reusable  stale 0.00  wrong request 0.71  reuse 0.0 run 4.6 ask 10.3
+    ticker        cost  181 vs  177  saved  1.3 of  2.7 reusable  stale 0.46  wrong request 0.03  reuse 0.0 run 7.5 ask 7.5
+    configFile    cost  101 vs  169  saved  4.2 of  9.4 reusable  stale 0.17  wrong request 0.04  reuse 0.0 run 8.2 ask 7.1
+
+== VALIDATION families (chose seed and margin on these: optimistic): memoryRecall, dirListing, clock, docFetch
+always run again         cost  216.6 (always-run  216.6)  drafts saved  0.00  missed  4.30  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 0% run 100% ask 0% kernel 4%
+always reuse             cost  423.1 (always-run  216.6)  drafts saved  4.30  missed  0.00  wrong: stale 5.77 request 1.02  of 15.1 points: reuse 96% run 4% ask 0% kernel 4%
+identical-call rule      cost  372.0 (always-run  216.6)  drafts saved  0.00  missed  4.30  wrong: stale 2.75 request 0.00  of 15.1 points: reuse 41% run 59% ask 0% kernel 4%
+freshness (age<=8)       cost  215.7 (always-run  216.6)  drafts saved  0.85  missed  3.45  wrong: stale 0.30 request 0.23  of 15.1 points: reuse 16% run 84% ask 0% kernel 4%
+always ask               cost  164.8 (always-run  215.4)  drafts saved  3.93  missed  0.35  wrong: stale 0.48 request 0.08  of 15.1 points: reuse 0% run 4% ask 96% kernel 4%
+oracle (ceiling)         cost  109.3 (always-run  216.6)  drafts saved  4.30  missed  0.00  wrong: stale 0.00 request 0.00  of 15.1 points: reuse 51% run 49% ask 0% kernel 4%
+THE REUSE NETWORK        cost  149.0 (always-run  214.9)  drafts saved  3.83  missed  0.45  wrong: stale 0.23 request 0.08  of 15.1 points: reuse 0% run 47% ask 53% kernel 4%
+    memoryRecall  cost   67 vs  145  saved  4.3 of 11.7 reusable  stale 0.06  wrong request 0.03  reuse 0.0 run 9.2 ask 5.8
+    dirListing    cost  104 vs  200  saved  5.5 of 10.7 reusable  stale 0.11  wrong request 0.03  reuse 0.0 run 7.2 ask 7.9
+    clock         cost  197 vs  161  saved  0.0 of  0.0 reusable  stale 0.62  wrong request 0.00  reuse 0.0 run 7.6 ask 7.5
+    docFetch      cost  228 vs  352  saved  5.5 of  8.4 reusable  stale 0.13  wrong request 0.25  reuse 0.0 run 4.4 ask 10.5
+
+== TEST families (frozen, run once): sendMessage, sensor, releaseNotes, tmpList, shellStatus
+always run again         cost  251.8 (always-run  251.8)  drafts saved  0.00  missed  3.22  wrong: stale 0.00 request 0.00  of 15.0 points: reuse 0% run 100% ask 0% kernel 23%
+always reuse             cost  455.2 (always-run  251.8)  drafts saved  3.22  missed  0.00  wrong: stale 5.98 request 0.72  of 15.0 points: reuse 77% run 23% ask 0% kernel 23%
+identical-call rule      cost  378.4 (always-run  251.8)  drafts saved  0.00  missed  3.22  wrong: stale 2.37 request 0.00  of 15.0 points: reuse 27% run 73% ask 0% kernel 23%
+freshness (age<=8)       cost  220.9 (always-run  251.8)  drafts saved  1.65  missed  1.57  wrong: stale 0.22 request 0.25  of 15.0 points: reuse 20% run 80% ask 0% kernel 23%
+always ask               cost  207.6 (always-run  248.7)  drafts saved  2.91  missed  0.24  wrong: stale 0.47 request 0.05  of 14.9 points: reuse 0% run 23% ask 77% kernel 23%
+oracle (ceiling)         cost  161.8 (always-run  251.8)  drafts saved  3.22  missed  0.00  wrong: stale 0.00 request 0.00  of 15.0 points: reuse 33% run 67% ask 0% kernel 23%
+THE REUSE NETWORK        cost  197.1 (always-run  249.1)  drafts saved  2.91  missed  0.25  wrong: stale 0.24 request 0.06  of 15.0 points: reuse 0% run 53% ask 47% kernel 23%
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  298 vs  259  saved  0.0 of  0.0 reusable  stale 0.57  wrong request 0.13  reuse 0.0 run 6.1 ask 9.1
+    releaseNotes  cost  128 vs  332  saved  8.3 of 12.9 reusable  stale 0.00  wrong request 0.10  reuse 0.0 run 4.4 ask 10.4
+    tmpList       cost  171 vs  199  saved  2.6 of  4.8 reusable  stale 0.32  wrong request 0.04  reuse 0.0 run 7.8 ask 7.3
+    shellStatus   cost  199 vs  266  saved  3.7 of  6.7 reusable  stale 0.31  wrong request 0.03  reuse 0.0 run 6.1 ask 8.8
+  per family, freshness rule:
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  283 vs  261  saved  0.0 of  0.0 reusable  stale 0.39  wrong request 0.00  reuse 0.4 run 14.9 ask 0.0
+    releaseNotes  cost  134 vs  337  saved  8.0 of 13.0 reusable  stale 0.00  wrong request 1.24  reuse 13.1 run 1.9 ask 0.0
+    tmpList       cost  201 vs  202  saved  0.1 of  4.8 reusable  stale 0.00  wrong request 0.00  reuse 0.2 run 14.8 ask 0.0
+    shellStatus   cost  296 vs  269  saved  0.1 of  6.8 reusable  stale 0.71  wrong request 0.02  reuse 1.2 run 13.7 ask 0.0
+  per family, oracle:
+    sendMessage   cost  190 vs  190  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 14.9 ask 0.0
+    sensor        cost  261 vs  261  saved  0.0 of  0.0 reusable  stale 0.00  wrong request 0.00  reuse 0.0 run 15.3 ask 0.0
+    releaseNotes  cost   63 vs  337  saved  9.1 of 13.0 reusable  stale 0.00  wrong request 0.00  reuse 13.0 run 2.0 ask 0.0
+    tmpList       cost  143 vs  202  saved  2.9 of  4.8 reusable  stale 0.00  wrong request 0.00  reuse 4.8 run 10.3 ask 0.0
+    shellStatus   cost  152 vs  269  saved  4.1 of  6.8 reusable  stale 0.00  wrong request 0.00  reuse 6.8 run 8.1 ask 0.0
+
+  sensitivity to the price of a wrong reuse (the network is NOT retrained), test families:
+    wrong reuse = 30: network 188.1  freshness 206.7  always run 251.8
+    wrong reuse = 60: network 197.1  freshness 220.9  always run 251.8
+    wrong reuse = 120: network 215.1  freshness 249.2  always run 251.8
+    wrong reuse = 240: network 251.1  freshness 305.8  always run 251.8

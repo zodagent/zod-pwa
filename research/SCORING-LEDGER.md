@@ -20,6 +20,7 @@ changed to accommodate an observed failure without a new row here and a rerun of
 | v0 | before the frozen run | the first mechanism score. The exact prices were not recorded and its runs were not kept. Known flaws (from the sub-session's report): losing a message cheaper than waiting; "mark all read" cleared the clutter score; a healthy run cut short priced too low |
 | v1 | before the first frozen run (2026-12-25) | prices corrected for the three flaws (rows below). Baseline 1 was trained and judged here. Its gate proof had only the "ask when unsafe" obligation, so it learned to ask about everything |
 | v2 | 2026-12-25 09:57 onward | the proof obligations gained their opposite ("allow when a call clearly looks fine"); prices unchanged. Baseline 2 was trained and judged here. Effect: the gate stopped asking about everything (gate cost 120 to 78), at the cost of the proofs no longer completing (11 of 14 to 0 of 14) |
+| v3 | 2026-12-25 | new, separate decision (reuse): its prices are added below; earlier prices and the frozen baselines are untouched. Chosen by the author of the code in this session, **not reviewed by a person** |
 
 ## Consequence accounting as of the freeze (`mechanism.js`, `gate.js`)
 
@@ -47,3 +48,12 @@ The numbers family (waits, timeouts, how much to keep and read) is priced in `kn
 
 Every "simulator" row. The first real notes (see Settings > Decision notes) record only agent cycles and plan reuse; the queue, the bell, the gate and the numbers have no real notes yet,
 so none of these prices has been checked against real use.
+
+## Reuse decision (v3, simulator only; see `REUSE.md`)
+
+| event | consequence | measurement | source | value | chosen by | verified by |
+|---|---|---|---|---|---|---|
+| the chat model drafts a tool call's arguments | delay | one draft not already read by the decision model | simulator (a real run showed 17 to 30 s) | 20 | author, unreviewed | the one real run |
+| the decision model is asked | delay | one ask, answering right 92% of the time | simulator | 1.5 | author, unreviewed | nothing |
+| a tool runs | delay | the family's own run time | simulator | 0.2 to 8 | author, unreviewed | nothing |
+| an earlier result is reused when it no longer answers (stale, or a different request) | wrong answer or redo | one wrong reuse | simulator | 60 | author, unreviewed | nothing; sensitivity at 30, 60, 120, 240 in the reports |

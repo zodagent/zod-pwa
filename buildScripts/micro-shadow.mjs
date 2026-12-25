@@ -53,6 +53,11 @@ const v = c.interventions
 console.log(
   `model in charge: ended ${v.ended} runs; handed ${v.handed} steps to the chat model (next cycle known for ${v.handedNext}, the following step worked ${v.handedWorked} times)`,
 )
+const u = c.reuse
+if (u?.n)
+  console.log(
+    `reuse (shadow, before the chat model drafts a call that ran earlier): ${u.n} calls; would reuse ${u.reuse.n}, run again ${u.run.n}, ask ${u.ask.n}. Of the calls that really ran again and can be compared: reuse-answers ${u.reuse.same} of ${u.reuse.checked} gave the same result (${u.reuseWouldBeWrong} would have been wrong), run-answers ${u.run.same} of ${u.run.checked}, ask-answers ${u.ask.same} of ${u.ask.checked}`,
+  )
 console.log(`not recorded yet, so not in this report: ${c.notRecorded.join('; ')}`)
 console.log(
   '\nThe network was trained in simulation and reads a mapped version of the real state: a mismatch here is information, not yet a fault.',

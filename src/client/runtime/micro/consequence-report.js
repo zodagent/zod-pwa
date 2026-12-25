@@ -36,6 +36,34 @@ function interventions(shadow, cycles) {
   return out
 }
 
+/**
+ * The reuse shadow (notes with `ru`): how often the small network would have reused the earlier result, run again or asked, and, for the calls the NEXT cycle shows really ran,
+ * whether they returned the same thing (`rv` 1) or something else (0). `reuseWouldBeWrong` is a reuse answer where the real call then returned a different result.
+ */
+function reuseSection(rows) {
+  const mine = rows.filter((r) => r.k === 'cycle' && Number.isFinite(r.ru))
+  const by = [0, 0, 0].map((_, a) => mine.filter((r) => r.ru === a))
+  const checked = (list) => list.filter((r) => r.rvNext === 0 || r.rvNext === 1)
+  const sorted = rows.filter((r) => r.k === 'cycle').sort((a, b) => a.t - b.t)
+  for (const r of mine) {
+    const next = sorted.find((c) => c.t > r.t && c.step === r.step + 1 && c.t - r.t < 300000)
+    r.rvNext = next && Number.isFinite(next.rv) ? next.rv : -1
+  }
+  const counts = by.map((l) => ({
+    n: l.length,
+    checked: checked(l).length,
+    same: checked(l).filter((r) => r.rvNext === 1).length,
+  }))
+  return {
+    n: mine.length,
+    reuse: counts[0],
+    run: counts[1],
+    ask: counts[2],
+    reuseWouldBeWrong: counts[0].checked - counts[0].same,
+    note: 'only the simulator has shown this network to be useful, and only with asking; nothing here acts on it',
+  }
+}
+
 /** @param {any[]} rows the notes (traces/rows.json) */
 export function consequenceReport(rows) {
   const cycles = rows.filter((r) => r.k === 'cycle').sort((a, b) => a.t - b.t)
@@ -62,6 +90,7 @@ export function consequenceReport(rows) {
       atLeast025: share(margins.filter((m) => m >= 0.25).length, margins.length),
     },
     interventions: interventions(shadow, cycles),
+    reuse: reuseSection(rows),
     notRecorded: [
       'API cost of a step',
       'work left unfinished when a run ended',

@@ -50,7 +50,7 @@ test('a saved plan is reused at 80% and above, as before, and not below', () => 
 
 test('the manifest names what each kind reads and may answer, and the learned network is never in charge', () => {
   const { policy } = host()
-  expect(Object.keys(KINDS)).toEqual(['stuck', 'planReuse', 'step'])
+  expect(Object.keys(KINDS)).toEqual(['stuck', 'planReuse', 'step', 'reuse'])
   expect(KINDS.step.slots).toHaveLength(12)
   expect(KINDS.step.answers).toContain('defer')
   expect(() => policy.decide('step', { f: [] })).toThrow('no rule in charge') // the step decision belongs to the decision model; the network only watches

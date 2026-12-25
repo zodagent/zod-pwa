@@ -5,6 +5,9 @@
 // Version 1: six of the twelve were stand-ins or zero (see research/OBSERVATION-AUDIT.md).
 // Version 2: the provider's slow-downs, the provider's own request times and a plan's finished parts are now real signals; the decision model's "done" estimate is kept BESIDE the
 // vitals (in the note), never fed to the network as if it were evidence, because that would make the network echo the judgement it is meant to help replace.
+import { riskOf } from './agent-tools.js'
+import { fromOutside } from './decide.js'
+
 const clip = (x) => Math.max(0, Math.min(1, x))
 const round = (x) => Math.round(x * 1000) / 1000
 
@@ -111,4 +114,48 @@ export function noteExtras(run, now = Date.now()) {
     lim: recentLimits(run, now),
     lat: lastModelMs(run),
   }
+}
+
+// ---- the reuse decision (shadow): what is known BEFORE the chat model drafts a tool call's arguments --------------------------------------------------
+// Read from the run's history lines ("name args -> ok|failed: result", arguments clipped to 80 and the result to 100 characters, so equality is approximate: arguments of 80
+// characters or more are treated as not comparable). The slots are micro/reuse-infer.js REUSE_SLOTS, in order. The simulator's meaning is in micro/reuse-world.js.
+export const REUSE_MAPPING_VERSION = 1
+const LINE = /^(\S+) (.*) -> (ok|failed): ([\s\S]*)$/
+const ARGS_CLIP = 80
+const parse = (gist) => {
+  const m = LINE.exec(String(gist))
+  return m && { name: m[1], args: m[2], ok: m[3] === 'ok', result: m[4] }
+}
+
+/** The thirteen reuse numbers for a tool call the decision model has chosen (`d`: its name and the arguments it already read, if any); null when this tool has not run before. */
+export function reuseState(history, d) {
+  const calls = history.map((h) => parse(h.gist))
+  const mine = calls.map((c, i) => (c && c.name === d.name ? i : -1)).filter((i) => i >= 0)
+  if (!mine.length) return null
+  const at = mine.at(-1)
+  const last = calls[at]
+  const after = calls.slice(at + 1).filter(Boolean)
+  const own = mine.map((i) => calls[i])
+  let changed = 0
+  for (let i = 1; i < own.length; i++)
+    if (own[i].args === own[i - 1].args && own[i].result !== own[i - 1].result) changed++
+  const repeats = own.filter((c, i) => own.slice(0, i).some((e) => e.args === c.args)).length
+  const text = d.args && !d.missing?.length ? JSON.stringify(d.args) : ''
+  const known = text && text.length < ARGS_CLIP - 1 && last.args.length < ARGS_CLIP - 1
+  const safe = riskOf(d.name, d.args || {}) === 'safe'
+  return [
+    1,
+    clip((history.length - 1 - at) / 10),
+    clip(after.filter((c) => riskOf(c.name) !== 'safe').length / 3),
+    clip(changed / 2),
+    clip(own.length / 4),
+    safe ? 1 : 0,
+    fromOutside(d.name) ? 1 : 0,
+    known ? 1 : 0,
+    known && text === last.args ? 1 : 0,
+    known && text !== last.args ? 1 : 0,
+    last.ok ? 1 : 0,
+    clip(last.result.length / 300),
+    clip(own.length > 1 ? repeats / (own.length - 1) : 0),
+  ].map(round)
 }

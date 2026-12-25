@@ -62,4 +62,5 @@ So the shadow can say little about "skip the question because the run is finishe
 - `OBSERVATION-AUDIT.md`: what the network is given in the app and where each input comes from (with `observation-coverage.txt`)
 - `QUEUE-BELL-AUDIT.md`: why the corrected network is worse than today's rules on the queue and bell (with each baseline's `mechanism-breakdown.txt`)
 - `EXPLOITS.md`: the three scoring exploits, what they share, and the sensitivity test
+- `REUSE.md`: the reuse decision (reuse an earlier tool result, run again, or ask), tested on held-out task families: a failed first test, a repair, and what is still unshown
 - `SCORING-LEDGER.md`: every consequence the score charges, with provenance and versions

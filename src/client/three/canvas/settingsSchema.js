@@ -312,6 +312,7 @@ export function setSchema() {
           'Needs the switch above. It can stop work that was not finished: in the lab, ending healthy runs early was an exploit it found. Off by default.',
           'modelCanEnd',
         ),
+        tg('Also let the model reuse', 'Needs the first switch. Tools that only look. Off.', 'modelCanReuse'),
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
         {
           t: 'button',

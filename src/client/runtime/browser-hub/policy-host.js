@@ -3,11 +3,23 @@
 // really happened. Only when the person turns on "Let the model run the agent" (setting modelInCharge) does it act, and then only to end a run (see cycle). Promoting a kind to the learned policy would be a decision for the scoreboard (research/), not a switch in this file.
 //
 // KINDS is the manifest: what each judgement point reads and what it may answer. A new judgement point is a new entry here and a rule, not a new code path in the caller.
+
+import { createReuse, decodeReuse, REUSE_ANSWERS, REUSE_SLOTS } from '../micro/reuse-infer.js'
+import { REUSE_PACK } from '../micro/reuse-pack.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
-import { MAPPING_VERSION, noteExtras, STEP_SLOTS, stepState } from './policy-state.js'
+import { fromOutside } from './decide.js'
+import {
+  MAPPING_VERSION,
+  noteExtras,
+  REUSE_MAPPING_VERSION,
+  reuseState,
+  STEP_SLOTS,
+  stepState,
+} from './policy-state.js'
 import { cycleRow } from './traces.js'
 
+const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 const SAME_PLAN = 0.8 // a saved plan is reused only on a clear yes from the decision model
 const STUCK_AT = 4 // the same step this many times in a row ends the loop with an answer
 const TAKE_OVER_MARGIN = 0.25 // in charge: the network ends a run only when its choice leads the next one by this much (not tuned on real runs: see research/)
@@ -17,6 +29,8 @@ export const KINDS = {
   stuck: { slots: ['sameInARow'], answers: ['go on', 'answer now'] },
   planReuse: { slots: ['sameJob'], answers: ['plan afresh', 'reuse the saved plan'] },
   step: { slots: STEP_SLOTS, answers: STEP_ACTIONS },
+  // shadow only, and no rule in charge: a note says what the small network would answer (reuse the earlier result of this tool, run it again, or ask the decision model) before the chat model drafts the call. Nothing acts on it.
+  reuse: { slots: REUSE_SLOTS, answers: REUSE_ANSWERS },
 }
 
 /** The rule that is in charge for each kind: what the code did before the host existed. */
@@ -27,6 +41,7 @@ const RULES = {
 
 /** The shadow: a number that says which weights it was (so a note can be replayed against the same ones). */
 const VERSION = Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16)
+const REUSE_VERSION = Number.parseInt(REUSE_PACK.v.slice(0, 8), 16)
 
 /** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
 function takeOver(d, r, mayEnd) {
@@ -50,6 +65,56 @@ function localLine(r, took, ms) {
       : 'took over: handed this step to the chat model'
     : 'watching: the decision model decides'
   return `System 3: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
+}
+
+/**
+ * The reuse shadow for a tool call the decision model chose: the small network's answer on what is known before drafting, written as numbers. And, for the PREVIOUS such call, whether
+ * running it again really returned the same thing (the check after the fact). Never throws, never changes the run.
+ */
+function reuseNote(run, d, row) {
+  try {
+    const p = run.reusePending
+    run.reusePending = null
+    if (p) {
+      const h = run.history.slice(p.at)
+      const g = h.find((x) => x.gist.startsWith(`${p.name} `))
+      const same = g?.gist.slice(p.name.length + 1).startsWith(`${p.args} -> `)
+      row.rv = !g ? -1 : !same ? -1 : g.gist.endsWith(p.result) ? 1 : 0 // 1: the same call gave the same result, 0: a different one, -1: no comparable call followed
+    }
+    if (d.op !== 'call') return
+    const f = reuseState(run.history, d)
+    if (!f) return
+    reuse ||= createReuse(decodeReuse(REUSE_PACK), REUSE_PACK.margin, REUSE_PACK.mask)
+    const r = reuse(f)
+    f.forEach((v, i) => {
+      row[`u${i}`] = v
+    })
+    Object.assign(row, { ru: r.answer, rawu: r.raw, mu: r.margin, vu: REUSE_VERSION, mapu: REUSE_MAPPING_VERSION })
+    const last = [...run.history].reverse().find((x) => x.gist.startsWith(`${d.name} `))
+    const m = / -> (?:ok|failed): ([\s\S]*)$/.exec(last?.gist || '')
+    run.reusePending = {
+      answer: r.answer,
+      f,
+      name: d.name,
+      at: run.history.length,
+      args: last.gist.slice(d.name.length + 1, last.gist.indexOf(' -> ')),
+      result: m?.[1] ?? '',
+    }
+  } catch (e) {
+    if (process?.env?.ZOD_DEBUG) console.error(e)
+  }
+}
+let reuse = null
+
+/** The full output of the tool's latest earlier call in this run (and the arguments it was given), from the conversation itself; null when it is not there. */
+function earlierResult(messages, name) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const call = messages[i].tool_calls?.findLast?.((c) => c.function?.name === name)
+    if (!call) continue
+    const out = messages.slice(i + 1).find((m) => m.role === 'tool' && m.tool_call_id === call.id)
+    return out && typeof out.content === 'string' ? { args: call.function.arguments || '{}', text: out.content } : null
+  }
+  return null
 }
 
 export function createPolicyHost({ traces, getSettings = () => ({}) }) {
@@ -90,6 +155,38 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
      * Notes the agent loop's cycle (what was known, what the decision model decided) and, beside it, what the network would have chosen from the same state. The network cannot
      * change the run: any failure in it is swallowed.
      */
+    /**
+     * ACTIVE, off by default (modelInCharge and modelCanReuse): the earlier result of a tool that only looks, when the small network judges it still answers. "Reuse" is taken as
+     * said; "ask" is answered here ONLY when the decision model has already read the arguments and they are identical to the earlier call's (the simulator's "ask" was a
+     * 92%-accurate verdict of the decision model: that is not what runs here). The kernel (a changing tool, a failed result, different arguments) is already in the answer.
+     * When it reuses, the earlier output goes into the conversation as this step's result and the run goes on: returns true. Otherwise null (the call is made as before).
+     */
+    reuse(run, d, step, show) {
+      const s = getSettings()
+      const p = run.reusePending
+      if (s.modelInCharge !== true || s.modelCanReuse !== true || d.op !== 'call' || !p || p.name !== d.name)
+        return null
+      if (!(p.answer === 0 || (p.answer === 2 && p.f[8] > 0.5))) return null
+      const got = earlierResult(run.messages || [], d.name)
+      if (!got) return null
+      run.reusePending = null // the call is not made: there is nothing to compare afterwards
+      traces?.record('reuse', { step: run.step ?? 0, ans: p.answer, len: got.text.length })
+      const { st, messages, history } = run
+      show(st, `Reused the earlier result of ${d.name} (the local model judged it still current)`, true, 0, {
+        local: true,
+      })
+      const id = `${(st.label || '').replace(/\W/g, '')}reuse_${step}`
+      messages.push({
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id, type: 'function', function: { name: d.name, arguments: got.args } }],
+      })
+      messages.push({ role: 'tool', tool_call_id: id, content: got.text })
+      history.push({ gist: `${d.name} ${clip(got.args, 80)} -> ok: ${clip(got.text.replace(/\s+/g, ' '), 100)}` })
+      run.last = { ok: true, text: clip(got.text, 300), outside: fromOutside(d.name) }
+      run.outputs.push(`${d.name}: ${run.last.text}`)
+      return true
+    },
     cycle(run, step, first, d, say) {
       const charge = getSettings().modelInCharge === true
       const row = traces ? cycleRow(run, step, first, d) : {}
@@ -100,6 +197,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
       } catch {} // the extras are only extras: the plain note is still kept
       // for the NEXT cycle's note: what the decision model thought of 'done' just now (null when it gave no usable number)
       run.modelDone = Number.isFinite(d.pDone) ? d.pDone : null
+      if (getSettings().traces !== false || getSettings().modelCanReuse === true) reuseNote(run, out, row)
       traces.record('cycle', row)
       return out
     },

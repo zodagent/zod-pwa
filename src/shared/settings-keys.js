@@ -48,6 +48,12 @@ export const SETTING_KEYS = {
     about:
       'With "model in charge" on, also let the model end a run it judges finished or hopeless (off: it may only hand a step to the chat model).',
   },
+  modelCanReuse: {
+    def: false,
+    type: 'bool',
+    about:
+      'With "model in charge" on, let the small model reuse the earlier result of a looking-only tool instead of asking the chat model to draft and run the call again (off: the call is always made). Experimental: only simulated so far.',
+  },
   traces: {
     def: true,
     type: 'bool',

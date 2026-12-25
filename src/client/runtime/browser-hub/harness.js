@@ -560,6 +560,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     ) // the host may end the run when the model is in charge
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
+    if (d.op === 'call' && plans.policy.reuse(run, d, step, showDecision)) return {} // the small model reused the earlier result (off unless switched on)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }
     return callStep(run, d, step)
   }
