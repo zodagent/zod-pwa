@@ -30,9 +30,10 @@ async function discover() {
 }
 
 function whenHub() {
-  return (ready ||= discover().then((b) => {
+  ready ||= discover().then((b) => {
     base = b
-  }))
+  })
+  return ready
 }
 
 const HUB_PATH = /^\/(api|flow|plugins|sdk|zwall|zwall-asset|zod-|mcp\b)/
@@ -47,6 +48,7 @@ export function installHubFetch() {
     h.set('x-zod-window', tok)
     return { ...(init || {}), headers: h }
   }
+  // @ts-expect-error the page's fetch is replaced on purpose: the hub's own paths are answered here, every other call goes on to the real fetch
   window.fetch = async (input, init) => {
     if (typeof input === 'string' && HUB_PATH.test(input)) {
       await whenHub()

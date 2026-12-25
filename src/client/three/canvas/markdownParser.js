@@ -116,7 +116,8 @@ export function updateWall(dt) {
         ),
         tg = d < 70 ? G.clamp(1 - d / 70, 0, 1) * 0.95 : 0
       seen.add(r.id)
-      const e = ATS[r.id] || (ATS[r.id] = { v: 0, r })
+      ATS[r.id] ||= { v: 0, r }
+      const e = ATS[r.id]
       e.r = r
       e.v += (tg - e.v) * (1 - Math.exp(-(tg > e.v ? 10 : 1.3) * dt))
     })
@@ -467,8 +468,8 @@ function mdBlocks0(src) {
       out.push({ t: 'table', head, rows })
       continue
     }
-    let m
-    if ((m = /^(#{1,3})\s+(.*)$/.exec(l))) {
+    let m = /^(#{1,3})\s+(.*)$/.exec(l)
+    if (m) {
       out.push({ t: 'h', lvl: m[1].length, runs: inlineMd(m[2]).map((r) => ({ ...r, k: r.k || 'b' })) })
       i++
       continue
@@ -479,7 +480,8 @@ function mdBlocks0(src) {
       continue
     }
     // a picture on a line of its own: ![alt](address)
-    if ((m = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/.exec(l))) {
+    m = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/.exec(l)
+    if (m) {
       out.push({ t: 'img', alt: m[1], url: m[2] })
       i++
       continue
@@ -520,8 +522,7 @@ export function codeSegs(line) {
   const segs = [],
     re =
       /(\/\/.*$|#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_$][\w$]*)\b|(\s+|.)/g
-  let m
-  while ((m = re.exec(line))) {
+  for (let m = re.exec(line); m; m = re.exec(line)) {
     if (m[1]) segs.push([m[1], '#7d8f78'])
     else if (m[2]) segs.push([m[2], '#a5c261'])
     else if (m[3]) segs.push([m[3], '#d19a66'])

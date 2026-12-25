@@ -168,7 +168,7 @@ export function applyEvent(list, live, e, model = '') {
  */
 export function createLive({
   base = '',
-  fetchImpl = (...a) => fetch(...a),
+  fetchImpl = (/** @type {Parameters<typeof fetch>} */ ...a) => fetch(...a),
   WebSocketImpl = typeof WebSocket === 'undefined' ? null : WebSocket,
   source = null,
 } = {}) {
@@ -255,7 +255,7 @@ export function createLive({
     updater: () => json('/api/updater/status'),
     checkUpdate: () => json('/api/updater/check', {}),
     applyUpdate: () => json('/api/updater/apply', {}),
-    todos: async () => [], // the model keeps no to-do list any more
+    todos: async (_id) => [], // the model keeps no to-do list any more
     workspace: () => json('/api/workspace'),
     browseFolders: (path) => json(`/api/workspace/browse?path=${encodeURIComponent(path || '')}`),
     terminalStop: (id) => json('/api/terminal/stop', { id }),

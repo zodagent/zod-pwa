@@ -21,6 +21,7 @@ function drawComposerBar(g, k) {
     routinesOn = (st.routines || []).filter((r) => r.on).length,
     servers = (G.CX?.servers || []).filter((v) => v.status === 'connected').length,
     // one status line of plain words: what thinks, how it works, what is on; each part opens its talk in the chat
+    /** @type {any[][]} */
     items = [
       [
         'cbm',
@@ -61,6 +62,7 @@ function drawComposerBar(g, k) {
     }
   })
   if (g.cw2 < 620) return
+  /** @type {[string, string, () => unknown][]} */
   const links = [
     ['Routines', 'clock', () => G.goPage('Routines')],
     ['Connectors', 'plug', () => G.goPage('Connectors')],

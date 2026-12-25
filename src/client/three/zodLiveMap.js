@@ -42,8 +42,10 @@ function nestChats(list) {
   const kids = {}
   const top = []
   for (const c of list) {
-    if (c.parent && c.parent !== c.id && ids.has(c.parent)) (kids[c.parent] ||= []).push(c)
-    else top.push({ ...c, parent: '' })
+    if (c.parent && c.parent !== c.id && ids.has(c.parent)) {
+      kids[c.parent] ||= []
+      kids[c.parent].push(c)
+    } else top.push({ ...c, parent: '' })
   }
   const out = []
   const seen = new Set()

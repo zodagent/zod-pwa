@@ -25,7 +25,8 @@ export function chatBlocks() {
   }
   // a long chat draws only its latest messages (every message is laid out and drawn on each frame, so the cost grew with the chat): the rest
   // is one line, "Show earlier messages", that brings 40 more at a time
-  const keep = (st.chatShow ||= {})[st.sel] || 40,
+  st.chatShow ||= {}
+  const keep = st.chatShow[st.sel] || 40,
     from = Math.max(0, msgs.length - keep)
   if (from > 0) out.push({ t: 'earlier', n: from })
   else if (msgs.length) out.push({ t: 'divider', label: 'Today' })

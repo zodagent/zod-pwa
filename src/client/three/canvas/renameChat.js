@@ -171,6 +171,7 @@ function quickMenu(x, y) {
     c = conv(st.sel),
     inChat = st.view === 'chat' && c && !c.fresh
   if (!LIVE) {
+    /** @type {{ label: string, ic: string, hint?: string, fn: () => unknown }[]} */
     const items = [
       { label: 'New session', ic: 'plus', fn: () => newChat() },
       { label: 'Search', ic: 'search', fn: () => openSearch() },
@@ -202,6 +203,7 @@ function quickMenu(x, y) {
     return
   }
   // the quick menu: few rows, one size. What the sidebar already holds (the pages, the account) is not repeated here.
+  /** @type {{ label: string, ic: string, hint?: string, fn: () => unknown }[]} */
   const items = [
     { label: 'New chat', ic: 'newchat', hint: 'Ctrl N', fn: () => newChat() },
     { label: 'Search', ic: 'search', hint: 'Ctrl K', fn: () => openSearch() },

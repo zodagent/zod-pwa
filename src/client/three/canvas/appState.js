@@ -191,7 +191,7 @@ export function navBack(fromBrowser) {
   return true
 }
 
-addEventListener('popstate', (e) => {
+addEventListener('popstate', (/** @type {PopStateEvent} */ e) => {
   if (NAV.mute) {
     NAV.mute = false
     return

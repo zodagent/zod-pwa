@@ -82,7 +82,7 @@ export async function initApiClient() {
   // hub and its port before the webview handshake), so wait for it, then poll hubInfo a few times rather than give up on
   // the first miss — a single early failure used to leave every server-backed surface (Connectors, the built-in
   // connectors, packs) empty for the whole session.
-  await new Promise((resolve) => {
+  await new Promise((/** @type {(v?: unknown) => void} */ resolve) => {
     if (window.zodDesktop?.hubInfo) return resolve()
     window.addEventListener('zod:bridge-ready', resolve, { once: true })
     setTimeout(resolve, 12000) // never block boot forever if the native bridge never comes up

@@ -1,19 +1,28 @@
 // The headline of a long run, before its details.
 
 import { st } from './appState.js'
-import { rect, text } from './drawPrimitives.js'
+import { sourcesOf } from './decisionParse.js'
+import { LABEL, SRC } from './decisionRow.js'
+import { mw, rect, text } from './drawPrimitives.js'
 import { MONO } from './renderCore.js'
 import { G } from './shared.js'
-import { toolFailed } from './toolPanel.js'
+import { fmtDur, toolFailed } from './toolPanel.js'
 
-/** After a long run, one headline before the details: what was done, in words, over a line that is green when all went well and red when something failed. Returns the height. */
+/** After a long run, one headline before the details: what was done, in words, over a line that is green when all went well and red when something failed, and under it who did what. Returns the height. */
 export function runSummary(m, X, c, w) {
   const n = m.tools.length,
     bad = m.tools.filter(toolFailed).length,
     words = `${n} steps${bad ? `, ${bad} failed` : ', all worked'}`
   text(words, X + 4, c + 10, { size: 17, weight: 500, fam: MONO, color: '#f1efe9', nb: 1 })
   rect(X, c + 24, w, 2, bad ? '#e5534b' : '#3fb97a', { opacity: 0.85 })
-  return 40
+  // who did what, each in its own hue: how many steps and how much time the decision model, the local model, the chat model and the tools took
+  let sx = X + 4
+  for (const { src, n, ms } of sourcesOf(m.tools)) {
+    const part = `${LABEL[src]} ${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
+    text(part, sx, c + 44, { size: 12, color: SRC[src], nb: 1 })
+    sx += mw(part, 12) + 24
+  }
+  return 62
 }
 
 /** How a reply stands, at the right of its header: a spinner while it works, then a small square (red when a step failed, green when all went well). */

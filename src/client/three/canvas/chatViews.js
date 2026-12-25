@@ -523,6 +523,7 @@ G.viewBlocks = {
 }
 
 /** Short messages that mean "take me there": they open the place in the chat, so the whole app can be driven by typing (anything longer goes to Zod). */
+/** @type {[RegExp, string][]} */
 const WHERE = [
   [/^(settings?|preferences|options)$/, 'settings'],
   [/^wall ?papers?$/, 'wallpaper'],

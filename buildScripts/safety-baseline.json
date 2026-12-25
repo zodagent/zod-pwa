@@ -5,9 +5,6 @@
   "timers": {},
   "observers": {},
   "lint": {
-    "lint/complexity/noExcessiveCognitiveComplexity": 112,
-    "lint/suspicious/noAssignInExpressions": 22,
-    "lint/suspicious/useIterableCallbackReturn": 11,
-    "lint/complexity/noCommaOperator": 1
+    "lint/complexity/noExcessiveCognitiveComplexity": 112
   }
 }

@@ -9,6 +9,5 @@
     "tests/**/*.{js,mjs}"
   ],
   "project": ["src/**/*.js", "buildScripts/**/*.{js,mjs}", "tests/**/*.{js,mjs}"],
-  "ignore": ["src/client/assets/vendor/**"],
-  "ignoreDependencies": ["three"]
+  "ignore": ["src/client/assets/vendor/**"]
 }

@@ -86,6 +86,7 @@ function agoMin(a) {
 const agoOf = (c) => (c.ts ? ago(c.ts) : c.ago || ''),
   isRt = (c) => (LIVE ? c.kind === 'schedule' : c.g === 0)
 
+/** @type {{ q: string, hits: any[], t: ReturnType<typeof setTimeout> | 0 }} */
 const QH = { q: '', hits: [], t: 0 }
 
 function liveHits(q) {
@@ -107,6 +108,7 @@ function liveHits(q) {
   )
 }
 
+/** The matches (a list that also carries what was asked for: words, doAct, didYouMean). @returns {any} */
 export function searchResults() {
   const q0 = st.q.trim()
   if (!q0) return null
@@ -116,14 +118,19 @@ export function searchResults() {
     ins = [],
     f = { is: [], after: null, over: null, limit: 0 }
   toks.forEach((t) => {
-    let m
-    if ((m = /^in:(\w+)$/i.exec(t))) ins.push(m[1].toLowerCase())
-    else if ((m = /^is:(\w+)$/i.exec(t))) f.is.push(m[1].toLowerCase())
-    else if ((m = /^after:(\d+)([mhd])?$/i.exec(t)))
-      f.after = +m[1] * { m: 1, h: 60, d: 1440 }[(m[2] || 'd').toLowerCase()]
+    const [inM, isM, afterM, overM, limitM] = [
+      /^in:(\w+)$/i,
+      /^is:(\w+)$/i,
+      /^after:(\d+)([mhd])?$/i,
+      /^over:(\d+)$/i,
+      /^limit:(\d+)$/i,
+    ].map((re) => re.exec(t))
+    if (inM) ins.push(inM[1].toLowerCase())
+    else if (isM) f.is.push(isM[1].toLowerCase())
+    else if (afterM) f.after = +afterM[1] * { m: 1, h: 60, d: 1440 }[(afterM[2] || 'd').toLowerCase()]
     else if (/^after:today$/i.test(t)) f.after = 1440
-    else if ((m = /^over:(\d+)$/i.exec(t))) f.over = +m[1]
-    else if ((m = /^limit:(\d+)$/i.exec(t))) f.limit = +m[1]
+    else if (overM) f.over = +overM[1]
+    else if (limitM) f.limit = +limitM[1]
     else if (!/^(before|sort|do):/i.test(t)) words.push(t.toLowerCase())
   })
   const on = (k) => (ins.length ? ins.includes(k) : st.qscope[k]),
@@ -223,6 +230,7 @@ export function searchResults() {
       })
     })
   }
+  /** @type {any} */
   let out = res
   if (f.limit) out = out.slice(0, f.limit)
   out.words = words // what was asked for, so the results can show where it matched

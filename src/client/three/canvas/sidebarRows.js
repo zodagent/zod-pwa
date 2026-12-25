@@ -78,7 +78,10 @@ export function sideLayout() {
     found.forEach((c) => {
       const f = folderOf(c)
       let slot = folders.find((x) => x.label === f.label)
-      if (!slot) folders.push((slot = { ...f, list: [] }))
+      if (!slot) {
+        slot = { ...f, list: [] }
+        folders.push(slot)
+      }
       slot.list.push(c)
     })
     let iy = y,

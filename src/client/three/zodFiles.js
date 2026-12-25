@@ -9,7 +9,7 @@ import { parseShortcuts } from '../../shared/shortcuts.js'
 const enc = (path) => path.split('/').map(encodeURIComponent).join('/')
 
 /** The files API on one server. `fetchImpl` and `base` are for tests; the window uses the defaults. */
-export function createFiles(fetchImpl = (...a) => fetch(...a), base = '') {
+export function createFiles(fetchImpl = (/** @type {Parameters<typeof fetch>} */ ...a) => fetch(...a), base = '') {
   const url = (path) => `${base}/api/files/${enc(path)}`
   return {
     /** The entries of a folder: [{ name, dir, size, mtime }] ([] when it is missing). */

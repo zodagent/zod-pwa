@@ -1,6 +1,7 @@
 // ── Keep keys and tokens out of logs ─────────────────────────────────────────────────────────────────────────────────────────
 // Everything the logger prints or keeps (the console, the ring that get_logs reads back) goes through this first, so a key that was in a
 // request, an error message or an object that was logged is shown as ••• and never written down.
+/** @type {[RegExp, string][]} */
 const PATTERNS = [
   [/\b(sk|rk|pk)-[A-Za-z0-9_-]{16,}/g, '$1-•••'], // provider keys (sk-..., sk-ant-...)
   [/\b(ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}/g, '$1_•••'],

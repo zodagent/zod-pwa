@@ -26,6 +26,8 @@ const panelName = () => (st.right ? { 2: 'Settings', 3: 'Wallpaper', 4: 'Keyboar
 
 // the window tells the object where it is, so Zod can be aware of it (zod_self)
 let reported = ''
+/** @type {ReturnType<typeof setTimeout> | 0} */
+let reportT = 0
 function reportUi() {
   if (!LIVE) return
   const state = {
@@ -37,8 +39,8 @@ function reportUi() {
   const key = JSON.stringify(state)
   if (key === reported) return
   reported = key
-  clearTimeout(reportUi.t)
-  reportUi.t = setTimeout(() => LIVE.reportUi(state).catch(() => {}), 300)
+  clearTimeout(reportT)
+  reportT = setTimeout(() => LIVE.reportUi(state).catch(() => {}), 300)
 }
 
 Object.assign(G, { applyServerChats, reportUi })

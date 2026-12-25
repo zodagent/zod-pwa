@@ -122,7 +122,7 @@ const typing = () => !!st.kb && st.kb !== 'nav'
 
 addEventListener(
   'keydown',
-  (e) => {
+  (/** @type {KeyboardEvent & { target: any }} */ e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('.zterm')) return
     const k = e.key
     if (k === 'Tab') {

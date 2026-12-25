@@ -182,7 +182,9 @@ export function drawMd(src, X, c0, width, fam, caret) {
           const hh = Math.max(...cells.map((ls) => ls.length)) * 19 + 14
           if (ri === 0) rect(X, top, width, hh, '#242322')
           cells.forEach((ls, ci) => {
-            ls.forEach((l, k) => G.paraLine(l, X + xs[ci] + pad, top + 16 + k * 19, size, fam))
+            ls.forEach((l, k) => {
+              G.paraLine(l, X + xs[ci] + pad, top + 16 + k * 19, size, fam)
+            })
           })
           rect(X, top + hh, width, 1, '#3b3b39')
           top += hh

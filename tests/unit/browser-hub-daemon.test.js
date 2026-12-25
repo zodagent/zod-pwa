@@ -103,16 +103,20 @@ function world({ turns = [], paired = true, decide = null } = {}) {
           },
         ],
       })
-    if (u.pathname === '/api/daemon/connectors/connect')
-      return void (daemon.connected = body.id) || Response.json({ ok: true })
+    if (u.pathname === '/api/daemon/connectors/connect') {
+      daemon.connected = body.id
+      return Response.json({ ok: true })
+    }
     if (u.pathname === '/api/daemon/pause') return Response.json({ ok: true, paused: true })
     if (u.pathname === '/api/daemon/tasks/save') {
       daemon.saved.push(body)
       daemon.tasks[body.name] = body
       return Response.json({ ok: true })
     }
-    if (u.pathname === '/api/daemon/tasks/set')
-      return void (daemon.enabled[body.name] = body.enabled) || Response.json({ ok: true })
+    if (u.pathname === '/api/daemon/tasks/set') {
+      daemon.enabled[body.name] = body.enabled
+      return Response.json({ ok: true })
+    }
     if (u.pathname === '/api/daemon/tasks/remove')
       return void daemon.removed.push(body.name) || Response.json({ ok: true })
     if (u.pathname === '/api/daemon/tasks/run') return Response.json({ ok: true, status: 'ok', output: '3\n', ms: 12 })

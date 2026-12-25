@@ -163,7 +163,10 @@ function wrap0(str, maxW, size, fam) {
   }
   words.forEach((w) => {
     // a word wider than the line (a long link, a path) is cut into pieces that fit
-    if (meas.measureText(w).width <= maxW || maxW < 20) return put(w)
+    if (meas.measureText(w).width <= maxW || maxW < 20) {
+      put(w)
+      return
+    }
     let piece = ''
     for (const ch of w) {
       if (meas.measureText(piece + ch).width > maxW && piece) {

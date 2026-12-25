@@ -15,7 +15,8 @@ function toolsGroupLine(group, X, c, key, idp) {
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
   text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, mw(tl, 12.5) + 30, 22, key, () => {
-    ;(st.toolOpen ||= {})[key] = !open
+    st.toolOpen ||= {}
+    st.toolOpen[key] = !open
     dirty()
   })
   c += 24

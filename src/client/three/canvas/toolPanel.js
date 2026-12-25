@@ -5,13 +5,13 @@
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
-import { decisionBody, decisionHead, verbColor } from './decisionRow.js'
+import { decisionBody, decisionHead, drawBand, verbColor } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { codeSegs } from './markdownParser.js'
 import { MONO } from './renderCore.js'
 import { G, V } from './shared.js'
-import { wrap } from './uiControls.js'
+import { kvLayout } from './toolKv.js'
 import { cutColumns } from './wideText.js'
 
 export const fmtDur = (ms) => {
@@ -33,48 +33,6 @@ export const toolFailed = (r) =>
 // a call is loading only while the server is answering its chat: one left 'running' by a run that died is interrupted, never loading for ever
 const unfinished = (r) => r.status === 'running' || (!r.status && r.result == null)
 export const toolRunning = (r) => unfinished(r) && RUNNING.has(st.sel)
-
-/** An input or output as labelled rows instead of raw JSON: "key  value" pairs, nested keys joined with ›, lists joined with commas. */
-function kvPairs(v, prefix = '', out = [], depth = 0) {
-  if (v == null) return out
-  if (typeof v === 'string') {
-    const q = v.trim()
-    if ((q[0] === '{' || q[0] === '[') && depth === 0)
-      try {
-        return kvPairs(JSON.parse(q), prefix, out, depth)
-      } catch {}
-    out.push([prefix, v])
-  } else if (Array.isArray(v)) {
-    if (v.every((x) => x == null || typeof x !== 'object'))
-      out.push([prefix, v.map((x) => String(x)).join(', ') || '(empty list)'])
-    else v.forEach((x, i) => kvPairs(x, `${prefix}${prefix ? ' ' : ''}${i + 1}`, out, depth + 1))
-  } else if (typeof v === 'object') {
-    const ks = Object.keys(v)
-    if (!ks.length) out.push([prefix, '(empty)'])
-    for (const key of ks)
-      if (!(key === 'note' && depth === 0)) kvPairs(v[key], prefix ? `${prefix} › ${key}` : key, out, depth + 1) // `note` is for the model
-  } else out.push([prefix, String(v)])
-  return out
-}
-
-function kvLayout(v, w, empty, lim) {
-  const pairs = kvPairs(v)
-  if (!pairs.length) return { rows: [{ k: '', lines: [empty], dim: true }], h: 18, kw: 0 }
-  const shown = lim?.all ? pairs : pairs.slice(0, 14),
-    kw = pairs.some((q) => q[0]) ? Math.min(150, Math.max(...shown.map((q) => mw(q[0], 12.5))) + 16) : 0,
-    rows = shown.map(([k, val]) => {
-      let lines = []
-      for (const ln of String(val).split('\n')) lines = lines.concat(wrap(ln || ' ', w - kw, 13))
-      if (lines.length > 8) {
-        if (lim) lim.cut.n++
-        if (!lim?.all) lines = [...lines.slice(0, 7), `… ${lines.length - 7} more lines`]
-      }
-      return { k, lines }
-    })
-  if (pairs.length > 14 && lim) lim.cut.n++
-  if (pairs.length > shown.length) rows.push({ k: '', lines: [`+ ${pairs.length - shown.length} more`], dim: true })
-  return { rows, kw, h: rows.reduce((t, q) => t + q.lines.length * 18 + 6, 0) }
-}
 
 /** What a plan is called in the list: its first comment (the model says what it is for there), else its first line. */
 const planTitle = (code) => {
@@ -152,7 +110,8 @@ export function manyToolsLine(m, X, c, key, open) {
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
   text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, mw(tl, 12.5) + 30, 22, key, () => {
-    ;(st.toolOpen ||= {})[key] = !open
+    st.toolOpen ||= {}
+    st.toolOpen[key] = !open
     dirty()
   })
   if (V.dry) st.navItems.push({ y: c, k: 't', t: `${nT} tool calls` })
@@ -424,6 +383,7 @@ export function toolPanel(list, X, W, c, idp) {
       cy = y + RH / 2,
       id = `${idp}${i}`,
       hv = H_(id)
+    drawBand(X, y, W, RH, tv) // a decision, local or chat row has its source's faint tint
     // the mark: a spinner while it runs, then a small square, green when it worked and red when it did not
     if (bad) rect(X + 17, cy - 3.5, 7, 7, '#e5534b')
     else if (run)
@@ -500,7 +460,9 @@ export function toolPanel(list, X, W, c, idp) {
             dirty()
           })
       } else if (q.term) {
-        q.inLines.forEach((ln, k) => text(ln, bx + 14, by + 18 + k * 18, { size: 12.5, fam: MONO, color: '#8fe08a' }))
+        q.inLines.forEach((ln, k) => {
+          text(ln, bx + 14, by + 18 + k * 18, { size: 12.5, fam: MONO, color: '#8fe08a' })
+        })
         if (q.term.code != null) {
           const bad0 = Number(q.term.code) !== 0
           text(`exit ${q.term.code}`, bx + bw2 - 14, by + 18, {
@@ -511,9 +473,9 @@ export function toolPanel(list, X, W, c, idp) {
           })
         }
         const ty = by + 18 + q.inLines.length * 18 + 8
-        q.term.lines.forEach((ln, k) =>
-          text(ln, bx + 14, ty + k * 18, { size: 12.5, fam: MONO, color: outColor(ln, false) }),
-        )
+        q.term.lines.forEach((ln, k) => {
+          text(ln, bx + 14, ty + k * 18, { size: 12.5, fam: MONO, color: outColor(ln, false) })
+        })
       } else if (q.diff) {
         q.diff.forEach((d, k) => {
           const ry = by + 8 + k * 18
@@ -531,7 +493,9 @@ export function toolPanel(list, X, W, c, idp) {
           })
         })
       } else if (q.cmd)
-        q.inLines.forEach((ln, k) => text(ln, bx + 14, by + 18 + k * 18, { size: 12.5, fam: MONO, color: '#8fe08a' }))
+        q.inLines.forEach((ln, k) => {
+          text(ln, bx + 14, by + 18 + k * 18, { size: 12.5, fam: MONO, color: '#8fe08a' })
+        })
       else {
         let ry = by + 22
         for (const row of q.inKv.rows) {
@@ -551,7 +515,9 @@ export function toolPanel(list, X, W, c, idp) {
           weight: 700,
           color: res.bad ? '#b98a86' : '#6f6d68',
         })
-        res.lines.forEach((ln, k) => text(ln.t, bx + 14, oy + 34 + k * 18, { size: 12.5, fam: MONO, color: ln.c }))
+        res.lines.forEach((ln, k) => {
+          text(ln.t, bx + 14, oy + 34 + k * 18, { size: 12.5, fam: MONO, color: ln.c })
+        })
       } else if (q.term) {
         /* the terminal box above already shows what it printed */
       } else if (q.outKv) {

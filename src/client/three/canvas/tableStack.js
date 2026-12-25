@@ -69,7 +69,9 @@ export function drawScrollTable(b, X, c, width, lines, fam, natural, least) {
         ga = V.GA
       if (moving) V.GA = ga * (0.2 + 0.8 * ease)
       const dx = moving && an ? an.dir * 20 * (1 - ease) : 0
-      ls.forEach((l, j) => G.paraLine(l, X + xs[k] + PAD + dx, top + 16 + j * 19, SIZE, fam))
+      ls.forEach((l, j) => {
+        G.paraLine(l, X + xs[k] + PAD + dx, top + 16 + j * 19, SIZE, fam)
+      })
       V.GA = ga
     })
     rect(X, top + hh, width, 1, '#3b3b39')

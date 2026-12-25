@@ -10,6 +10,9 @@ import { V } from './shared.js'
 import { ATS, LCUR } from './themes.js'
 import { stepVideoWall, wall } from './wallpaper.js'
 
+/** What the frame loop remembers from one frame to the next. @type {{ lc?: number, rt?: number, z?: number }} */
+const FS = {}
+
 function frame(now) {
   if (now - V.lastT < 14.5) {
     requestAnimationFrame(frame)
@@ -50,8 +53,8 @@ function frame(now) {
     const c = LCUR[i]
     lcSig += c.cx + c.cy + c.rx + c.ry
   }
-  const lcMoving = Math.abs(lcSig - frame._lc) > 0.01 || frame._lc === undefined
-  frame._lc = lcSig
+  const lcMoving = Math.abs(lcSig - FS.lc) > 0.01 || FS.lc === undefined
+  FS.lc = lcSig
   const needR =
     wasDirty ||
     lcMoving ||
@@ -68,14 +71,14 @@ function frame(now) {
     wall.parMv ||
     depthBusy() ||
     Object.keys(ATS).length > 0 ||
-    !frame._z ||
-    now - (frame._rt || 0) > 500
+    !FS.z ||
+    now - (FS.rt || 0) > 500
   if (needR) {
-    frame._rt = now
+    FS.rt = now
     V.renderer.clear()
     renderDepth(V.renderer)
-    if (!frame._z) {
-      frame._z = 1
+    if (!FS.z) {
+      FS.z = 1
       const bz = document.getElementById('zboot')
       if (bz) {
         // the one splash stays up for 4 seconds from the start of the page, then fades

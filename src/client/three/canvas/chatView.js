@@ -261,7 +261,8 @@ function flow(blocks, c) {
           tl = `${anyRun ? 'Working: ' : ''}${base}${nBad ? `  ·  ${nBad} failed` : ''}${totMs ? `  ·  ${fmtDur(totMs)}` : ''}`
         text(tl, X + 20, c, { size: 12.5, color: nBad ? '#f0a9a4' : H_(sid) ? '#d3d1cb' : '#8c8a84' })
         hit(X, c - 11, mw(tl, 12.5) + 30, 22, sid, () => {
-          ;(st.stepOpen ||= {})[skey] = !open
+          st.stepOpen ||= {}
+          st.stepOpen[skey] = !open
           dirty()
         })
         if (m.versions && m.versions.length > 1) {

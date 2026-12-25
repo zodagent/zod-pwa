@@ -166,7 +166,17 @@ function toItem(r, key, idx) {
 
 /** A list of Settings rows in one block: questions with answers under them. */
 export function rowsCard(X, c, width, rows0, key, big) {
-  const rows = rows0.map((r) => (r.set ? { ...r, set: (...a) => (r.set(...a), confirm(r, a[0])) } : r))
+  const rows = rows0.map((r) =>
+    r.set
+      ? {
+          ...r,
+          set: (...a) => {
+            r.set(...a)
+            return confirm(r, a[0])
+          },
+        }
+      : r,
+  )
   return plain(X, c, width, (x, y, w) =>
     ask(
       x,

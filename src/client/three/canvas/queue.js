@@ -8,7 +8,8 @@ export const queueOf = (s, id = s.sel) => s.queues?.[id] || []
 /** Queue a message for a chat. Returns the list it went into. */
 export function queuePush(s, msg, id = s.sel) {
   if (!s.queues) s.queues = {}
-  const q = (s.queues[id] = s.queues[id] || [])
+  s.queues[id] ||= []
+  const q = s.queues[id]
   q.push(msg)
   return q
 }

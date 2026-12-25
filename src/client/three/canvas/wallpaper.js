@@ -86,7 +86,7 @@ function blurFrom(bmp) {
     c.height = Math.max(8, Math.round((w * bmp.height) / bmp.width))
     const g = c.getContext('2d')
     g.imageSmoothingEnabled = true
-    g.imageSmoothingQuality = q
+    g.imageSmoothingQuality = /** @type {ImageSmoothingQuality} */ (q)
     g.drawImage(src, 0, 0, c.width, c.height)
     return c
   }

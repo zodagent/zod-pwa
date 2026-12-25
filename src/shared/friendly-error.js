@@ -1,4 +1,5 @@
 // What a failed run says in the chat: one calm sentence about what happened and what to do, never the provider's raw JSON or a status code.
+/** @type {[RegExp, string][]} */
 const RULES = [
   [
     /401|403|missing authentication|api key|unauthori[sz]ed|forbidden/i,

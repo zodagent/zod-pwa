@@ -257,6 +257,7 @@ function paletteFrom(cv_) {
     G = 0,
     B = 0,
     n = 0
+  /** @type {[string, number, number, number][]} */
   const near = COLOURS.map(([name, hex]) => [
       name,
       parseInt(hex.slice(1, 3), 16),
@@ -398,7 +399,8 @@ function patTex(kind) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.generateMipmaps = false
   t.minFilter = t.magFilter = THREE.LinearFilter
-  return (patTexCache[kind] = t)
+  patTexCache[kind] = t
+  return t
 }
 
 const patMesh = new THREE.Mesh(

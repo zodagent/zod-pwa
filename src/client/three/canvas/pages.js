@@ -48,7 +48,7 @@ export function appPage(view) {
   } else if (bare) {
     hy = cyp + 14
   } else {
-    text(info[0].toUpperCase(), px, hy + 4, { size: 11, weight: 700, color: '#8c8a84' })
+    text(String(info[0]).toUpperCase(), px, hy + 4, { size: 11, weight: 700, color: '#8c8a84' })
     text(info[2], px, hy + 30, { size: 24, weight: 600, color: '#f1efe9' })
     const ls = G.wrap(info[3], Math.min(cw, 700), 13.5)
     ls.forEach((l, i) => {

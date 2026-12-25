@@ -13,6 +13,7 @@ import { G, V } from './shared.js'
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const LEVEL = ['#2a2a28', '#1b4a31', '#2a7a4a', '#3dae69', '#7be0a0']
+/** @type {[string, number][]} */
 const RANGES = [
   ['3 months', 13],
   ['6 months', 26],

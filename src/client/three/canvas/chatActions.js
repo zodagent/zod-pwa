@@ -386,13 +386,14 @@ function applyServerSettings(patch) {
 
 export const serverChatIds = new Set()
 
+let liveSyncT = /** @type {ReturnType<typeof setTimeout> | 0} */ (0) // the pending retry of the settings sync
 async function liveSyncSettings(now) {
   if (!LIVE || !sync.at) return
   liveModel()
   const payload = () => serverSettings(st.settings)
   const cur = JSON.stringify(payload())
   if (cur === sync.at) return
-  clearTimeout(liveSyncSettings.t)
+  clearTimeout(liveSyncT)
   const go = async (retry = false) => {
     const before = sync.at
     sync.at = cur
@@ -409,11 +410,11 @@ async function liveSyncSettings(now) {
     } catch (_e) {
       sync.at = before // still unsaved: the next change, or the retry in a few seconds, sends it again (it used to stop saving altogether)
       if (!retry) toast('Zod could not save the setting', null, 'danger')
-      liveSyncSettings.t = setTimeout(() => go(true), 5000)
+      liveSyncT = setTimeout(() => go(true), 5000)
     }
   }
   if (now) await go()
-  else liveSyncSettings.t = setTimeout(go, 600)
+  else liveSyncT = setTimeout(go, 600)
 }
 
 export async function liveHydrate() {

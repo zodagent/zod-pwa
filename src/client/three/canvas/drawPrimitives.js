@@ -241,6 +241,14 @@ export function poly(pts, color, opacity = 1) {
   add(new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(color, opacity)))
 }
 
+/**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {string} color
+ * @param {{ r?: number, stroke?: string, sw?: number, opacity?: number }} [o]
+ */
 export function rect(x, y, w, h, color, { r = 0, stroke, sw = 1, opacity = 1 } = {}) {
   if (V.dry) return
   const x1 = snap(x + w),
@@ -308,6 +316,7 @@ export function sbar(x, y0, vh, th, frac, key) {
 
 /* the app's own fonts (Inter and JetBrains Mono, both SIL OFL, in assets/fonts): loaded once, then every piece of text is drawn again with them */
 {
+  /** @type {[string, string, FontFaceDescriptors][]} */
   const faces = [
     ['Inter', './fonts/InterVariable.woff2', { weight: '100 900' }],
     ['JetBrains Mono', './fonts/JetBrainsMono-Regular.woff2', { weight: '400' }],
@@ -377,8 +386,10 @@ export const font = (s, w, f) => `${w} ${s}px ${f}`
 
 const MWC = new Map()
 
+/** @param {string} str @param {number} size @param {number | string} [weight] @param {string} [fam] */
 export const mw = (str, size, weight = 400, fam = SANS) => mwr(trKnown(str), size, weight, fam)
 /** the width of a text exactly as it is (no translation): what the person typed, a name */
+/** @param {string} str @param {number} size @param {number | string} [weight] @param {string} [fam] */
 export const mwr = (str, size, weight = 400, fam = SANS) => {
   const k = `${size}|${weight}|${fam}|${str}`
   let v = MWC.get(k)

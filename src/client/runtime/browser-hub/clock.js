@@ -27,7 +27,7 @@ function timerWorker() {
 }
 
 export function sleep(ms) {
-  return new Promise((resolve) => {
+  return new Promise((/** @type {(v?: unknown) => void} */ resolve) => {
     let done = false
     const finish = () => {
       if (done) return

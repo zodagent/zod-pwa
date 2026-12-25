@@ -90,17 +90,10 @@ function setRow(r, x, y, w, id) {
       text(l, x, y + 49 + i * 18, { size: 12.5, color: '#8c8a84' })
     })
   if (r.t === 'toggle')
-    toggle(
-      rx - 34,
-      ry,
-      !!r.get(),
-      id,
-      () => {
-        r.set(!r.get())
-        dirty()
-      },
-      GOLD,
-    )
+    toggle(rx - 34, ry, !!r.get(), id, () => {
+      r.set(!r.get())
+      dirty()
+    })
   else if (r.t === 'seg') {
     rect(rx - cw, ry - 14, cw, 28, '#262625', { r: 7, stroke: '#454543' })
     let sx = rx - cw

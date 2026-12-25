@@ -46,7 +46,7 @@ Object.assign(G, {
   askZod: startWith, // a new chat with the message box already filled: "just ask Zod" buttons use it
 })
 
-addEventListener('keydown', (e) => {
+addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) => {
   if (e.target?.closest?.('.zterm')) return // typing in a terminal is the terminal's own
   const k = e.key,
     ctrl = e.ctrlKey || e.metaKey,

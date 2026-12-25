@@ -269,7 +269,9 @@ export function drawSide() {
           else done.push([...s])
           return done
         }, [])
-        .forEach(([a, b]) => markRect(x + 26 + mw(title.slice(0, a), 14.5), y, mw(title.slice(a, b), 14.5), 14.5))
+        .forEach(([a, b]) => {
+          markRect(x + 26 + mw(title.slice(0, a), 14.5), y, mw(title.slice(a, b), 14.5), 14.5)
+        })
       const w = text(title, x + 26, y, {
         color: dragging ? '#8c8a84' : sel ? DS.accent : hov ? '#ffffff' : '#bdbbb5',
         weight: sel ? 600 : 400,

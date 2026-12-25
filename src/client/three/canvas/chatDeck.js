@@ -72,7 +72,9 @@ function card(c, x, y, o, t) {
   text(`${pv.n} message${pv.n === 1 ? '' : 's'}`, x + 22, y + 60, { size: 12.5, color: '#8c8a84' })
   wrap(pv.text, CW - 44, 13.5)
     .slice(0, 5)
-    .forEach((l, i) => text(l, x + 22, y + 94 + i * 22, { size: 13.5, color: '#bdbbb5' }))
+    .forEach((l, i) => {
+      text(l, x + 22, y + 94 + i * 22, { size: 13.5, color: '#bdbbb5' })
+    })
   const group = new THREE.Group(),
     px = x + CW / 2,
     py = y + CH / 2
@@ -143,10 +145,10 @@ MODALS.deck = () => {
     color: '#8c8a84',
     align: 'c',
   })
-  for (const [d, ic, bx] of [
+  for (const [d, ic, bx] of /** @type {[number, string, number][]} */ ([
     [-1, 'chevL', cx - CW / 2 - 90],
     [1, 'chevR', cx + CW / 2 + 90],
-  ]) {
+  ])) {
     icon(ic, bx, cy, 22, '#f1efe9', 1.8)
     hit(bx - 24, cy - 30, 48, 60, `deckf${d}`, () => flip(d))
   }

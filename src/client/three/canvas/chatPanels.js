@@ -333,10 +333,14 @@ function menuCard(b, X, c, width) {
   let cur = null
   for (const it of items) {
     if (it.hd) {
-      groups.push({ head: it.hd }, (cur = { chips: [] }))
+      cur = { chips: [] }
+      groups.push({ head: it.hd }, cur)
       continue
     }
-    if (!cur) groups.push((cur = { chips: [] }))
+    if (!cur) {
+      cur = { chips: [] }
+      groups.push(cur)
+    }
     cur.chips.push({
       label: it.label,
       on: !!it.on,
@@ -445,6 +449,7 @@ function wallCard(_b, X, c, width) {
     const near = [1, page - 2, page - 1, page, page + 1, page + 2, more ? 0 : known].filter(
       (p, i, a) => p >= 0 && (p === 0 || (p >= 1 && p <= (more ? 9999 : known))) && a.indexOf(p) === i,
     )
+    /** @type {{ label: string, dim?: boolean, on?: boolean, fn?: () => unknown }[]} */
     const items = [{ label: '‹ Previous', dim: page <= 1, fn: () => page > 1 && goto(page - 1) }]
     let last = 0
     for (const p of near.sort((m, k) => (m || 1e9) - (k || 1e9))) {

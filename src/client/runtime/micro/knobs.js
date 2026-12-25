@@ -228,7 +228,9 @@ export function knobWorld(hidden = 16, options = {}) {
       const set = (k, v) => {
         mean[bias(shape, k)] = v
       }
-      knobStart().forEach((v, i) => set(i, v))
+      knobStart().forEach((v, i) => {
+        set(i, v)
+      })
     },
   }
 }

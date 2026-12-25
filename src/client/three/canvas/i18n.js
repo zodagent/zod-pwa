@@ -12,8 +12,9 @@ let lang = '', // the code of the language the window is in ('' for English)
   failedAt = 0
 const asked = new Set(), // labels already asked for in this language (translated or not)
   queue = new Set()
-let timer = 0,
-  flying = false
+/** @type {ReturnType<typeof setTimeout> | 0} */
+let timer = 0
+let flying = false
 
 const LETTER = /\p{L}/u
 // worth translating: a short label with letters in it; not a path, an address, a time or a number
