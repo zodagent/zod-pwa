@@ -109,22 +109,63 @@ test('with notes switched off nothing is kept, and a failing shadow never breaks
   expect(row.net).toBeUndefined() // no shadow answer, but the note is there
 })
 
-test('every step vital says where it comes from, and a vital marked absent really is always zero', () => {
+const idx = (n) => STEP_SLOTS.indexOf(n)
+const NOW = 1_700_000_000_000
+
+test('every step vital says where it comes from, and a vital that is only sometimes real is zero or the stand-in when it is not', () => {
   expect(Object.keys(STEP_SOURCES)).toEqual(STEP_SLOTS)
   expect(
     Object.values(STEP_SOURCES).every(
-      ([kind, why]) => ['direct', 'derived', 'proxy', 'absent'].includes(kind) && why.length > 10,
+      ([kind, why]) => ['direct', 'derived', 'partial', 'proxy'].includes(kind) && why.length > 10,
     ),
   ).toBe(true)
+  expect(STEP_SLOTS.filter((n) => STEP_SOURCES[n][0] === 'partial')).toEqual(['progress', 'evidence'])
   const r = rng(3)
-  const absent = STEP_SLOTS.map((n, i) => [n, i]).filter(([n]) => STEP_SOURCES[n][0] === 'absent')
-  expect(absent.map(([n]) => n)).toEqual(['limited', 'evidence'])
   for (let i = 0; i < 200; i++) {
     const gists = Array.from({ length: r.int(8) }, () => (r.chance(0.4) ? 'a -> failed: x' : `t${r.int(2)} -> ok: y`))
-    const f = stepState(
-      fakeRun(gists, r.chance(0.5) ? { ok: true, text: 'x', outside: false } : null, { depth: r.int(3) }),
-      r.int(30),
-    )
-    for (const [, idx] of absent) expect(f[idx]).toBe(0)
+    const f = stepState(fakeRun(gists, r.chance(0.5) ? { ok: true, text: 'x', outside: false } : null), r.int(30), NOW)
+    expect(f[idx('evidence')]).toBe(0) // no plan has run: not known
+    expect(f[idx('limited')]).toBe(0) // the provider said nothing
+    expect(f[idx('latency')]).toBe(0) // no provider request has finished
   }
+})
+
+test("the provider's slow-downs count for a minute, and its own request time is the latency", () => {
+  const run = (limits, times) => fakeRun(['a ok'], undefined, { st: { times, limits } })
+  const model = (ms) => ({ kind: 'model', ms })
+  const base = stepState(run([], [{ kind: 'decision', ms: 9000 }]), 1, NOW)
+  expect(base[idx('latency')]).toBe(0) // a slow DECISION is not a slow provider
+  const slow = stepState(run([NOW - 5000], [model(2500), { kind: 'decision', ms: 100 }]), 1, NOW)
+  expect(slow[idx('latency')]).toBe(0.5)
+  expect(slow[idx('limited')]).toBe(0.5) // one wait
+  expect(stepState(run([NOW - 5000, NOW - 4000], []), 1, NOW)[idx('limited')]).toBe(1) // two waits
+  expect(stepState(run([NOW - 120000], []), 1, NOW)[idx('limited')]).toBe(0) // too long ago
+})
+
+test('a plan whose parts have all finished is evidence, and its share is the progress; an unfinished plan is neither', () => {
+  const withPlan = (plan) => stepState(fakeRun(['a ok', 'b ok'], undefined, { st: { times: [], plan } }), 2, NOW)
+  const half = withPlan({ done: 1, of: 2 })
+  expect(half[idx('progress')]).toBe(0.5)
+  expect(half[idx('evidence')]).toBe(0)
+  const all = withPlan({ done: 3, of: 3 })
+  expect(all[idx('progress')]).toBe(1)
+  expect(all[idx('evidence')]).toBe(1)
+  expect(withPlan({ done: 0, of: 0 })[idx('evidence')]).toBe(0) // an empty plan proves nothing
+})
+
+test('the note keeps what the decision model thought of "done" beside the vitals, marked known or not, and the network never sees it', async () => {
+  const { traces, policy } = host()
+  const run = fakeRun(['a ok'])
+  policy.cycle(run, 1, { op: 'call' }, { op: 'call', ms: 5, pDone: 0.7 })
+  policy.cycle(run, 2, { op: 'call' }, { op: 'call', ms: 5, pDone: null })
+  policy.cycle(run, 3, { op: 'answer' }, { op: 'answer', ms: 5 })
+  const rows = await traces.rows('cycle')
+  expect(rows.map((r) => r.mdk)).toEqual([0, 1, 0]) // the first has nothing before it; the second knows 0.7; the third's predecessor gave none
+  expect(rows[1].md).toBe(0.7)
+  expect(rows[2].md).toBe(0) // not known: the flag, not this zero, says so
+  expect(rows.every((r) => r.map === MAPPING_VERSION && MAPPING_VERSION === 2)).toBe(true)
+  // the vitals the network saw do not contain it: changing the model's estimate changes nothing in them
+  const a = stepState(fakeRun(['a ok'], undefined, { modelDone: 0.1 }), 1, NOW)
+  const b = stepState(fakeRun(['a ok'], undefined, { modelDone: 0.99 }), 1, NOW)
+  expect(a).toEqual(b)
 })

@@ -22,7 +22,7 @@ completion signal (see `OBSERVATION-AUDIT.md`), not because of those notes. The 
 | 1 | one network with the decision kind as input, against one without | not started (the current network has a one-hot kind input; the control without it has not been run) |
 | 2 | a shared candidate-scoring function against fixed output slots | not started |
 | 3 | train on the old proxy, then on the consequence ledger, and compare destructive shortcuts | partly: the ledger exists and three exploits were repriced; the controlled side-by-side has not been run |
-| 4 | can the real harness provide completion evidence independent of the decision model? | **audit done, not solved** (`OBSERVATION-AUDIT.md`) |
+| 4 | can the real harness provide completion evidence independent of the decision model? | **partly**: a deterministic signal exists for planned runs only (mapping version 2); none for the rest (`OBSERVATION-AUDIT.md`) |
 | 5 | held-out families of scenarios, not just new random draws | not started; only noisier, slower and longer variants of the same worlds have been tried |
 | 6 | delayed feedback | started: the report distinguishes known from unknown outcomes; nothing trains on delayed outcomes |
 | 7 | continual learning without forgetting | not started; the queue and bell regression is an early example of what it would have to prevent |
@@ -30,7 +30,7 @@ completion signal (see `OBSERVATION-AUDIT.md`), not because of those notes. The 
 
 ## Next, in this order
 
-1. Observation: record the provider's 429/503 for the harness; use provider request times for latency; design the two evidence slots with a known mask (mapping version 2).
+1. Observation: **done** for mapping version 2 (provider slow-downs, provider request times, a plan's finished parts, the decision model's estimate kept beside the vitals). Still to do: a retrained network with a known-mask input, and completion evidence outside planned runs.
 2. Consequence records: per-decision effects and delayed outcomes, with provenance, beyond the numbers-only notes.
 3. A held-out scenario-family benchmark and a simple non-neural baseline (a linear scoring policy) beside the hand rules and the network.
 4. Only then the architecture experiments (1 and 2) and the training-method experiments.

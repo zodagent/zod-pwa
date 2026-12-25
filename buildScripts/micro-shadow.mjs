@@ -20,6 +20,10 @@ if (r.sameWeights < r.shadow)
   console.log(
     `        (${r.shadow - r.sameWeights} notes were made with other weights and cannot be replayed with these)`,
   )
+const versions = Object.keys(r.maps)
+console.log(
+  `notes by mapping version: ${versions.map((v) => `v${v}: ${r.maps[v]}`).join(', ')}${versions.length > 1 ? '  <-- DIFFERENT MAPPINGS: read the tables below with that in mind, they mix them' : ''}`,
+)
 console.log('\nthe decision model decided (across) and the network would have chosen (down):')
 console.log(`${''.padEnd(10)}${['act', 'answer', 'hand on'].map((k) => k.padStart(9)).join('')}`)
 for (const a of ['act', 'answer', 'hand on'])

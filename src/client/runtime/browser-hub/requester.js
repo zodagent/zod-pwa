@@ -12,6 +12,9 @@ const TROUBLE = /^HTTP (402|429|5\d\d)|did not start answering|Failed to fetch|N
 async function waitOut(first, again, st, retryMs, show) {
   let res = first
   for (let n = 0; (res.status === 429 || res.status === 503) && n < 4 && !st.signal.aborted; n++) {
+    st.limits ||= [] // the provider said slow down: noted for the harness (the last twenty)
+    st.limits.push(Date.now())
+    if (st.limits.length > 20) st.limits.shift()
     const told = Number(res.headers?.get?.('retry-after')) || 0
     const wait = Math.min(told > 0 ? told * 1000 : retryMs * 2 ** n, 10000)
     if (n === 0)

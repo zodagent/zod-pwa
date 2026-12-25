@@ -74,3 +74,21 @@ test('an outcome that is not known yet is counted as unknown, not as a failure o
   const r = shadowReport(rows)
   expect(r.after).toEqual({ premature: 2, known: 1, worked: 1, unknown: 1 })
 })
+
+test('notes made with different mappings are counted apart', () => {
+  const state = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, 0]))
+  const row = (t, map) => ({
+    k: 'cycle',
+    t,
+    step: 0,
+    op: 0,
+    net: 0,
+    netMargin: 1,
+    ver: 1,
+    lastOk: 1,
+    ...state,
+    ...(map ? { map } : {}),
+  })
+  const r = shadowReport([row(1, 1), row(2, 2), row(3, 2), row(4)])
+  expect(r.maps).toEqual({ 1: 2, 2: 2 }) // a note with no mapping field predates the field: mapping 1
+})

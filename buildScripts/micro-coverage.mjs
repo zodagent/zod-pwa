@@ -13,40 +13,75 @@ const calm = { done: no, more_to_do: yes, needs_person: no, can_continue: yes, s
 const pick = (choice) => ({ ...calm, next: { type: 'choice', choice, probabilities: { [choice]: 0.9 } } })
 const FINISH = { ...calm, next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.95 } } }
 
-// what the decision model picks, decision by decision, in each scenario ('zod_status', 'models_list' and 'memory_recall' work here; 'agent_result' with no such agent fails)
+// A scenario is the decision model's answers and the chat model's replies. 'zod_status', 'models_list' and 'memory_recall' work here; 'agent_result' with no such agent fails.
 const GOOD = ['zod_status', 'models_list', 'memory_recall']
-const SCENARIOS = {
-  'answers at once': [FINISH],
-  'three good steps, then answers': [pick('zod_status'), pick('models_list'), pick('memory_recall'), FINISH],
-  'a failing tool, again and again': [
-    pick('agent_result'),
-    pick('agent_result'),
-    pick('agent_result'),
-    pick('agent_result'),
-    FINISH,
+/** The decision model picks one thing per step of the run, in turn; its side questions get the answer of the step in progress. */
+const steps = (list) => {
+  let n = 0
+  return (body) => list[Math.min(body.questions?.next ? n++ : Math.max(0, n - 1), list.length - 1)]
+}
+const plain =
+  (text = 'ok') =>
+  (body) =>
+    body.tools?.length && !body.tool_choice ? '{"path":"~"}' : text
+/** A planned job: the first look plans, each part runs one tool, then the run is reported. */
+const planned = (body) => {
+  if (!body.questions.next) {
+    const keys = Object.keys(body.questions)
+    if (keys.some((k) => /^[dcptra]\d/.test(k))) return Object.fromEntries(keys.map((k) => [k, yes]))
+    return { part: { type: 'choice', choice: 'all', probabilities: { all: 1 } } }
+  }
+  const st = JSON.parse(body.state)
+  if (String(st.objective).includes('Your part:')) return st.last ? FINISH : pick('zod_status')
+  return (st.history || []).some((h) => /^part \d/.test(h.gist)) ? FINISH : pick('plan')
+}
+const PLAN = JSON.stringify({
+  parts: [
+    { task: 'check status', after: [] },
+    { task: 'list chats', after: [] },
   ],
-  'good, failing, good, answers': [pick('zod_status'), pick('agent_result'), pick('models_list'), FINISH],
-  'a long run of good steps': [...Array.from({ length: 9 }, (_, i) => pick(GOOD[i % 3])), FINISH],
+  checks: ['check status', 'list chats'],
+})
+let slowed = 0
+const SCENARIOS = {
+  'answers at once': { decide: steps([FINISH]), chat: plain() },
+  'three good steps, then answers': {
+    decide: steps([pick('zod_status'), pick('models_list'), pick('memory_recall'), FINISH]),
+    chat: plain(),
+  },
+  'a failing tool, again and again': { decide: steps([...Array(4).fill(pick('agent_result')), FINISH]), chat: plain() },
+  'good, failing, good, answers': {
+    decide: steps([pick('zod_status'), pick('agent_result'), pick('models_list'), FINISH]),
+    chat: plain(),
+  },
+  'a long run of good steps': {
+    decide: steps([...Array.from({ length: 9 }, (_, i) => pick(GOOD[i % 3])), FINISH]),
+    chat: plain(),
+  },
+  'the provider says slow down once': {
+    decide: steps([pick('agent_result'), pick('zod_status'), FINISH]),
+    chat: (body) => (body.tools?.length && !slowed++ ? new Response('busy', { status: 429 }) : '{"id":"x"}'),
+  },
+  'a planned job, parts all finish': {
+    decide: planned,
+    chat: (body) => (String(body.messages?.[0]?.content).includes('Split the job') ? PLAN : 'ok'),
+  },
 }
 
-async function play(name, script, runId) {
-  let n = 0
+async function play(name, scenario, runId) {
   const files = createFileStore(memoryAdapter())
   const hub = createBrowserHub({
     files,
     retryMs: 1,
     fetchImpl: async (url, init = {}) => {
       const u = String(url)
-      if (u.endsWith('/decisions')) {
-        // the script moves on only when the harness asks for its next step; its side questions get the answer of the step in progress
-        const asked = JSON.parse(init.body).questions?.next
-        return Response.json({ answers: script[Math.min(asked ? n++ : Math.max(0, n - 1), script.length - 1)] })
-      }
+      if (u.endsWith('/decisions')) return Response.json({ answers: scenario.decide(JSON.parse(init.body)) })
       if (u.endsWith('/models')) return Response.json({ data: [{ id: 'm', context_length: 32000 }] })
-      const body = JSON.parse(init.body)
-      const text = body.tools?.length && !body.tool_choice ? '{"path":"~"}' : 'ok'
-      const delta = { content: text }
-      return new Response(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`, { status: 200 })
+      const text = scenario.chat(JSON.parse(init.body))
+      if (text instanceof Response) return text
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`, {
+        status: 200,
+      })
     },
   })
   const state = {
@@ -60,7 +95,7 @@ async function play(name, script, runId) {
   }
   await hub.handle('POST', '/api/state', '', JSON.stringify({ settings: state }))
   await hub.handle('POST', '/api/chat', '', JSON.stringify({ runId, prompt: `scenario: ${name}` }))
-  for (let i = 0; i < 400 && hub.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 600 && hub.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
   const rows = JSON.parse((await files.read('traces/rows.json')) || '[]').filter(
     (r) => r.k === 'cycle' && Number.isFinite(r.s0),
   )
@@ -69,8 +104,8 @@ async function play(name, script, runId) {
 
 const real = []
 let id = 0
-for (const [name, script] of Object.entries(SCENARIOS)) {
-  const states = await play(name, script, `cov${++id}`)
+for (const [name, scenario] of Object.entries(SCENARIOS)) {
+  const states = await play(name, scenario, `cov${++id}`)
   real.push(...states)
   console.log(`  ${name.padEnd(34)} ${states.length} cycles`)
 }
@@ -99,18 +134,22 @@ console.log(' slot        source   real: mean  max  moves  levels      simulated
 for (const [i, name] of STEP_SLOTS.entries()) {
   const r = stat(real, i)
   const s = stat(sim, i)
+  const moved = real.filter((row) => row[i] !== 0).length
   const verdict =
-    r.max === 0 && s.max > 0
+    moved === 0 && s.max > 0
       ? 'NEVER MOVES in the real harness'
-      : r.distinct <= 2 && s.distinct > 4
-        ? 'barely moves'
-        : Math.abs(r.mean - s.mean) > 0.25
-          ? 'a different range'
-          : 'comparable'
+      : moved <= 2 && s.nonzero >= 0.1
+        ? `moves in only ${moved} of ${real.length} real rows`
+        : r.distinct <= 2 && s.distinct > 4
+          ? 'barely moves'
+          : Math.abs(r.mean - s.mean) > 0.25
+            ? 'a different range'
+            : 'comparable'
   console.log(
     ` ${name.padEnd(11)} ${STEP_SOURCES[name][0].padEnd(8)} ${f2(r.mean).padStart(10)} ${f2(r.max).padStart(4)} ${`${Math.round(r.nonzero * 100)}%`.padStart(5)} ${String(r.distinct).padStart(6)}      ${f2(s.mean).padStart(15)} ${f2(s.max).padStart(4)} ${`${Math.round(s.nonzero * 100)}%`.padStart(5)}   ${verdict}`,
   )
 }
 console.log(
-  '\nNote: latency reads 0 here only because the mock models answer instantly; with real models it would move. limited and evidence never move because the harness has no source for them.',
+  '\nNote: latency is the provider request time; the mock models answer in about a millisecond, so it stays near 0 here and would move with real models. limited moves only in the scenario with a 429; evidence only after a plan whose parts all finished.',
 )
+process.exit(0) // the hubs keep timers of their own; the report is done

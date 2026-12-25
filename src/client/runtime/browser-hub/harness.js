@@ -491,6 +491,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       )
     await go()
     const open = await recover(st, decider, nodes, checks, go)
+    st.plan = { done: nodes.filter((n) => n.result?.ok).length, of: nodes.length } // for the policy host: how far the plan got, counted by the harness
     if (nodes.every((n) => n.result?.ok) && !open.length) await keepPlan(ctx, nodes, checks, saved)
     const lines = nodes.map(
       (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,

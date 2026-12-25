@@ -3,21 +3,23 @@
   a failing tool, again and again    5 cycles
   good, failing, good, answers       4 cycles
   a long run of good steps           10 cycles
+  the provider says slow down once   3 cycles
+  a planned job, parts all finish    6 cycles
 
-24 real cycles (scripted, real harness code) against 3998 simulated states (today's rule playing the lab's world)
+33 real cycles (scripted, real harness code) against 3998 simulated states (today's rule playing the lab's world)
 
  slot        source   real: mean  max  moves  levels      simulated: mean  max  moves   verdict
- progress    proxy          0.38 0.75   79%     10                 0.48 1.11  100%   comparable
- errStreak   derived        0.15 1.00   21%      4                 0.06 1.32  100%   comparable
- repeats     derived        0.07 0.86   13%      4                 0.05 1.27  100%   comparable
- changed     derived        0.50 1.00   50%      2                 0.80 1.00   80%   a different range
- delta       proxy          0.35 0.60   58%      2                 0.50 1.24  100%   barely moves
- latency     proxy          0.00 0.00    0%      1                 0.24 1.15  100%   NEVER MOVES in the real harness
- limited     absent         0.00 0.00    0%      1                 0.11 1.00   11%   NEVER MOVES in the real harness
- toolErr     direct         0.21 1.00   21%      2                 0.17 1.00   17%   comparable
- callsUsed   derived        0.05 0.13  100%     10                 0.02 0.13   60%   comparable
- stepsUsed   direct         0.07 0.23   79%     10                 0.12 0.42   92%   comparable
- idle        proxy          0.08 1.00   13%      4                 0.15 1.22  100%   comparable
- evidence    absent         0.00 0.00    0%      1                 0.10 1.00   10%   NEVER MOVES in the real harness
+ progress    partial        0.34 1.00   73%     11                 0.48 1.11  100%   comparable
+ errStreak   derived        0.12 1.00   18%      4                 0.06 1.32  100%   comparable
+ repeats     derived        0.05 0.86    9%      4                 0.05 1.27  100%   comparable
+ changed     derived        0.42 1.00   42%      2                 0.80 1.00   80%   a different range
+ delta       proxy          0.31 0.60   52%      2                 0.50 1.24  100%   barely moves
+ latency     derived        0.00 0.00    6%      1                 0.24 1.15  100%   moves in only 2 of 33 real rows
+ limited     derived        0.03 0.50    6%      2                 0.11 1.00   11%   moves in only 2 of 33 real rows
+ toolErr     direct         0.18 1.00   18%      2                 0.17 1.00   17%   comparable
+ callsUsed   derived        0.04 0.13  100%     10                 0.02 0.13   60%   comparable
+ stepsUsed   direct         0.06 0.23   73%     10                 0.12 0.42   92%   comparable
+ idle        proxy          0.06 1.00    9%      4                 0.15 1.22  100%   comparable
+ evidence    partial        0.03 1.00    3%      2                 0.10 1.00   10%   moves in only 1 of 33 real rows
 
-Note: latency reads 0 here only because the mock models answer instantly; with real models it would move. limited and evidence never move because the harness has no source for them.
+Note: latency is the provider request time; the mock models answer in about a millisecond, so it stays near 0 here and would move with real models. limited moves only in the scenario with a 429; evidence only after a plan whose parts all finished.

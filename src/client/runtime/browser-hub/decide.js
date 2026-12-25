@@ -464,7 +464,13 @@ export function createDecider(cfg) {
       signal,
     )
     const out = await choose(r.answers, state, offered, signal, readsOnly)
-    return out && { ...out, scores: scoreText(r.answers) }
+    return (
+      out && {
+        ...out,
+        scores: scoreText(r.answers),
+        pDone: answerOf(r.answers, 'done', 'noul') ? Number(r.answers.done.noul) : null,
+      }
+    )
   }
 
   /** What the answers say to do: a verdict first (outside instructions, needs the person, going in circles, done), else the chosen step. Null when there is none. */

@@ -1,5 +1,7 @@
 # Observation audit: what the network is given, and where it comes from
 
+> **Mapping version 2 is built** (see the last section). The tables below describe **version 1**, the mapping every note made so far was recorded with; the version 2 section says what changed.
+
 The ONE network was trained on simulated vitals. In the app it is run (as a shadow) on the same twelve slots, but MAPPED from what the harness records (`browser-hub/policy-state.js`). A network can only
 judge by what it is shown, so this is the first thing to get right. This audit covers the twelve **step** slots. The gate's six inputs and the queue and bell's twenty are not audited yet.
 
@@ -54,3 +56,35 @@ means retraining; version 1 stays frozen so the existing shadow notes remain com
 - The gate's inputs (they are the decision model's answers) and the queue and bell's inputs.
 - A mapping version 2. Every shadow note records `map: 1`, so notes made under a better mapping will never be mixed with these.
 - Measurement on real use: only 24 scripted real-harness cycles, and one real browser note.
+
+## Mapping version 2 (built)
+
+What changed, and how each change was checked:
+
+| slot | version 1 | version 2 | checked by |
+|---|---|---|---|
+| limited | always 0 | the provider's 429 and 503 waits in the last minute, counted by the requester (`st.limits`), as count/2 | a real hub run where the chat model answers 429 once: the next note has `lim: 1` and the slot at 0.5 (`policy-signals.test.js`) |
+| latency | how long the last *decision* took | the provider's last model request (`st.times`, kind `model`), over 5 s | unit tests: a slow decision does not move it, a slow model request does |
+| progress | steps taken, saturating | in a planned run, the share of the plan's parts finished (counted by the harness); otherwise as before | a real hub run with a plan |
+| evidence | always 0 | 1 when a plan's parts have all finished; 0 otherwise | a real hub run with a plan: the note after the plan has `pk: 1, pd: 1` and the slot at 1 |
+
+Beside the vitals, every note now also keeps `pk` (a plan has run), `pd` (its share), `lim` (slow-downs in the last minute), `lat` (the provider's last request time in ms), and the decision model's own estimate that the objective is met: `md`, with `mdk` saying whether it is known (a missing number is not zero).
+**The decision model's estimate is never given to the network**, only recorded: feeding it in as evidence would make the network echo the judgement it is meant to help replace. A test checks that changing it changes nothing in the vitals.
+
+`decide.js` now hands back that estimate (`pDone`) with each decision; nothing in any decision changed.
+
+Coverage with the new scenarios (33 real cycles, `observation-coverage.txt`):
+
+- `limited` moves in 2 of 33 real rows (the one scenario that has a 429), `latency` in 2 of 33 (the mock models answer in about a millisecond), `evidence` in 1 of 33 (the cycle after a plan finishes).
+- So all three are now **real signals, but rarely on**. That is what real use looks like for them (a provider is not usually slow; most runs have no plan), but it also means the network will see them seldom.
+
+Checked in a real Chrome (the real hub worker with real browser storage and a mock model whose provider answers 429 once): the first step's note had no slow-down, and the note after the provider's 429 had `lim: 1`, the provider's request time at 1,247 ms,
+`limited` at 0.5 and `map: 2`. The network's choice moved with it, from `defer` to `wait`, which is what it learned to do for a slow provider in the simulator. Both notes recomputed offline from only the recorded numbers to the identical choice and margin.
+This shows the signal gets through and the notes replay; it does not show that the network's choices are good.
+
+Still not solved:
+
+1. **`evidence` of 0 means "not known", not "not done".** The network cannot tell the two apart, and it was trained in a world where 0 meant "not done". It cannot use a "known" flag until it is retrained with one (the network's input layout is fixed at 12 slots). This is why `mdk` and `pk` are recorded: they are the training signal for a retrained version.
+2. **Outside planned runs there is still no completion evidence.** Most runs are not planned. For them `evidence` stays 0.
+3. **The network was not retrained.** Its weights were trained on the simulator's meanings. Version 2 makes the real inputs closer to those meanings; it does not make them equal. Whether the shadow agrees with the decision model more or less than before is not known; there are too few real notes to say.
+4. **Notes under the two mappings are different experiments.** Every note records `map`, and the shadow report counts them apart.

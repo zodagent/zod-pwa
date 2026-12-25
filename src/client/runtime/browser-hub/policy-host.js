@@ -5,7 +5,7 @@
 // KINDS is the manifest: what each judgement point reads and what it may answer. A new judgement point is a new entry here and a rule, not a new code path in the caller.
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
-import { MAPPING_VERSION, STEP_SLOTS, stepState } from './policy-state.js'
+import { MAPPING_VERSION, noteExtras, STEP_SLOTS, stepState } from './policy-state.js'
 import { cycleRow } from './traces.js'
 
 const SAME_PLAN = 0.8 // a saved plan is reused only on a clear yes from the decision model
@@ -57,6 +57,11 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
           Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
         } catch {}
       }
+      try {
+        Object.assign(row, noteExtras(run))
+      } catch {} // the extras are only extras: the plain note is still kept
+      // for the NEXT cycle's note: what the decision model thought of 'done' just now (null when it gave no usable number)
+      run.modelDone = Number.isFinite(d.pDone) ? d.pDone : null
       traces.record('cycle', row)
     },
   }
