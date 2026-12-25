@@ -223,6 +223,24 @@ describe('the harness in a run', () => {
   }
   const finish = { ...calm, next: { type: 'choice', choice: 'answer', probabilities: { answer: 0.95 } } }
 
+  test('each cycle leaves a note of numbers only, and nothing the person wrote', async () => {
+    const r = run({ decide: () => finish, chat: () => 'hi there' })
+    await r.start('my password is hunter2 and my plan is secret')
+    const rows = JSON.parse((await r.hub.files.read('traces/rows.json')) || '[]').filter((x) => x.k === 'cycle')
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.at(-1)).toMatchObject({ op: 1, step: 0 }) // the decision model chose to answer
+    for (const row of rows)
+      for (const [k, v] of Object.entries(row)) expect(k === 'k' || typeof v === 'number').toBe(true)
+    expect(JSON.stringify(rows)).not.toContain('hunter2')
+    expect(JSON.stringify(rows)).not.toContain('secret')
+  })
+
+  test('with decision notes switched off, none are kept', async () => {
+    const r = run({ decide: () => finish, chat: () => 'hi there', settings: { traces: false } })
+    await r.start('hello')
+    expect(await r.hub.files.read('traces/rows.json')).toBeNull()
+  })
+
   test('each decision shows as a row, and the reply is the chat model words', async () => {
     const r = run({ decide: () => finish, chat: () => 'hi there' })
     await r.start('hello')
