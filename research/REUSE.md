@@ -57,6 +57,10 @@ Test (judgement only, 600 tasks per family): always run 205.3, freshness 193.7, 
 - **The learned kernel did not hold up.** Without the veto the network wanted to reuse past the kernel 2.41 times per task on the test families, mostly `sendMessage` (a changing tool, a kind it never trained on); the freshness rule's own figure on the same states is 1.89. The price made it comply on training kinds (0.00) and failed on a new one. This is why the kernel is code: it is not something to trust a network to have learned.
 - This is one seed choice out of four and one test, with prices and families that are mine. The size of the gain over the freshness rule (about 9 units of 194) is small against the assumptions.
 
+## The active path through the real harness
+
+`tests/unit/reuse-harness.test.js` drives the real harness with a mock decision model and mock chat model (no live calls): 14 alternating looking-only calls. With the switches off, or only `modelInCharge` on, nothing is reused and the decision model is never asked about reuse. With both on, **nothing was reused or asked either**: the decision model had already read the (empty) arguments, so the network, correctly by the simulator's costs, answered "run again" (no chat-model draft to skip). So the branch that reuses (and the yes/no question) has been tested only at the policy-host level (`tests/unit/reuse.test.js`), **not yet end to end with the real weights**; doing that needs a scenario where the decision model cannot read the arguments and a mock chat model that returns tool calls.
+
 ## What cannot be fixed from here
 
 The prices (ledger v3), the family list and the 92% / 1.5 decision-model figures are assumptions. Only real notes can replace them: with `Keep decision notes` on, every tool call that repeats a tool already used gets the network's answer and, on the next note, whether the call really returned the same thing (`rv`). Read that with `bun run micro:shadow -- notes.json` before leaving `modelCanReuse` on. Nothing in this repository can stand in for that.
