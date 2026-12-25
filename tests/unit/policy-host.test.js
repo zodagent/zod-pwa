@@ -187,7 +187,7 @@ test('model in charge: it ends a call only when the network leads finish or stop
     const call = { op: 'call', name: 'zod_status' }
     const off = host({ traces: false }).policy.cycle(a, i, call, call)
     expect(off).toBe(call) // setting off: the decision model's choice stands
-    const on = host({ traces: false, modelInCharge: true }).policy.cycle(b, i, call, call)
+    const on = host({ traces: false, modelInCharge: true, modelCanEnd: true }).policy.cycle(b, i, call, call)
     const ends =
       ['finish', 'stop'].includes(
         ['continue', 'retry', 'wait', 'switch', 'escalate', 'finish', 'stop', 'defer'][pick.best],
@@ -198,6 +198,8 @@ test('model in charge: it ends a call only when the network leads finish or stop
       took++
       expect(on.op).toBe(ends ? 'answer' : 'defer')
     }
+    const noEnd = host({ traces: false, modelInCharge: true }).policy.cycle(structuredClone(a), i, call, call) // may defer but never end
+    expect(noEnd === call || noEnd.op === 'defer').toBe(true)
     const ans = { op: 'answer' }
     expect(host({ modelInCharge: true }).policy.cycle(structuredClone(a), i, ans, ans)).toBe(ans) // only a call can be turned into an answer
   }

@@ -29,10 +29,10 @@ const RULES = {
 const VERSION = Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16)
 
 /** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
-function takeOver(d, r) {
+function takeOver(d, r, mayEnd) {
   if (d.op !== 'call' || r.margin < TAKE_OVER_MARGIN) return null
   const act = STEP_ACTIONS[r.best]
-  if (ENDS.has(act))
+  if (mayEnd && ENDS.has(act))
     return {
       ctl: 1,
       out: { op: 'answer', why: `the model ended the run (${act})`, brief: 'Say what was done and what is left.' },
@@ -72,7 +72,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
             row[`s${i}`] = v
           })
           Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
-          const t = charge ? takeOver(d, r) : null
+          const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true) : null
           if (t) {
             out = t.out
             row.ctl = t.ctl

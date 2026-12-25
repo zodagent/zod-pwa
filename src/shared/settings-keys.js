@@ -42,6 +42,12 @@ export const SETTING_KEYS = {
     about:
       'Let the small learned model end a run when it judges the work finished or hopeless, or hand a step to the chat model when unsure (off: only the rules and the decision model do).',
   },
+  modelCanEnd: {
+    def: false,
+    type: 'bool',
+    about:
+      'With "model in charge" on, also let the model end a run it judges finished or hopeless (off: it may only hand a step to the chat model).',
+  },
   traces: {
     def: true,
     type: 'bool',

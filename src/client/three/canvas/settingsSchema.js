@@ -304,8 +304,13 @@ export function setSchema() {
       rows: [
         tg(
           'Let the model run the agent',
-          'On: the small learned model may end a run it judges finished or hopeless, or hand a step to the chat model when it is unsure. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
+          'On: the small learned model may hand a step to the chat model when it is unsure (costs a chat request). Ending runs is a separate switch. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
           'modelInCharge',
+        ),
+        tg(
+          'Also let the model end a run',
+          'Needs the switch above. It can stop work that was not finished: in the lab, ending healthy runs early was an exploit it found. Off by default.',
+          'modelCanEnd',
         ),
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
         {
