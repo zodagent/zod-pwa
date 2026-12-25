@@ -44,20 +44,23 @@ const oddsOf = (text) => {
   return (o[0] === o[1] ? o.slice(1) : o).join(' · ')
 }
 
+/** The card of a System 3 row: its version, its choice, its margin, whether it acted and its time. */
+function localRows(line, a) {
+  const [act, margin, did, took] = line.replace(LOCAL_LINE, '').split(' | ')
+  return [
+    ['by', 'Zod System 3 · the metacognitive network, on this device'],
+    ...(a.v ? [['version', `weights ${a.v}${a.map ? ` · mapping ${a.map}` : ''}`]] : []),
+    ['chose', act],
+    ['margin', String(margin || '').replace(/^margin /, '')],
+    ['status', did || ''],
+    ['took', took || ''],
+  ]
+}
+
 /** A decision's line as labelled fields: [key, value] pairs. "Chose X: model: a 84% · b 9% | done 0% · stuck 1% · 936 ms" has a model, odds, what it judged and a time. `a` is the row's own arguments. */
 export function parseDecision(raw, src = 'decision', a = {}) {
   const line = String(raw == null ? '' : raw).split('\n')[0]
-  if (LOCAL_LINE.test(line)) {
-    const [act, margin, did, took] = line.replace(LOCAL_LINE, '').split(' | ')
-    return [
-      ['by', 'Zod System 3 · the metacognitive network, on this device'],
-      ...(a.v ? [['version', `weights ${a.v}${a.map ? ` · mapping ${a.map}` : ''}`]] : []),
-      ['chose', act],
-      ['margin', String(margin || '').replace(/^margin /, '')],
-      ['status', did || ''],
-      ['took', took || ''],
-    ]
-  }
+  if (LOCAL_LINE.test(line)) return localRows(line, a)
   const [head, tail] = line.split(' | ')
   const m = /^Chose (.+?): ([^:]+): (.*)$/.exec(head)
   if (!m) {
