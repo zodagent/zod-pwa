@@ -27,6 +27,12 @@ export function decisionHead(a) {
   return { verb: WHO[src], subj: text0.replace(/^Chose to /, ''), src }
 }
 
+/** The options and their odds, the chosen one not listed twice: "a 95% · a 95% · b 3%" reads "a 95% · b 3%". */
+const oddsOf = (text) => {
+  const o = text.split(' · ')
+  return (o[0] === o[1] ? o.slice(1) : o).join(' · ')
+}
+
 /** A decision's line as labelled fields: [key, value] pairs. "Chose X: model: a 84% · b 9% | done 0% · stuck 1% · 936 ms" has a model, odds, what it judged and a time. */
 export function parseDecision(raw, src = 'decision') {
   const line = String(raw == null ? '' : raw).split('\n')[0]
@@ -52,9 +58,9 @@ export function parseDecision(raw, src = 'decision') {
   const rows = [
     ['by', `Zod System 1 · the decision model ${m[2]}`],
     ['chose', m[1].replace(/^to /, '')],
-    ['odds', m[3].split(' · ').join('   ')],
+    ['odds', oddsOf(m[3])],
   ]
-  if (judged.length) rows.push(['judged', judged.join('   ')])
+  if (judged.length) rows.push(['judged', judged.join(' · ')])
   if (took) rows.push(['took', took])
   return rows
 }

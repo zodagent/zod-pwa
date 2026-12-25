@@ -15,6 +15,7 @@ test('a "Chose" line is Zod chose <tool>, and opens into who decided, what, the 
   expect(rows.by).toBe('Zod System 1 · the decision model typesafe/jev-1.16')
   expect(rows.chose).toBe('memory_recall')
   expect(rows.odds).toContain('zod_status 92%')
+  expect(oddsOnce('answer 95% · answer 95% · x 1%')).toBe('answer 95% · x 1%')
   expect(rows.judged).toContain('stuck 1%')
   expect(rows.judged).not.toContain('936')
   expect(rows.took).toBe('936 ms')
@@ -111,3 +112,5 @@ test('each row is told apart by who did the work: decision model, local model, c
     { src: 'tool', n: 1, ms: 400 },
   ])
 })
+
+const oddsOnce = (t) => Object.fromEntries(parseDecision(`Chose a: m: ${t} | done 1%`)).odds

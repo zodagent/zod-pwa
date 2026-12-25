@@ -5,7 +5,7 @@
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
-import { decisionBody, decisionHead, drawBand, verbColor } from './decisionRow.js'
+import { decisionBody, decisionHead, verbColor } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { codeSegs } from './markdownParser.js'
@@ -383,7 +383,6 @@ export function toolPanel(list, X, W, c, idp) {
       cy = y + RH / 2,
       id = `${idp}${i}`,
       hv = H_(id)
-    drawBand(X, y, W, RH, tv) // a decision, local or chat row has its source's faint tint
     // the mark: a spinner while it runs, then a small square, green when it worked and red when it did not
     if (bad) rect(X + 17, cy - 3.5, 7, 7, '#e5534b')
     else if (run)
