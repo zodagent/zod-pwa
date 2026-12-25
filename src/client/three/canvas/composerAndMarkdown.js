@@ -8,6 +8,7 @@ import { COPIED_GREEN, justCopied } from './copyFeedback.js'
 import { disc, font, midY, mw, noteText, plane, rect, text } from './drawPrimitives.js'
 import { DATA, hit, I, icon } from './hitRegions.js'
 import { codeSegs, mdBlocks } from './markdownParser.js'
+import { listLayout } from './mdList.js'
 import { mentionItems } from './mentions.js'
 import { composerHint } from './msgNotch.js'
 import { pickBackdrop, pickRows, takeSugg } from './pickEngine.js'
@@ -108,12 +109,14 @@ export function drawMd(src, X, c0, width, fam, caret) {
       bottom = lc + lh / 2
       c = lc + lh + 6
     } else if (b.t === 'ul' || b.t === 'ol') {
+      const lay = listLayout(b)
       b.items.forEach((it, k) => {
-        const ls = lines(it, width - 30, B),
+        const { ind, ordered, n, dotR, dotColor } = lay[k]
+        const ls = lines(it, width - 30 - ind, B),
           rtl = flip(runsRtl(it)) // a right-to-left item has its marker on the right
-        if (b.t === 'ul') disc(rtl ? X + width - 9 : X + 9, c, 2.4, '#bdbbb5')
-        else text(`${k + 1}.`, rtl ? X + width : X + 20, c, { size: 14.5, color: '#a3a19b', align: 'r' })
-        const lc = put(ls, rtl ? X : X + 28, 15, LH, width - 30)
+        if (!ordered) disc(rtl ? X + width - 9 - ind : X + 9 + ind, c, dotR, dotColor)
+        else text(`${n}.`, rtl ? X + width - ind : X + 20 + ind, c, { size: 14.5, color: '#a3a19b', align: 'r' })
+        const lc = put(ls, rtl ? X : X + 28 + ind, 15, LH, width - 30 - ind)
         bottom = lc + LH / 2
         c = lc + LH + 3
       })

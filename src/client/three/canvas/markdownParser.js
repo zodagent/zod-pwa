@@ -4,6 +4,7 @@ import { mirX } from './bidi.js'
 import { sway } from './depth.js'
 import { ensureProf } from './drawPrimitives.js'
 import { DATA } from './hitRegions.js'
+import { isListLine, listAt } from './mdList.js'
 import { AN, add, anim, store, T } from './renderCore.js'
 import { sync } from './settingsSync.js'
 import { G, V } from './shared.js'
@@ -486,16 +487,10 @@ function mdBlocks0(src) {
       i++
       continue
     }
-    if (/^\s*[-*•]\s+/.test(l)) {
-      const items = []
-      while (i < L.length && /^\s*[-*•]\s+/.test(L[i])) items.push(inlineMd(L[i++].replace(/^\s*[-*•]\s+/, '')))
-      out.push({ t: 'ul', items })
-      continue
-    }
-    if (/^\s*\d+[.)]\s+/.test(l)) {
-      const items = []
-      while (i < L.length && /^\s*\d+[.)]\s+/.test(L[i])) items.push(inlineMd(L[i++].replace(/^\s*\d+[.)]\s+/, '')))
-      out.push({ t: 'ol', items })
+    if (isListLine(l)) {
+      const r = listAt(L, i, inlineMd)
+      out.push(r.block)
+      i = r.next
       continue
     }
     if (/^>\s?/.test(l)) {
