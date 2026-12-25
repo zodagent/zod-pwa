@@ -1,6 +1,6 @@
 // The policy host. Every judgement point asks decide(kind, state) and gets an answer; what stands behind the answer can change without touching the caller. Today the answer
-// always comes from the hand-written rule for that kind (RULES): the learned network is only ever a SHADOW: it is run on the same state, its answer is written down beside what
-// really happened, and it decides nothing. Promoting a kind to the learned policy would be a decision for the scoreboard (research/), not a switch in this file.
+// comes from the hand-written rule for that kind (RULES). The learned network is a SHADOW: it is run on the same state and its answer is written down beside what
+// really happened. Only when the person turns on "Let the model run the agent" (setting modelInCharge) does it act, and then only to end a run (see cycle). Promoting a kind to the learned policy would be a decision for the scoreboard (research/), not a switch in this file.
 //
 // KINDS is the manifest: what each judgement point reads and what it may answer. A new judgement point is a new entry here and a rule, not a new code path in the caller.
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
@@ -10,6 +10,8 @@ import { cycleRow } from './traces.js'
 
 const SAME_PLAN = 0.8 // a saved plan is reused only on a clear yes from the decision model
 const STUCK_AT = 4 // the same step this many times in a row ends the loop with an answer
+const TAKE_OVER_MARGIN = 0.25 // in charge: the network ends a run only when its choice leads the next one by this much (not tuned on real runs: see research/)
+const ENDS = new Set(['finish', 'stop']) // the only step answers the harness can act on today; the rest are still only noted
 
 export const KINDS = {
   stuck: { slots: ['sameInARow'], answers: ['go on', 'answer now'] },
@@ -45,9 +47,10 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
      * change the run: any failure in it is swallowed.
      */
     cycle(run, step, first, d) {
-      if (!traces) return
-      const row = cycleRow(run, step, first, d)
-      if (getSettings().traces !== false) {
+      const charge = getSettings().modelInCharge === true
+      const row = traces ? cycleRow(run, step, first, d) : {}
+      let out = d
+      if (getSettings().traces !== false || charge) {
         try {
           const f = stepState(run, step)
           const r = shadow().step(f)
@@ -55,14 +58,25 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
             row[`s${i}`] = v
           })
           Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
+          // In charge: a call the network would end becomes an answer now (the same exit the stuck rule uses). Permissions, the gate and the budget are not touched.
+          if (charge && d.op === 'call' && ENDS.has(STEP_ACTIONS[r.best]) && r.margin >= TAKE_OVER_MARGIN) {
+            out = {
+              op: 'answer',
+              why: `the model ended the run (${STEP_ACTIONS[r.best]})`,
+              brief: 'Say what was done and what is left.',
+            }
+            row.ctl = 1
+          }
         } catch {}
       }
+      if (!traces) return out
       try {
         Object.assign(row, noteExtras(run))
       } catch {} // the extras are only extras: the plain note is still kept
       // for the NEXT cycle's note: what the decision model thought of 'done' just now (null when it gave no usable number)
       run.modelDone = Number.isFinite(d.pDone) ? d.pDone : null
       traces.record('cycle', row)
+      return out
     },
   }
 }

@@ -36,6 +36,12 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
+  modelInCharge: {
+    def: false,
+    type: 'bool',
+    about:
+      'Let the small learned model end a run when it judges the work finished or hopeless (off: only the rules and the decision model do).',
+  },
   traces: {
     def: true,
     type: 'bool',

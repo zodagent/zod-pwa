@@ -169,3 +169,34 @@ test('the note keeps what the decision model thought of "done" beside the vitals
   const b = stepState(fakeRun(['a ok'], undefined, { modelDone: 0.99 }), 1, NOW)
   expect(a).toEqual(b)
 })
+
+test('model in charge: it ends a call only when the network leads finish or stop by the margin, and never when the setting is off', () => {
+  const net = createRunner(decodeWeights(UNIFIED_PACK))
+  const r = rng(11)
+  let took = 0
+  for (let i = 0; i < 400; i++) {
+    const gists = Array.from({ length: r.int(30) }, () => `g${r.int(3)}`)
+    const last = { ok: r.int(2) === 1, text: 'x', outside: r.int(2) === 1 }
+    const run = () => fakeRun(gists, last, { depth: r.int(2) })
+    const a = run()
+    const b = structuredClone(a)
+    const f = stepState(b, i)
+    const pick = net.step(f)
+    const call = { op: 'call', name: 'zod_status' }
+    const off = host({ traces: false }).policy.cycle(a, i, call, call)
+    expect(off).toBe(call) // setting off: the decision model's choice stands
+    const on = host({ traces: false, modelInCharge: true }).policy.cycle(b, i, call, call)
+    const ends =
+      ['finish', 'stop'].includes(
+        ['continue', 'retry', 'wait', 'switch', 'escalate', 'finish', 'stop', 'defer'][pick.best],
+      ) && pick.margin >= 0.25
+    expect(on !== call).toBe(ends)
+    if (ends) {
+      took++
+      expect(on.op).toBe('answer')
+    }
+    const ans = { op: 'answer' }
+    expect(host({ modelInCharge: true }).policy.cycle(structuredClone(a), i, ans, ans)).toBe(ans) // only a call can be turned into an answer
+  }
+  console.log('model in charge took over in', took, 'of 400 random states')
+})

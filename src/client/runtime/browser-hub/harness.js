@@ -555,9 +555,9 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       canPlan,
     }
     const first = await decideStep(st, decider, state, tools)
-    const d = first && (await lookAgain(st, decider, state, tools, first))
-    if (!d) return { end: true, value: fallback(run) }
-    plans.policy.cycle(run, step, first, d)
+    const looked = first && (await lookAgain(st, decider, state, tools, first))
+    if (!looked) return { end: true, value: fallback(run) }
+    const d = plans.policy.cycle(run, step, first, looked) // the host may end the run when the model is in charge
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }

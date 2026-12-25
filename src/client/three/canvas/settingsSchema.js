@@ -302,6 +302,11 @@ export function setSchema() {
       desc: 'Numbers about how Zod decided, and what a small helper would have chosen beside it (it decides nothing), so helpers can be checked against real use. Never your words, files or keys; kept on this device only.',
       tag: 'decision notes traces learn numbers private device export erase',
       rows: [
+        tg(
+          'Let the model run the agent',
+          'On: the small learned model may end a run it judges finished or hopeless. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
+          'modelInCharge',
+        ),
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
         {
           t: 'button',
