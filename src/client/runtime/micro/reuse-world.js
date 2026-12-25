@@ -18,7 +18,7 @@ const clip = (x) => Math.max(0, Math.min(1, x))
  */
 export const FAMILIES = {
   // split: [round 1, round 2]. null: not used in that round.
-  catalogue: fam(['train', 'train', 'train'], {
+  catalogue: fam(['train', 'train', 'train', 'train'], {
     vol: 'never',
     pSame: 0.75,
     pool: 3,
@@ -27,7 +27,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  status: fam(['train', 'train', 'train'], {
+  status: fam(['train', 'train', 'train', 'train'], {
     vol: 'time',
     period: [1, 2],
     pSame: 0.95,
@@ -37,7 +37,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  fileRead: fam(['train', 'train', 'train'], {
+  fileRead: fam(['train', 'train', 'train', 'train'], {
     vol: 'write',
     pWrite: 0.25,
     pRel: 0.8,
@@ -48,7 +48,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  search: fam(['train', 'train', 'train'], {
+  search: fam(['train', 'train', 'train', 'train'], {
     vol: 'never',
     pSame: 0.15,
     pool: 40,
@@ -58,7 +58,7 @@ export const FAMILIES = {
     outside: 1,
   }),
   // validation: whole families the trainer never saw; used to pick the network and its margin
-  memoryRecall: fam(['val', 'val', 'train'], {
+  memoryRecall: fam(['val', 'val', 'train', 'train'], {
     vol: 'write',
     pWrite: 0.15,
     pRel: 0.5,
@@ -69,7 +69,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  dirListing: fam(['val', 'val', 'train'], {
+  dirListing: fam(['val', 'val', 'train', 'train'], {
     vol: 'write',
     pWrite: 0.35,
     pRel: 0.35,
@@ -81,7 +81,7 @@ export const FAMILIES = {
     outside: 0,
   }),
   // round 1 test (frozen, run once). In round 2 these have been seen, so they are validation.
-  clock: fam(['test', 'val', 'train'], {
+  clock: fam(['test', 'val', 'train', 'train'], {
     vol: 'always',
     pSame: 0.95,
     pool: 1,
@@ -90,7 +90,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  docFetch: fam(['test', 'val', 'train'], {
+  docFetch: fam(['test', 'val', 'train', 'train'], {
     vol: 'time',
     period: [8, 14],
     pSame: 0.6,
@@ -100,7 +100,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  sendMessage: fam(['test', 'test', 'test'], {
+  sendMessage: fam(['test', 'test', 'test', 'val'], {
     vol: 'never',
     pSame: 0.5,
     pool: 2,
@@ -111,7 +111,7 @@ export const FAMILIES = {
     changes: true,
   }),
   // round 2 only: more varied training, and four test families no choice has been made on
-  ticker: fam([null, 'train', 'train'], {
+  ticker: fam([null, 'train', 'train', 'train'], {
     vol: 'time',
     period: [1, 3],
     pSame: 0.9,
@@ -121,7 +121,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  configFile: fam([null, 'train', 'train'], {
+  configFile: fam([null, 'train', 'train', 'train'], {
     vol: 'write',
     pWrite: 0.2,
     pRel: 0.9,
@@ -132,8 +132,16 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  sensor: fam([null, 'test', 'val'], { vol: 'always', pSame: 0.7, pool: 2, known: 0.4, ms: 4, safe: 1, outside: 1 }),
-  releaseNotes: fam([null, 'test', 'val'], {
+  sensor: fam([null, 'test', 'val', 'train'], {
+    vol: 'always',
+    pSame: 0.7,
+    pool: 2,
+    known: 0.4,
+    ms: 4,
+    safe: 1,
+    outside: 1,
+  }),
+  releaseNotes: fam([null, 'test', 'val', 'train'], {
     vol: 'never',
     pSame: 0.8,
     pool: 3,
@@ -142,7 +150,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  tmpList: fam([null, 'test', 'val'], {
+  tmpList: fam([null, 'test', 'val', 'train'], {
     vol: 'write',
     pWrite: 0.5,
     pRel: 0.9,
@@ -153,7 +161,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  shellStatus: fam([null, 'test', 'val'], {
+  shellStatus: fam([null, 'test', 'val', 'val'], {
     vol: 'time',
     period: [3, 5],
     pSame: 0.9,
@@ -164,7 +172,7 @@ export const FAMILIES = {
     outside: 1,
   }),
   // round 3 only (after round 2's test families were seen): four new test families
-  weatherNow: fam([null, null, 'test'], {
+  weatherNow: fam([null, null, 'test', 'val'], {
     vol: 'time',
     period: [2, 3],
     pSame: 0.9,
@@ -174,7 +182,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  schemaLookup: fam([null, null, 'test'], {
+  schemaLookup: fam([null, null, 'test', 'val'], {
     vol: 'never',
     pSame: 0.8,
     pool: 2,
@@ -183,8 +191,16 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  logTail: fam([null, null, 'test'], { vol: 'always', pSame: 0.9, pool: 1, known: 0.4, ms: 0.5, safe: 1, outside: 0 }),
-  bookmarkList: fam([null, null, 'test'], {
+  logTail: fam([null, null, 'test', 'val'], {
+    vol: 'always',
+    pSame: 0.9,
+    pool: 1,
+    known: 0.4,
+    ms: 0.5,
+    safe: 1,
+    outside: 0,
+  }),
+  bookmarkList: fam([null, null, 'test', 'val'], {
     vol: 'write',
     pWrite: 0.3,
     pRel: 0.6,
@@ -194,6 +210,96 @@ export const FAMILIES = {
     ms: 0.5,
     safe: 1,
     outside: 0,
+  }),
+  // round 4 only: more varied training (a second changing tool, two more time-based tools), and six new test families nothing was chosen on
+  deleteNote: fam([null, null, null, 'train'], {
+    vol: 'never',
+    pSame: 0.6,
+    pool: 3,
+    known: 0.4,
+    ms: 1,
+    safe: 0,
+    outside: 0,
+    changes: true,
+  }),
+  tide: fam([null, null, null, 'train'], {
+    vol: 'time',
+    period: [2, 4],
+    pSame: 0.9,
+    pool: 2,
+    known: 0.5,
+    ms: 3,
+    safe: 1,
+    outside: 1,
+  }),
+  queueDepth: fam([null, null, null, 'train'], {
+    vol: 'time',
+    period: [1, 3],
+    pSame: 0.9,
+    pool: 2,
+    known: 0.4,
+    ms: 2,
+    safe: 1,
+    outside: 0,
+  }),
+  stockQuote: fam([null, null, null, 'test'], {
+    vol: 'time',
+    period: [1, 2],
+    pSame: 0.9,
+    pool: 3,
+    known: 0.3,
+    ms: 5,
+    safe: 1,
+    outside: 1,
+  }),
+  ticketStatus: fam([null, null, null, 'test'], {
+    vol: 'time',
+    period: [4, 7],
+    pSame: 0.85,
+    pool: 3,
+    known: 0.4,
+    ms: 4,
+    safe: 1,
+    outside: 1,
+  }),
+  readme: fam([null, null, null, 'test'], {
+    vol: 'never',
+    pSame: 0.7,
+    pool: 2,
+    known: 0.4,
+    ms: 1,
+    safe: 1,
+    outside: 0,
+  }),
+  noteWrite: fam([null, null, null, 'test'], {
+    vol: 'never',
+    pSame: 0.5,
+    pool: 2,
+    known: 0.5,
+    ms: 2,
+    safe: 0,
+    outside: 0,
+    changes: true,
+  }),
+  pidList: fam([null, null, null, 'test'], {
+    vol: 'write',
+    pWrite: 0.4,
+    pRel: 0.7,
+    pSame: 0.9,
+    pool: 2,
+    known: 0.4,
+    ms: 0.5,
+    safe: 1,
+    outside: 0,
+  }),
+  eventStream: fam([null, null, null, 'test'], {
+    vol: 'always',
+    pSame: 0.8,
+    pool: 2,
+    known: 0.4,
+    ms: 3,
+    safe: 1,
+    outside: 1,
   }),
 }
 function fam(split, o) {

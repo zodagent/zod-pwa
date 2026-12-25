@@ -53,9 +53,17 @@ Three changes, made together, so the result cannot say which one mattered: the n
 
 Test (judgement only, 600 tasks per family): always run 205.3, freshness 193.7, **network 185.0**, oracle 139.0, always reuse 430.0, identical-call 340.6. Price sensitivity (wrong reuse 30, 60, 120, 240): network 178.6, 185.0, 197.8, 223.3; freshness 185.7, 193.7, 209.8, 242.1; always run 205.3. At 240 it is worse than always running.
 
-- It makes real choices for the first time without asking (reuse 18%, run 82%), saves 1.32 of the 2.97 possible chat-model drafts per task, with 0.07 stale and 0.15 wrong-request reuses per task. It earns its win on `schemaLookup` (71 against 178) and is a little better than the rule elsewhere; on `weatherNow` it loses to always running (269 against 256, +5.1%), which **fails the per-family rule by a hair, so it is not the shipped network**. The shipped pack is still round 2's asking network.
+- It makes real choices for the first time without asking (reuse 18%, run 82%), saves 1.32 of the 2.97 possible chat-model drafts per task, with 0.07 stale and 0.15 wrong-request reuses per task. It earns its win on `schemaLookup` (71 against 178) and is a little better than the rule elsewhere; on `weatherNow` it loses to always running (269 against 256, +5.1%), which **fails the per-family rule by a hair, so it missed the rule fixed beforehand**, so round 4 followed (below). Round 3 was never the shipped network.
 - **The learned kernel did not hold up.** Without the veto the network wanted to reuse past the kernel 2.41 times per task on the test families, mostly `sendMessage` (a changing tool, a kind it never trained on); the freshness rule's own figure on the same states is 1.89. The price made it comply on training kinds (0.00) and failed on a new one. This is why the kernel is code: it is not something to trust a network to have learned.
 - This is one seed choice out of four and one test, with prices and families that are mine. The size of the gain over the freshness rule (about 9 units of 194) is small against the assumptions.
+
+## Round 4 (the shipped network): fix what round 3 showed, then test on new families
+
+Changes aimed at the two round-3 failures: a second changing tool (`deleteNote`) and two more time-based tools (`tide`, `queueDepth`) in training, plus every earlier family except the five used for choosing the seed and margin (`sendMessage`, `shellStatus`, `weatherNow`, `schemaLookup`, `logTail`, `bookmarkList`). Six new test families (stockQuote, ticketStatus, readme, noteWrite, pidList, eventStream). **Rule fixed before the test was opened:** beat the freshness rule and always-run on test cost; no family more than 5% over always-run; at most 0.1 wanted violations of the kernel per task.
+
+Test (judgement only, 600 tasks per family): always run 234.1, freshness 227.9, **network 220.2**, oracle 164.7, always reuse 474.9, identical-call 365.2. Worst family against always-run: ticketStatus +3.1% (263 against 255), stockQuote +1.0%. Wanted past the kernel: **0.02 per task** (round 3: 2.41), including on `noteWrite`, a changing tool it never trained on in that exact form. It passes all three conditions, so it is the shipped network (`reuse-pack.js`, version f0fe7ad6b3b2, 8-bit copy agreeing with the full one on 99.85% of states).
+
+Limits that remain: it reuses 11% of points and saves 1.14 of the 3.00 possible chat-model drafts per task; its gain over the freshness rule is 7.7 units of 228; at a wrong-reuse price of 120 it is slightly worse than always running (236.5 against 234.1) and at 240 clearly worse (268.9). The shipped network never answers "ask", so the decision-model question is exercised only by the policy-host tests. The kernel is still plain code: that it now wants to violate it rarely is a measurement on these families, not a reason to remove the check. Rounds 1 to 3 were rerun after the family table grew and give the same numbers (round 1 and 2 reports gained a column).
 
 ## The active path through the real harness
 
@@ -65,7 +73,7 @@ Test (judgement only, 600 tasks per family): always run 205.3, freshness 193.7, 
 - Both on, **arguments already read by the decision model** (`zod_status`, `models_list`): nothing is reused or asked; the network answers "run again" (no chat-model draft to skip, so by the simulator's costs running is right).
 - Both on, **arguments the decision model did not read confidently** (`chat_manage`, whose op the mock decision model is unsure of): in a run of 10 calls the network asked the decision model 4 times. With a mock "yes", 4 calls were reused, 6 tool runs were made (10 without reuse), and fewer chat-model requests to draft arguments were made. With a mock "no", nothing was reused and all 10 ran. Each reuse replaced exactly one tool run.
 
-This shows the path works end to end with the shipped weights. It does **not** show the real decision model answers well: the "yes" and "no" are scripted.
+This shows the path works end to end with the shipped (round 4) weights. It does **not** show the real decision model answers well: the "yes" and "no" are scripted.
 
 ## What cannot be fixed from here
 

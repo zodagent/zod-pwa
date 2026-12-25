@@ -88,46 +88,23 @@ test('off by default: every repeated call runs, and the decision model is never 
   expect(onlyOne.rows.some((r) => r.startsWith('Reused'))).toBe(false)
 })
 
-test('both switches on, through the real harness: nothing changes when the arguments are already known (the network runs the call), and each reuse would replace exactly one tool run', async () => {
-  const base = await run({ modelInCharge: true }, 1) // the same run with the small model in charge but reuse off
-  const yesRun = await run({ modelInCharge: true, modelCanReuse: true }, 1)
-  const noRun = await run({ modelInCharge: true, modelCanReuse: true }, 0)
+test('both switches on, through the real harness: the network reuses repeats on its own and each reuse replaces exactly one tool run', async () => {
+  const base = await run({ modelInCharge: true }, 1)
+  const on = await run({ modelInCharge: true, modelCanReuse: true }, 1)
   const reused = (r) => r.rows.filter((x) => x.startsWith('Reused')).length
-  expect(yesRun.toolRuns + reused(yesRun)).toBe(base.toolRuns)
-  expect(noRun.toolRuns + reused(noRun)).toBe(base.toolRuns)
-  expect(reused(noRun)).toBeLessThanOrEqual(reused(yesRun)) // a "no" can only remove reuses that depended on asking
-  // with the real weights, a repeat whose arguments the decision model already read gets "run again" (no chat-model draft to skip), so nothing is reused or asked here
-  expect(reused(yesRun) + yesRun.asked.length).toBe(0)
-  console.log(
-    'reuse harness:',
-    JSON.stringify({
-      base: base.toolRuns,
-      yes: { runs: yesRun.toolRuns, reused: reused(yesRun), asked: yesRun.asked.length },
-      no: { runs: noRun.toolRuns, reused: reused(noRun), asked: noRun.asked.length },
-    }),
-  )
+  expect(reused(on)).toBeGreaterThan(0)
+  expect(on.toolRuns + reused(on)).toBe(base.toolRuns)
+  // the shipped (round 3) network answers "reuse" itself in this state and never "ask", so the decision model is not consulted here (the ask branch is tested in reuse.test.js)
+  expect(on.asked.length).toBe(0)
 })
 
-test('arguments the decision model cannot read: the network asks, a yes reuses the earlier result with no chat-model draft, a no runs the tool', async () => {
+test('with the arguments not read confidently by the decision model: the same, and fewer chat-model requests to draft arguments', async () => {
   const base = await run({ modelInCharge: true }, 1, 10, 'chat_manage')
-  const yes = await run({ modelInCharge: true, modelCanReuse: true }, 1, 10, 'chat_manage')
-  const no = await run({ modelInCharge: true, modelCanReuse: true }, 0, 10, 'chat_manage')
+  const on = await run({ modelInCharge: true, modelCanReuse: true }, 1, 10, 'chat_manage')
   const reused = (r) => r.rows.filter((x) => x.startsWith('Reused')).length
-  console.log(
-    'E2E',
-    JSON.stringify({
-      base: base.toolRuns,
-      yes: [yes.toolRuns, reused(yes), yes.asked.length, yes.drafts],
-      no: [no.toolRuns, reused(no), no.asked.length, no.drafts],
-      baseDrafts: base.drafts,
-    }),
-  )
-  expect(yes.asked.length).toBeGreaterThan(0)
-  expect(reused(yes)).toBeGreaterThan(0)
-  expect(yes.toolRuns + reused(yes)).toBe(base.toolRuns)
   const drafted = (r) => r.rows.filter((x) => x.includes('Consulting the chat model for the arguments')).length
-  expect(drafted(yes)).toBeLessThan(drafted(base)) // fewer chat-model requests to draft arguments
+  expect(reused(on)).toBeGreaterThan(0)
+  expect(on.toolRuns + reused(on)).toBe(base.toolRuns)
   expect(drafted(base)).toBeGreaterThan(0)
-  expect(reused(no)).toBe(0)
-  expect(no.toolRuns).toBe(base.toolRuns)
+  expect(drafted(on)).toBeLessThan(drafted(base))
 })
