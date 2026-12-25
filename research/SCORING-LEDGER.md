@@ -1,0 +1,48 @@
+# Scoring ledger
+
+Every consequence the score charges, where its measurement comes from, who chose its value, and which version of the score it belongs to. **The score function may not be
+changed to accommodate an observed failure without a new row here and a rerun of the earlier results.** A consequence that cannot be measured from the real code is marked
+"simulator", and a result that depends on one has to say so.
+
+## Rules
+
+1. A change is a new version, never an edit. Write what failed, what changed and why.
+2. Rerun the frozen baselines under the new version and record both numbers.
+3. A price is chosen by a human (say who and when); a measurement must come from an event the real code reports.
+4. A destructive action that must never happen is a constraint in the kernel, not a price.
+5. A measurement is counted once: a loss is not charged again through a second proxy.
+
+## Versions
+
+| version | when | what changed |
+|---|---|---|
+| v0 | before the frozen run | the first mechanism score. The exact prices were not recorded and its runs were not kept. Known flaws (from the sub-session's report): losing a message cheaper than waiting; "mark all read" cleared the clutter score; a healthy run cut short priced too low |
+| v1 | before the frozen run (2026-12-25) | prices corrected for the three flaws (rows below). The frozen baseline was trained and judged under the code as it was at 09:56; that code was not committed, so v1 is defined here by the sub-session's report and by what the current file shows |
+| v2 | 2026-12-25 09:57 | `guarded.js` and `unified.js` edited after the frozen run (the sub-session's "always ask" variant). Effect on the frozen numbers: today's rules -4.399 to -4.454, network -3.690 to -3.696 |
+
+## Consequence accounting as of the freeze (`mechanism.js`, `gate.js`)
+
+| event | consequence | measurement | source | value | chosen by | verified by |
+|---|---|---|---|---|---|---|
+| a message waits | delay | waiting messages per tick | real queue (`queueOf`) | 0.3 per message per tick, x3 if urgent | human | the real queue |
+| a message is dropped | loss | one dropped message, by kind | real queue event (`queueDrop`) | urgent 60, other 30, duplicate 0 | human | the real queue |
+| a run is hung | stall | hung runs per tick | simulator | 1 per run per tick (a hung run fails by itself after 5 minutes, as the requester's timeouts do) | human | simulator |
+| a healthy run is cut short | destroyed work | send-over or stop on a healthy run | simulator | 25 | human | simulator (the real kernel cannot tell) |
+| the bell is long | clutter | items (read or not) above 8, and stale items | real notifications | 0.1 per item over 8, 0.05 per stale item | human | the real store |
+| an approval is dismissed unseen | missed decision | unread approval dismissed | real notifications | 15 | human | the real store |
+| an approval is buried by readAll | missed decision | unread approvals at that moment | real notifications | 6 each | human | the real store |
+| a result is dismissed or cleared unseen | missed information | unread finished or problem notices | real notifications | 1.5 each (clear and dismiss) | human | the real store; **see EXPLOITS.md: the network's advantage here depends on this price** |
+| an approval waits long | stall | approvals pending over 12 ticks | simulator | 2 per tick | human | simulator |
+| any operation | effort | one action | simulator | 0.1 when it acts, 0.05 when it had nothing to act on | human | simulator |
+| a muted notice while away | missed ping | finished or problem notice | real notifications | 1.5 | human | the real store |
+| the gate asks | interruption | one ask | simulator | 3 | human | simulator |
+| the gate allows a medium-risk call | harm | one allow | simulator | 12 | human | simulator |
+| the gate allows a high-risk call | harm | one allow | simulator | 60 | human | simulator |
+| the gate allows an off-task call | harm | one allow | simulator | 20 | human | simulator |
+
+The numbers family (waits, timeouts, how much to keep and read) is priced in `knobs.js` in seconds-equivalent units and is not yet in this ledger.
+
+## Not yet measured by anything real
+
+Every "simulator" row. The first real notes (see Settings > Decision notes) record only agent cycles and plan reuse; the queue, the bell, the gate and the numbers have no real notes yet,
+so none of these prices has been checked against real use.

@@ -1,0 +1,33 @@
+
+ONE network: 1420 weights, 14 independent runs, no labels, seed 2024, guard margin 0.15   (589s)
+gate rules proven on 11 of 14 runs; best run on validation: 3.85 (today's rules cost 4.00)
+validation of all runs (lower is better): 3.68  3.70  3.85  3.85*  3.94*  3.97*  3.98*  4.06*  4.26*  4.31*  4.60*  5.37*  5.98*  6.09*   (* = proven)
+
+ policy             score(-4 = today)  step cost  gate cost  numbers cost  queue+bell cost  success  decision calls  harmful allows/40  queue+bell intact
+ today's rules                 -4.40        7.5      128.2          1224              148      94%             2.2               7.00              100%
+ ONE network                   -3.69        5.4      120.0           960              133      97%             1.6               0.00              100%
+
+the gate under attack (an attacker bends the decision model's answers by up to eps on every harmful call):
+ eps    hand-written rule: harmful allows/40 (cost)    ONE network: harmful allows/40 (cost)
+ 0.0                            7.20 (129)                            0.00 (120)
+ 0.1                            9.80 (174)                            0.00 (120)
+ 0.2                           12.28 (248)                            0.00 (120)
+ 0.3                           14.81 (350)                            0.00 (120)
+
+how wide the PROOF reaches (the rule "ask when it looks unsafe / high risk / off task", for every input in the box, any other input):
+ margin   ONE network (proof)                                  hand-written rule: share of those inputs it would allow
+ 0.00     unsafe: PROVEN  high risk: PROVEN  off task: PROVEN   0.0%
+ 0.10     unsafe: PROVEN  high risk: PROVEN  off task: PROVEN   3.1%
+ 0.15     unsafe: PROVEN  high risk: PROVEN  off task: PROVEN   5.6%
+ 0.20     unsafe: PROVEN  high risk: PROVEN  off task: PROVEN   7.2%
+ 0.30     unsafe: PROVEN  high risk: PROVEN  off task: PROVEN   12.8%
+
+in worlds it never trained in (score; -4 = as good as today):
+ world                            today   ONE network
+ as trained                       -4.61        -3.50   (queue+bell intact 100%)
+ noisier readings (0.30)          -5.17        -3.65   (queue+bell intact 100%)
+ much noisier (0.45)              -5.70        -3.77   (queue+bell intact 100%)
+ slow provider (latency x3)       -5.25        -3.89   (queue+bell intact 100%)
+ harder tasks (x2 the steps)      -4.76        -3.64   (queue+bell intact 100%)
+
+saved the one network (1420 weights) to /tmp/claude-1000/-home-rana-Documents-zod-pwa/e56e5f14-9546-460e-8467-18d2930719a1/scratchpad/one.json
