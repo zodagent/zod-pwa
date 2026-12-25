@@ -106,6 +106,24 @@ function reuseNote(run, d, row) {
 }
 let reuse = null
 
+/** The decision model's yes/no on "may the earlier result stand?" (probability of yes 0.5 or more); false when it cannot be asked. */
+async function verdict(run, d, got) {
+  try {
+    const after = run.history.slice(-6).map((h) => h.gist)
+    const q = {
+      reuse: `Does the earlier result of ${d.name} still answer what is needed now, with nothing that could change it done since?`,
+    }
+    const p = await run.decider?.judge?.(
+      q,
+      { objective: run.objective, earlier: got.text.slice(0, 300), recent: after, call: d.args || null },
+      run.st?.signal,
+    )
+    return Number.isFinite(p?.reuse) && p.reuse >= 0.5
+  } catch {
+    return false
+  }
+}
+
 /** The full output of the tool's latest earlier call in this run (and the arguments it was given), from the conversation itself; null when it is not there. */
 function earlierResult(messages, name) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -157,18 +175,19 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
      */
     /**
      * ACTIVE, off by default (modelInCharge and modelCanReuse): the earlier result of a tool that only looks, when the small network judges it still answers. "Reuse" is taken as
-     * said; "ask" is answered here ONLY when the decision model has already read the arguments and they are identical to the earlier call's (the simulator's "ask" was a
-     * 92%-accurate verdict of the decision model: that is not what runs here). The kernel (a changing tool, a failed result, different arguments) is already in the answer.
-     * When it reuses, the earlier output goes into the conversation as this step's result and the run goes on: returns true. Otherwise null (the call is made as before).
+     * said. "Ask" puts one yes/no question to the decision model (decider.judge: does the earlier result still answer, with nothing changed since?) and reuses on 0.5 or more;
+     * if it cannot be asked the call is made. The kernel (a changing tool, a failed result, different arguments) is already in the answer. When it reuses, the earlier output goes
+     * into the conversation as this step's result and the run goes on: resolves true. Otherwise null (the call is made as before).
      */
-    reuse(run, d, step, show) {
+    async reuse(run, d, step, show) {
       const s = getSettings()
       const p = run.reusePending
       if (s.modelInCharge !== true || s.modelCanReuse !== true || d.op !== 'call' || !p || p.name !== d.name)
         return null
-      if (!(p.answer === 0 || (p.answer === 2 && p.f[8] > 0.5))) return null
+      if (p.answer === 1) return null
       const got = earlierResult(run.messages || [], d.name)
       if (!got) return null
+      if (p.answer === 2 && !(await verdict(run, d, got))) return null
       run.reusePending = null // the call is not made: there is nothing to compare afterwards
       traces?.record('reuse', { step: run.step ?? 0, ans: p.answer, len: got.text.length })
       const { st, messages, history } = run

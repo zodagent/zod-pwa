@@ -52,7 +52,7 @@ export const SETTING_KEYS = {
     def: false,
     type: 'bool',
     about:
-      'With "model in charge" on, let the small model reuse the earlier result of a looking-only tool instead of asking the chat model to draft and run the call again (off: the call is always made). Experimental: only simulated so far.',
+      'With "model in charge" on, let the small model reuse the earlier result of a looking-only tool instead of asking the chat model to draft and run the call again; when unsure it asks the decision model (off: the call is always made). Experimental: only simulated so far.',
   },
   traces: {
     def: true,

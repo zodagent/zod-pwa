@@ -133,7 +133,7 @@ test('the consequence report counts the reuse shadow and checks it against what 
   expect(u.ask).toEqual({ n: 1, checked: 1, same: 1 })
 })
 
-test('active reuse is off by default and only on both switches; it returns the earlier full output, and never for a tool that changes things', () => {
+test('active reuse is off by default and only on both switches; it returns the earlier full output, and never for a tool that changes things', async () => {
   const hist = [
     gist('models_list', '{"query":"free"}', 'a'),
     gist('models_list', '{"query":"free"}', 'a'),
@@ -168,14 +168,14 @@ test('active reuse is off by default and only on both switches; it returns the e
   for (const settings of [{}, { modelInCharge: true }, { modelCanReuse: true }]) {
     const { policy, run } = mk(settings)
     policy.cycle(run, 1, d, d)
-    expect(policy.reuse(run, d, 1, () => {})).toBe(null)
+    expect(await policy.reuse(run, d, 1, () => {})).toBe(null)
   }
   // both switches on: whatever the network says, the answer is either null or the earlier output, and a changing tool is always null
   const { policy, run } = mk({ modelInCharge: true, modelCanReuse: true })
   policy.cycle(run, 1, d, d)
   run.outputs = []
   const shown = []
-  const got = policy.reuse(run, d, 1, (...a) => shown.push(a))
+  const got = await policy.reuse(run, d, 1, (...a) => shown.push(a))
   expect(got === true || got === null).toBe(true)
   if (got) {
     expect(messages.at(-1).content).toBe('the whole list')
@@ -185,5 +185,54 @@ test('active reuse is off by default and only on both switches; it returns the e
   const other = mk({ modelInCharge: true, modelCanReuse: true })
   other.run.history = [...hist, gist('fs_write', '{"path":"x"}', 'ok')]
   other.policy.cycle(other.run, 1, w, w)
-  expect(other.policy.reuse(other.run, w, 1, () => {})).toBe(null)
+  expect(await other.policy.reuse(other.run, w, 1, () => {})).toBe(null)
+})
+
+test('an "ask" answer puts one yes/no question to the decision model and reuses only on a yes; no decider means the call is made', async () => {
+  const mk = (judge) => {
+    const settings = { modelInCharge: true, modelCanReuse: true }
+    const files = createFileStore(memoryAdapter())
+    const policy = createPolicyHost({
+      traces: createTraces({ files, getSettings: () => settings }),
+      getSettings: () => settings,
+    })
+    const messages = [
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id: 'c1', function: { name: 'models_list', arguments: '{}' } }],
+      },
+      { role: 'tool', tool_call_id: 'c1', content: 'the whole list' },
+    ]
+    const run = {
+      history: [gist('models_list', '{}', 'a')],
+      messages,
+      outputs: [],
+      st: {},
+      objective: 'x',
+      decider: judge && { judge },
+      reusePending: { answer: 2, name: 'models_list' },
+    }
+    return { policy, run, messages }
+  }
+  const d = { op: 'call', name: 'models_list', args: {} }
+  const asked = []
+  const yes = mk(async (q) => {
+    asked.push(q)
+    return { reuse: 0.9 }
+  })
+  expect(await yes.policy.reuse(yes.run, d, 1, () => {})).toBe(true)
+  expect(asked.length).toBe(1)
+  expect(yes.messages.at(-1).content).toBe('the whole list')
+  const no = mk(async () => ({ reuse: 0.2 }))
+  expect(await no.policy.reuse(no.run, d, 1, () => {})).toBe(null)
+  const none = mk(null)
+  expect(await none.policy.reuse(none.run, d, 1, () => {})).toBe(null)
+  const broken = mk(async () => {
+    throw new Error('down')
+  })
+  expect(await broken.policy.reuse(broken.run, d, 1, () => {})).toBe(null)
+  const changed = mk(async () => ({ reuse: 1 }))
+  changed.run.reusePending.answer = 1
+  expect(await changed.policy.reuse(changed.run, d, 1, () => {})).toBe(null)
 })

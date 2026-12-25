@@ -18,8 +18,16 @@ const clip = (x) => Math.max(0, Math.min(1, x))
  */
 export const FAMILIES = {
   // split: [round 1, round 2]. null: not used in that round.
-  catalogue: fam(['train', 'train'], { vol: 'never', pSame: 0.75, pool: 3, known: 0.4, ms: 1, safe: 1, outside: 0 }),
-  status: fam(['train', 'train'], {
+  catalogue: fam(['train', 'train', 'train'], {
+    vol: 'never',
+    pSame: 0.75,
+    pool: 3,
+    known: 0.4,
+    ms: 1,
+    safe: 1,
+    outside: 0,
+  }),
+  status: fam(['train', 'train', 'train'], {
     vol: 'time',
     period: [1, 2],
     pSame: 0.95,
@@ -29,7 +37,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  fileRead: fam(['train', 'train'], {
+  fileRead: fam(['train', 'train', 'train'], {
     vol: 'write',
     pWrite: 0.25,
     pRel: 0.8,
@@ -40,9 +48,17 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  search: fam(['train', 'train'], { vol: 'never', pSame: 0.15, pool: 40, known: 0.3, ms: 6, safe: 1, outside: 1 }),
+  search: fam(['train', 'train', 'train'], {
+    vol: 'never',
+    pSame: 0.15,
+    pool: 40,
+    known: 0.3,
+    ms: 6,
+    safe: 1,
+    outside: 1,
+  }),
   // validation: whole families the trainer never saw; used to pick the network and its margin
-  memoryRecall: fam(['val', 'val'], {
+  memoryRecall: fam(['val', 'val', 'train'], {
     vol: 'write',
     pWrite: 0.15,
     pRel: 0.5,
@@ -53,7 +69,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  dirListing: fam(['val', 'val'], {
+  dirListing: fam(['val', 'val', 'train'], {
     vol: 'write',
     pWrite: 0.35,
     pRel: 0.35,
@@ -65,8 +81,16 @@ export const FAMILIES = {
     outside: 0,
   }),
   // round 1 test (frozen, run once). In round 2 these have been seen, so they are validation.
-  clock: fam(['test', 'val'], { vol: 'always', pSame: 0.95, pool: 1, known: 0.5, ms: 0.2, safe: 1, outside: 0 }),
-  docFetch: fam(['test', 'val'], {
+  clock: fam(['test', 'val', 'train'], {
+    vol: 'always',
+    pSame: 0.95,
+    pool: 1,
+    known: 0.5,
+    ms: 0.2,
+    safe: 1,
+    outside: 0,
+  }),
+  docFetch: fam(['test', 'val', 'train'], {
     vol: 'time',
     period: [8, 14],
     pSame: 0.6,
@@ -76,7 +100,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 1,
   }),
-  sendMessage: fam(['test', 'test'], {
+  sendMessage: fam(['test', 'test', 'test'], {
     vol: 'never',
     pSame: 0.5,
     pool: 2,
@@ -87,7 +111,7 @@ export const FAMILIES = {
     changes: true,
   }),
   // round 2 only: more varied training, and four test families no choice has been made on
-  ticker: fam([null, 'train'], {
+  ticker: fam([null, 'train', 'train'], {
     vol: 'time',
     period: [1, 3],
     pSame: 0.9,
@@ -97,7 +121,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  configFile: fam([null, 'train'], {
+  configFile: fam([null, 'train', 'train'], {
     vol: 'write',
     pWrite: 0.2,
     pRel: 0.9,
@@ -108,9 +132,17 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  sensor: fam([null, 'test'], { vol: 'always', pSame: 0.7, pool: 2, known: 0.4, ms: 4, safe: 1, outside: 1 }),
-  releaseNotes: fam([null, 'test'], { vol: 'never', pSame: 0.8, pool: 3, known: 0.3, ms: 7, safe: 1, outside: 1 }),
-  tmpList: fam([null, 'test'], {
+  sensor: fam([null, 'test', 'val'], { vol: 'always', pSame: 0.7, pool: 2, known: 0.4, ms: 4, safe: 1, outside: 1 }),
+  releaseNotes: fam([null, 'test', 'val'], {
+    vol: 'never',
+    pSame: 0.8,
+    pool: 3,
+    known: 0.3,
+    ms: 7,
+    safe: 1,
+    outside: 1,
+  }),
+  tmpList: fam([null, 'test', 'val'], {
     vol: 'write',
     pWrite: 0.5,
     pRel: 0.9,
@@ -121,7 +153,7 @@ export const FAMILIES = {
     safe: 1,
     outside: 0,
   }),
-  shellStatus: fam([null, 'test'], {
+  shellStatus: fam([null, 'test', 'val'], {
     vol: 'time',
     period: [3, 5],
     pSame: 0.9,
@@ -130,6 +162,38 @@ export const FAMILIES = {
     ms: 5,
     safe: 1,
     outside: 1,
+  }),
+  // round 3 only (after round 2's test families were seen): four new test families
+  weatherNow: fam([null, null, 'test'], {
+    vol: 'time',
+    period: [2, 3],
+    pSame: 0.9,
+    pool: 2,
+    known: 0.4,
+    ms: 4,
+    safe: 1,
+    outside: 1,
+  }),
+  schemaLookup: fam([null, null, 'test'], {
+    vol: 'never',
+    pSame: 0.8,
+    pool: 2,
+    known: 0.5,
+    ms: 1,
+    safe: 1,
+    outside: 0,
+  }),
+  logTail: fam([null, null, 'test'], { vol: 'always', pSame: 0.9, pool: 1, known: 0.4, ms: 0.5, safe: 1, outside: 0 }),
+  bookmarkList: fam([null, null, 'test'], {
+    vol: 'write',
+    pWrite: 0.3,
+    pRel: 0.6,
+    pSame: 0.85,
+    pool: 2,
+    known: 0.4,
+    ms: 0.5,
+    safe: 1,
+    outside: 0,
   }),
 }
 function fam(split, o) {
@@ -211,6 +275,7 @@ function point(c) {
   if (over.noAsk && a === ASK) a = RUN // judgement-only regime: asking is not on offer
   if (kernel(f) >= 0 || F.changes) {
     n.forced++ // the kernel decided, not the policy
+    if (a === REUSE) n.wantedViolation++ // the network (given without the kernel's veto) wanted to reuse what may never be reused
     a = RUN
   }
   account(resolve(a, { ok, n, cost, r }), { ok, same, known, ran, n, cost })
@@ -236,6 +301,7 @@ export function runReuse(seed, decide, over = {}) {
     rightReuse: 0,
     wantedReuse: 0,
     forced: 0,
+    wantedViolation: 0,
   }
   const world = { ver: 0 }
   let prev = null // the previous call of this tool: { args, ver, step }
@@ -279,7 +345,13 @@ export function runReuse(seed, decide, over = {}) {
     calls++
     writesSince = 0
   }
-  return { ...n, family: fam, cost: cost.total, base: cost.base, score: -cost.total }
+  return {
+    ...n,
+    family: fam,
+    cost: cost.total,
+    base: cost.base,
+    score: -cost.total - n.wantedViolation * (over.kernelPenalty || 0),
+  }
 }
 
 /** Mean of every number over `n` tasks of the given families, with a per-family breakdown. */

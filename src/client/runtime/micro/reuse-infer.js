@@ -53,7 +53,8 @@ export function createReuse(weights, minMargin = 0, mask = []) {
     for (const i of mask) x[i] = 0 // inputs the network is not allowed to read (round 2 hides `outside`: it had become a stand-in for the task family)
     const { best, margin } = top(forward(REUSE_SHAPE, weights, x, out))
     const forced = kernel(f)
-    if (forced >= 0) return { answer: forced, raw: best, margin, vetoed: best === REUSE }
-    return { answer: margin < minMargin ? RUN : best, raw: best, margin, vetoed: false }
+    const free = margin < minMargin ? RUN : best // what the network says before the kernel (the simulator applies the kernel itself in round 3, to count what it wanted)
+    if (forced >= 0) return { answer: forced, free, raw: best, margin, vetoed: best === REUSE }
+    return { answer: free, free, raw: best, margin, vetoed: false }
   }
 }

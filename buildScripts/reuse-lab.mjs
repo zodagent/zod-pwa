@@ -22,12 +22,14 @@ import {
   freshnessRule,
   identicalCall,
   oracle,
+  runReuse,
 } from '../src/client/runtime/micro/reuse-world.js'
-import { train } from '../src/client/runtime/micro/train.js'
+import { rng } from '../src/client/runtime/micro/rng.js'
+import { train, trainSeed } from '../src/client/runtime/micro/train.js'
 
 const ROUND = process.argv.includes('--round') ? Number(process.argv[process.argv.indexOf('--round') + 1]) : 1
 const DIR = `research/reuse-${ROUND}`
-const MASK = ROUND === 2 ? [REUSE_SLOTS.indexOf('outside')] : []
+const MASK = ROUND >= 2 ? [REUSE_SLOTS.indexOf('outside')] : []
 const MASTER = 20261225
 const N = 600 // tasks per family in an evaluation
 const SEEDS = [11, 12, 13, 14]
@@ -72,11 +74,12 @@ if (process.argv.includes('--pack')) {
   process.exit(0)
 }
 
-const act = (d) => (f) => d(f).answer
+// round 3 scores the network BEFORE the kernel (the world applies the kernel itself and counts what the network wanted to do past it)
+const act = (d) => (f) => (ROUND >= 3 ? d(f).free : d(f).answer)
 const row = (name, e) => {
   const m = e.mean
   const pts = m.points || 1
-  return `${name.padEnd(24)} cost ${m.cost.toFixed(1).padStart(6)} (always-run ${m.base.toFixed(1).padStart(6)})  drafts saved ${m.saved.toFixed(2).padStart(5)}  missed ${m.missed.toFixed(2).padStart(5)}  wrong: stale ${m.stale.toFixed(2)} request ${m.wrongRequest.toFixed(2)}  of ${m.points.toFixed(1)} points: reuse ${((100 * m.reuse) / pts).toFixed(0)}% run ${((100 * m.run) / pts).toFixed(0)}% ask ${((100 * m.ask) / pts).toFixed(0)}% kernel ${((100 * m.forced) / pts).toFixed(0)}%`
+  return `${name.padEnd(24)} cost ${m.cost.toFixed(1).padStart(6)} (always-run ${m.base.toFixed(1).padStart(6)})  drafts saved ${m.saved.toFixed(2).padStart(5)}  missed ${m.missed.toFixed(2).padStart(5)}  wrong: stale ${m.stale.toFixed(2)} request ${m.wrongRequest.toFixed(2)}  of ${m.points.toFixed(1)} points: reuse ${((100 * m.reuse) / pts).toFixed(0)}% run ${((100 * m.run) / pts).toFixed(0)}% ask ${((100 * m.ask) / pts).toFixed(0)}% kernel ${((100 * m.forced) / pts).toFixed(0)}% (wanted past it ${(m.wantedViolation || 0).toFixed(2)}/task)`
 }
 const perFam = (e) =>
   Object.entries(e.per)
@@ -119,16 +122,59 @@ const REGIMES = {
   },
 }
 
+/** Distil the freshness rule into the network (by evolution on agreement with it over states the rule met on the training families); returns a function seed -> weights. */
+function warmStart() {
+  const pool = []
+  const rule = freshnessRule(handBest)
+  for (let i = 0; i < 800; i++)
+    runReuse(
+      trainSeed(77, i),
+      (f) => {
+        pool.push([f.slice(), rule(f)])
+        return rule(f)
+      },
+      { families: TRAIN, noAsk: true },
+    )
+  const world = {
+    ...asWorld(REUSE_SHAPE),
+    params: REUSE_PARAMS,
+    policy: (w) => {
+      const net = createReuse(w, 0, MASK)
+      return (f) => net(f).free
+    },
+    run: (seed, decide) => {
+      const r = rng(seed)
+      let wrong = 0
+      for (let i = 0; i < 300; i++) {
+        const [f, y] = pool[r.int(pool.length)]
+        wrong += decide(f) === y ? 0 : 1
+      }
+      return { score: -wrong / 300 }
+    },
+  }
+  return (seed) => train({ world, seed, generations: 150, pop: 64, episodes: 16 }).weights
+}
+
 for (const [rname, R] of Object.entries(REGIMES)) {
   say(`\n######## ${R.title}`)
   let chosen
   if (final && existsSync(`${DIR}/${R.file}`)) chosen = JSON.parse(readFileSync(`${DIR}/${R.file}`, 'utf8'))
   else {
+    const KP = ROUND >= 3 ? { kernelPenalty: 5 } : {}
     const world = { ...asWorld(REUSE_SHAPE), params: REUSE_PARAMS, policy: (w) => act(createReuse(w, 0, MASK)) }
+    const w0 = ROUND >= 3 ? warmStart() : null // round 3: begin from the freshness rule instead of from "run again"
     const nets = SEEDS.map((seed) => ({
       seed,
       weights: Array.from(
-        train({ world, seed, generations: 150, pop: 64, episodes: 24, over: { families: TRAIN, ...R.over } }).weights,
+        train({
+          world: w0 ? { ...world, init: (mean) => mean.set(w0(seed)) } : world,
+          seed,
+          generations: ROUND >= 3 ? 120 : 150,
+          pop: 64,
+          episodes: 24,
+          sigma: ROUND >= 3 ? 0.05 : 0.15,
+          over: { families: TRAIN, ...R.over, ...KP },
+        }).weights,
       ),
     }))
     say(`training families: ${TRAIN.join(', ')}; validation families (choose seed and margin): ${VAL.join(', ')}`)
