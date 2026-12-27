@@ -5,10 +5,10 @@
 **The open source, local-first AI agent workspace and ChatGPT alternative that runs in your browser.**<br>
 No server. No account. Works with OpenRouter, OpenAI, Ollama and LM Studio, and uses MCP tools.
 
-[![MIT license](https://img.shields.io/github/license/zodagent/zod-pwa?color=3d7de0)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/zodagent/zod-pwa/ci.yml?label=checks)](https://github.com/zodagent/zod-pwa/actions)
-[![Stars](https://img.shields.io/github/stars/zodagent/zod-pwa?style=flat&color=e8b84a)](https://github.com/zodagent/zod-pwa/stargazers)
-[![Daemon](https://img.shields.io/github/v/release/zodagent/zod-daemon?label=daemon&color=3fb97a)](https://github.com/zodagent/zod-daemon/releases)
+[![MIT license](docs/badges/license.svg)](LICENSE)
+[![CI](https://github.com/zodagent/zod-pwa/actions/workflows/ci.yml/badge.svg)](https://github.com/zodagent/zod-pwa/actions)
+[![Daemon](docs/badges/daemon.svg)](https://github.com/zodagent/zod-daemon/releases)
+&nbsp;[⭐ Star on GitHub](https://github.com/zodagent/zod-pwa/stargazers)
 
 ### [**▶ Try it now**](https://zodagent.github.io/zod-pwa/) &nbsp;·&nbsp; [Website](https://www.zodagent.com) &nbsp;·&nbsp; [Docs](https://www.zodagent.com/resources/docs) &nbsp;·&nbsp; [Download the daemon](https://www.zodagent.com/resources/download)
 
