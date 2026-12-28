@@ -75,15 +75,29 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
 
   async function api(method, path, body) {
     if (!conn) throw new Error('not paired with the daemon')
-    let r
-    try {
-      r = await fetchImpl(`${base(conn.port)}${path}`, {
+    const send = (port) =>
+      fetchImpl(`${base(port)}${path}`, {
         method,
         headers: { authorization: `Bearer ${conn.token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       })
+    const gone = () => new Error('the daemon is not answering (is it running? zod-daemon start)')
+    let r
+    try {
+      r = await send(conn.port)
     } catch {
-      throw new Error('the daemon is not answering (is it running? zod-daemon start)')
+      // Nothing answers on the port this browser remembers: the daemon may have started on another one (a restart, another copy holding the port).
+      // Look for it, keep the port it is on, and ask once more. A daemon with another token still says 401 below, and the person pairs again.
+      const found = await discover(null)
+      if (!found || found.port === conn.port) throw gone()
+      conn = { ...conn, port: found.port }
+      store.set('daemon', JSON.stringify(conn))
+      toolCache = null
+      try {
+        r = await send(conn.port)
+      } catch {
+        throw gone()
+      }
     }
     if (r.status === 401 || r.status === 403) {
       forget()

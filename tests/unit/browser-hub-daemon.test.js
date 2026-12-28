@@ -22,7 +22,7 @@ const callTool = (id, name, args) => ({
 })
 
 /** An in-process daemon on port 8785 (and a model provider): fetch is routed to them by address. */
-function world({ turns = [], paired = true, decide = null } = {}) {
+function world({ turns = [], paired = true, decide = null, savedPort = 8785 } = {}) {
   const daemon = {
     calls: [],
     saved: [],
@@ -147,7 +147,7 @@ function world({ turns = [], paired = true, decide = null } = {}) {
     }
     return new Response('', { status: 404 })
   }
-  const secrets = paired ? { daemon: JSON.stringify({ port: 8785, token: daemon.token }) } : {}
+  const secrets = paired ? { daemon: JSON.stringify({ port: savedPort, token: daemon.token }) } : {}
   const hub = createBrowserHub({
     files: createFileStore(memoryAdapter()),
     secrets,
@@ -194,6 +194,26 @@ describe('the link to the daemon', () => {
     expect((await post(hub, '/api/daemon/start', {})).status).toBe(409)
     await post(hub, '/api/daemon/unlink', {})
     expect((await hub.handle('GET', '/api/daemon')).json.paired).toBe(false)
+  })
+
+  test('finds the daemon again when it is no longer on the port this browser remembers', async () => {
+    // the browser remembers 8786 (an older copy of the daemon); the daemon answers on 8785
+    const { hub, secrets } = world({ savedPort: 8786 })
+    expect(JSON.parse(secrets.daemon).port).toBe(8786)
+    expect((await post(hub, '/api/daemon/pause', {})).json.paused).toBe(true)
+    expect(JSON.parse(secrets.daemon).port).toBe(8785) // kept for next time
+    expect(hub.link.paired()).toBe(true)
+    // and with no daemon anywhere it still says so, and still remembers the pairing
+    const kept = { daemon: JSON.stringify({ port: 8786, token: 'tok-tok-tok-tok-tok-tok-tok-tok' }) }
+    const lost = createBrowserHub({
+      files: createFileStore(memoryAdapter()),
+      secrets: kept,
+      fetchImpl: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    expect((await post(lost, '/api/daemon/pause', {})).status).toBe(409)
+    expect(JSON.parse(kept.daemon).port).toBe(8786)
   })
 
   test('says so when no daemon runs, and forgets a daemon that stopped accepting it', async () => {
