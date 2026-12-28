@@ -107,8 +107,8 @@ export function manyToolsLine(m, X, c, key, open) {
   const anyRun = m.tools.some(toolRunning),
     nT = m.tools.length,
     tl = `${anyRun ? 'Working: ' : ''}${toolSummary(m.tools)}  ·  ${nT} calls  ·  ${open ? 'Hide' : 'Show'}`
-  icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
-  text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#8c8a84' })
+  icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#a3a19b', 1.6)
+  text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#a3a19b' })
   hit(X, c - 11, mw(tl, 12.5) + 30, 22, key, () => {
     st.toolOpen ||= {}
     st.toolOpen[key] = !open
@@ -284,8 +284,8 @@ function planResult(raw, bad, run, w, lim) {
       c.ok === false ? '#f0a9a4' : '#6fd08a',
       2,
     )
-  for (const l of Array.isArray(j.logs) ? j.logs.slice(0, 6) : []) push(String(l), '#8c8a84', 2)
-  if (!lines.length) push(failed ? 'The plan failed.' : 'Done. It returned nothing.', failed ? '#f0a9a4' : '#8c8a84')
+  for (const l of Array.isArray(j.logs) ? j.logs.slice(0, 6) : []) push(String(l), '#a3a19b', 2)
+  if (!lines.length) push(failed ? 'The plan failed.' : 'Done. It returned nothing.', failed ? '#f0a9a4' : '#a3a19b')
   return { bad: failed, head: failed ? 'failed' : 'result', lines }
 }
 
@@ -409,7 +409,7 @@ export function toolPanel(list, X, W, c, idp) {
     if (dur) {
       // a small bar says how long it took next to the slowest call
       const bw = Math.max(4, Math.round(((Number(r.durationMs) || 0) / maxMs) * 40))
-      text(dur, X + W - 34, cy, { size: 12, color: '#8c8a84', align: 'r' })
+      text(dur, X + W - 34, cy, { size: 12, color: '#a3a19b', align: 'r' })
       rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, 40, 3, '#262625')
       rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, bw, 3, bad ? '#e5534b' : '#3fb97a', { opacity: 0.8 })
     }
@@ -498,9 +498,9 @@ export function toolPanel(list, X, W, c, idp) {
       else {
         let ry = by + 22
         for (const row of q.inKv.rows) {
-          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: '#8c8a84' })
+          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: '#a3a19b' })
           row.lines.forEach((ln, k) => {
-            text(ln, bx + 14 + q.inKv.kw, ry + k * 18, { size: 13, color: row.dim ? '#8c8a84' : '#e3e1db' })
+            text(ln, bx + 14 + q.inKv.kw, ry + k * 18, { size: 13, color: row.dim ? '#a3a19b' : '#e3e1db' })
           })
           ry += row.lines.length * 18 + 6
         }
@@ -525,12 +525,12 @@ export function toolPanel(list, X, W, c, idp) {
         let ry = oy + 22
         for (const row of q.outKv.rows) {
           const main = row.k === 'error' || row.k === 'message'
-          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: bad ? '#b98a86' : '#8c8a84' })
+          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: bad ? '#b98a86' : '#a3a19b' })
           row.lines.forEach((ln, k) => {
             text(ln, bx + 14 + q.outKv.kw, ry + k * 18, {
               size: 13,
               weight: bad && main ? 600 : 400,
-              color: bad ? (main ? '#f4b4af' : '#c9a09c') : row.dim ? '#8c8a84' : '#e3e1db',
+              color: bad ? (main ? '#f4b4af' : '#c9a09c') : row.dim ? '#a3a19b' : '#e3e1db',
             })
           })
           ry += row.lines.length * 18 + 6

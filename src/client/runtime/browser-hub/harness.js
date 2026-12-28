@@ -317,15 +317,11 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       d.ms,
     )
 
-  /** A decision that is not a tool call ends the loop with the words written. (Not sure after the consults it is allowed: the person is told what was done.) */
+  /** A decision that is not a tool call ends the loop with the words written. (A plain reply has no brief: the person is answered as asked.) */
   function endWith(st, provider, messages, d, steps) {
     showChoice(st, d)
-    return speak(
-      st,
-      provider,
-      messages,
-      withEvidence(d.brief || 'Say what was done and what is left, and that you were not sure how to go on.', steps),
-    )
+    const brief = d.brief || (steps.length ? 'Answer the person now: what was done, and what is left if anything.' : '') // a plain reply needs none
+    return speak(st, provider, messages, withEvidence(brief, steps))
   }
 
   /** The chat model, consulted once, splits a job into parts: [{ task, after }], or null when it gave no usable plan. */

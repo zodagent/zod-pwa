@@ -371,7 +371,7 @@ function flow(blocks, c) {
           c = fy + 15 + 24
         }
       }
-      c += 10
+      c = Math.max(c + 10, bottom + 40) // a reply still working has no actions row, but its card still reaches 14px below `bottom`: the next message starts under it
     } else if (b.t === 'muted') {
       text(b.text, X, c, { size: 15, color: COL.mute })
       bottom = c + 11

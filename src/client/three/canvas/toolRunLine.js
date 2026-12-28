@@ -2,7 +2,7 @@
 
 import { st } from './appState.js'
 import { sourcesOf } from './decisionParse.js'
-import { LABEL, SRC } from './decisionRow.js'
+import { LABEL, srcInk } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { MONO } from './renderCore.js'
 import { G } from './shared.js'
@@ -19,7 +19,7 @@ export function runSummary(m, X, c, w) {
   let sx = X + 4
   for (const { src, n, ms, model } of sourcesOf(m.tools)) {
     const part = `${LABEL[src]}${model ? ` · ${model}` : ''} ×${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
-    text(part, sx, c + 44, { size: 12, color: SRC[src], nb: 1 })
+    text(part, sx, c + 44, { size: 12, color: srcInk(src), nb: 1 })
     sx += mw(part, 12) + 24
   }
   return 62

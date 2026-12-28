@@ -22,9 +22,15 @@ export function createSelf({ getSettings, setSettings, chats, library, runner, e
     if (op === 'reset') {
       if (!SETTING_KEYS[key]) return [false, `no setting "${key}"`]
       await setSettings({ [key]: defaultOf(key), ...(SETTING_KEYS[key].also || {}) })
-      return [true, `${key} is back to its default (${defaultOf(key) || 'none'})`]
+      return [true, `${key} is back to its default (${defaultOf(key) || 'none'}); it was ${now[key] ?? defaultOf(key)}`]
     }
     if (op !== 'set') return [false, 'op is get, set or reset']
+    if (!SETTING_KEYS[key]) return [false, `set needs a key: ${Object.keys(SETTING_KEYS).join(', ')}`]
+    if (value === undefined || value === null || value === '')
+      return [
+        false,
+        `set needs a value for ${key}: ${[].concat(SETTING_KEYS[key].values || SETTING_KEYS[key].type).join(', ')}. Call zod_settings again with op "set", key "${key}" and a value.`,
+      ]
     const c = checkSetting(key, value)
     if (c.error) return [false, c.error]
     if (loosens(key, c.value) && !now.yolo) {
@@ -33,7 +39,7 @@ export function createSelf({ getSettings, setSettings, chats, library, runner, e
       if (!ok) return [false, 'the person did not allow it']
     }
     await setSettings({ [key]: c.value, ...(SETTING_KEYS[key].also || {}) })
-    return [true, `${key} is now ${c.value}`]
+    return [true, `${key} is now ${c.value} (it was ${now[key] ?? defaultOf(key)}: to undo, set it back to that)`]
   }
 
   async function chat_manage({ op = 'list', id, title, folder, task }, ctx) {

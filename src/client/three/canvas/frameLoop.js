@@ -10,8 +10,27 @@ import { V } from './shared.js'
 import { ATS, LCUR } from './themes.js'
 import { stepVideoWall, wall } from './wallpaper.js'
 
-/** What the frame loop remembers from one frame to the next. @type {{ lc?: number, rt?: number, z?: number }} */
+/** What the frame loop remembers from one frame to the next. @type {{ lc?: number, rt?: number, z?: number, ready?: number, out?: number }} */
 const FS = {}
+
+// The splash stays until everything is loaded (the wallpaper in the page and the splash's own picture), then 4 more seconds, then it fades.
+// If something never finishes it still goes after 40 s, so a failed download cannot keep the page hidden.
+const SPLASH_HOLD = 4000
+const SPLASH_MAX = 40000
+function splashStep(now) {
+  const S = st.settings,
+    want = S.wallOn !== false && S.wallUrl,
+    wallDone =
+      !want || !!st.vid || !!wall.err || (wall.url === want && !wall.loading && !wall.setting && wall.mix >= 1),
+    ready = wallDone && !window.__zwait
+  if (ready && !FS.ready) FS.ready = now
+  if (!(FS.ready && now - FS.ready >= SPLASH_HOLD) && performance.now() < SPLASH_MAX) return
+  FS.out = 1
+  const bz = document.getElementById('zboot')
+  if (!bz) return
+  bz.style.opacity = '0'
+  setTimeout(() => bz.remove(), 450)
+}
 
 function frame(now) {
   if (now - V.lastT < 14.5) {
@@ -77,21 +96,9 @@ function frame(now) {
     FS.rt = now
     V.renderer.clear()
     renderDepth(V.renderer)
-    if (!FS.z) {
-      FS.z = 1
-      const bz = document.getElementById('zboot')
-      if (bz) {
-        // the one splash stays up for 4 seconds from the start of the page, then fades
-        setTimeout(
-          () => {
-            bz.style.opacity = '0'
-            setTimeout(() => bz.remove(), 450)
-          },
-          Math.max(0, 4000 - performance.now()),
-        )
-      }
-    }
+    FS.z = 1
   }
+  if (FS.z && !FS.out) splashStep(now)
   requestAnimationFrame(frame)
 }
 

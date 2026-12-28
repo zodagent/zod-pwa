@@ -41,7 +41,7 @@ export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1
     const hv = H_(it.id),
       lab = LABEL[it.ic] || '',
       sw = slotW(it.ic),
-      col = it.on ? '#e8b84a' : hv ? '#ffffff' : live ? '#a9a7a1' : '#77756f'
+      col = it.on ? '#e8b84a' : hv ? '#ffffff' : live ? '#c9c7c1' : '#a3a19b'
     icon(it.ic, cx + 7.5, cy, 15, col, 1.5, !!it.on)
     text(lab, cx + 20, cy, { size: 12, weight: 500, color: col, nb: 1 })
     hit(cx - 6, cy - 13, sw, 26, it.id, () => it.fn(cx + 7, cy))
