@@ -87,7 +87,7 @@ flowchart LR
 
 | Part | What it is | Repository |
 |---|---|---|
-| **The app** | the web app, a static site on GitHub Pages | this repository (MIT) |
+| **The app** | the web app, a static site on GitHub Pages | this repository (MIT); it replaces the older desktop app in `zodagent/zodagent`, which is archived |
 | **The daemon** | one small Go program: browser tools, files, a terminal, scheduled routines, an MCP server, Docker | [zod-daemon](https://github.com/zodagent/zod-daemon) (MIT) |
 | **The Chrome extension** | the agent's hands in your own Chrome | [zod-browser-extension](https://github.com/zodagent/zod-browser-extension) (MIT) |
 
