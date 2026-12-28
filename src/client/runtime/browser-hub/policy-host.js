@@ -4,6 +4,7 @@
 //
 // KINDS is the manifest: what each judgement point reads and what it may answer. A new judgement point is a new entry here and a rule, not a new code path in the caller.
 
+import { createBlindTap } from '../micro/blind/adapter.js'
 import { createReuse, decodeReuse, REUSE_ANSWERS, REUSE_SLOTS } from '../micro/reuse-infer.js'
 import { REUSE_PACK } from '../micro/reuse-pack.js'
 import { createShadowTap } from '../micro/strategy/shadow.js'
@@ -138,7 +139,7 @@ function earlierResult(messages, name) {
   return null
 }
 
-export function createPolicyHost({ traces, getSettings = () => ({}) }) {
+export function createPolicyHost({ traces, getSettings = () => ({}), blind = null }) {
   let runner = null
   let tap = null // the strategic controller watching (setting strategistShadow, off by default): it never acts and its failures are swallowed
   /** The strategic controller's record of this cycle, beside the harness's own (numbers only). */
@@ -149,10 +150,27 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
         f(run, step, d)
       } catch {}
     }
-    if (getSettings().strategistShadow !== true) return
-    tap ||= createShadowTap()
-    const shadow = tap.observe(run, step, d)
-    if (shadow) traces.record('strategist', shadow)
+    if (getSettings().strategistShadow === true) {
+      tap ||= createShadowTap()
+      const shadow = tap.observe(run, step, d)
+      if (shadow) traces.record('strategist', shadow)
+    }
+    watchBlind(run, step, d)
+  }
+  let blindTap = null // the blind controller's model pack, downloaded from its repository when the person switches it on (setting blindShadow): it only ever proposes, never acts
+  let blindOf = null
+  const watchBlind = (run, step, d) => {
+    if (!blind || getSettings().blindShadow !== true) return
+    try {
+      const pack = blind.cached()
+      if (!pack) return void blind.ensure() // not installed yet: look at what is stored, or fetch it (not more than every half hour); this cycle is not observed
+      if (blindOf !== pack) {
+        blindOf = pack
+        blindTap = createBlindTap({ weights: pack.network.weights, shape: pack.network.shape })
+      }
+      const row = blindTap.observe(run, step, d)
+      if (row) traces.record('blind', row)
+    } catch {} // it only watches: nothing it does may change the run
   }
   const shadow = () => {
     runner ||= createRunner(decodeWeights(UNIFIED_PACK))

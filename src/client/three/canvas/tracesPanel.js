@@ -24,3 +24,43 @@ export async function eraseTraces() {
   await fetch(FILE, { method: 'DELETE' }).catch(() => null)
   toast('Notes erased.')
 }
+
+// The blind controller (Settings > Decision notes): a small model, downloaded from its own repository (github.com/zodagent/zod-blind-controller) when the person asks, checked and kept on this
+// device. It runs beside the agent in shadow and records what it would have ordered; it never acts. The hub does the work (browser-hub/model-pack.js); these are its buttons.
+const MODEL = '/api/blind-model'
+const ask = (method, sub = '') =>
+  fetch(MODEL + sub, { method })
+    .then((r) => r.json())
+    .catch(() => null)
+
+export async function installBlindModel() {
+  toast('Downloading the model...')
+  const r = await ask('POST', '/install')
+  if (r?.ok)
+    return toast(
+      `${r.installed.name} ${r.installed.version} installed${r.changed ? '' : ' (already up to date)'}. Shadow only.`,
+    )
+  toast(`Not installed: ${r?.problem || 'no answer from the app'}`)
+}
+
+export async function removeBlindModel() {
+  await ask('DELETE')
+  toast('The model was removed from this device.')
+}
+
+/** The rows of the section: the switch and the two buttons. `tg` is the schema's toggle row maker. */
+export const blindRows = (tg) => [
+  tg(
+    'Run the blind controller beside the agent',
+    'Off. A small model (931 weights, trained in a simulator with no teacher) watches each decision and records what it would have ordered, as numbers, in the decision notes. It never acts. Switching it on downloads it from github.com/zodagent/zod-blind-controller.',
+    'blindShadow',
+  ),
+  {
+    t: 'button',
+    l: 'Download or update the blind model',
+    d: 'Fetches, checks and keeps it on this device. Shadow only.',
+    label: 'Download',
+    fn: installBlindModel,
+  },
+  { t: 'button', l: 'Remove the blind model', d: 'Delete it from this device.', label: 'Remove', fn: removeBlindModel },
+]

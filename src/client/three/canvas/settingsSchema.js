@@ -7,7 +7,7 @@ import { G, V } from './shared.js'
 import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
-import { eraseTraces, exportTraces } from './tracesPanel.js'
+import { blindRows, eraseTraces, exportTraces } from './tracesPanel.js'
 import { setWallTarget, WALL_TARGETS, wallTarget } from './wallDesktop.js'
 import { favs, showFavsOnly } from './wallFavs.js'
 
@@ -313,6 +313,7 @@ export function setSchema() {
           'modelCanEnd',
         ),
         tg('Also let the model reuse', 'Needs the first switch. Tools that only look. Off.', 'modelCanReuse'),
+        ...blindRows(tg),
         tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
         {
           t: 'button',

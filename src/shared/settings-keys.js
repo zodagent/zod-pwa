@@ -54,6 +54,13 @@ export const SETTING_KEYS = {
     about:
       'With "model in charge" on, let the small model reuse the earlier result of a looking-only tool instead of asking the chat model to draft and run the call again; when unsure it asks the decision model (off: the call is always made). Experimental: only simulated so far.',
   },
+  blindShadow: {
+    def: false,
+    type: 'bool',
+    guard: true,
+    about:
+      'Run the blind controller, a small model downloaded from github.com/zodagent/zod-blind-controller, beside the agent in shadow: it records what it would have ordered and never acts (off: nothing is downloaded or run).',
+  },
   traces: {
     def: true,
     type: 'bool',

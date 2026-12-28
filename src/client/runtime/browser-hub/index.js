@@ -12,6 +12,7 @@ import { createFolders } from './folders.js'
 import { createI18n } from './i18n.js'
 import { createLibrary as createSkills } from './library.js'
 import { createMake } from './make.js'
+import { createModelPacks } from './model-pack.js'
 import { createNotifications } from './notifications.js'
 import { createCompleter, createModelLister, decisionOf, providerOf } from './provider.js'
 import { createRoutines } from './routines.js'
@@ -114,8 +115,10 @@ export function createBrowserHub({
     version,
     ui: () => windowState,
   })
+  const blindPacks = createModelPacks({ files, fetchImpl })
   const runner = createChatRunner({
     files,
+    models: blindPacks,
     getSettings: () => settingsCache,
     getKey: (k) => secretStore.get(k),
     emit,
@@ -293,6 +296,10 @@ export function createBrowserHub({
       if (w) return w
     }
 
+    if (path === '/api/blind-model' || path.startsWith('/api/blind-model/')) {
+      const m = await blindPacks.route(method, path.slice('/api/blind-model'.length))
+      if (m) return json(m)
+    }
     if (path === '/api/terminal' || path === '/api/terminal/stop') return terminalRoute(path, body)
     if (path === '/api/daemon' || path.startsWith('/api/daemon/')) {
       const d = await daemonRoute(method, path.replace(/^\/api\/daemon\/?/, ''), body)

@@ -14,6 +14,8 @@ Push to `main`. The `pages` workflow builds `dist/` and publishes it to GitHub P
 
 `src/client/runtime/browser-hub/` answers the page's own `/api/...` calls and the chat socket from inside the browser: the one files API (`/api/files/...`) kept in IndexedDB, settings, the model list from the person's provider, and a chat run that streams from that provider. It starts when no Zod server answers (always on `*.github.io`, with `?hub=browser`; never with `?hub=server`). Endpoints it cannot serve answer "not available in the browser version".
 
+**The blind controller model** is not part of this repository's build: it lives in `zodagent/zod-blind-controller` and is downloaded as a *model pack* (data, never code; spec `MODEL_PACK.md` there) only when the person switches on the `blindShadow` setting or presses Download in Settings > Decision notes (`browser-hub/model-pack.js`, route `/api/blind-model`). It is size-capped, hash-checked, validated against this app's own protocol (`micro/blind/pack.js`) and self-tested before it is kept (in the files API under `cache/models/`), and it only ever runs in shadow: the policy host records what it would have ordered (`traces` kind `blind`) and nothing acts on it. Never make it act without the gates on the real harness; the pack itself says it is `shadow-only`.
+
 Keep secrets (the model key) out of the files API: they go to local storage only. Never log a key.
 
 ## Verifying a change

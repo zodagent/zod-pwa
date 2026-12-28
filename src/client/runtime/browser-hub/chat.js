@@ -41,6 +41,7 @@ export function createChatRunner({
   agent = null,
   retryMs = 1500,
   notes = null,
+  models = null,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
   const noLink = { paired: () => false, call: async () => ({ ok: false, text: 'no daemon' }) }
@@ -564,7 +565,7 @@ export function createChatRunner({
     journalOf,
     emit,
     rid,
-    plans: createPlans({ files, getSettings }),
+    plans: createPlans({ files, getSettings, models }),
   })
   const { converseDecided } = harness
 

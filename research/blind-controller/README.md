@@ -1,5 +1,7 @@
 # The blind 1K harness controller
 
+> **This work now has its own repository: [`zodagent/zod-blind-controller`](https://github.com/zodagent/zod-blind-controller)** (the model, the simulator and lab, all the evidence, a model card, and the *model pack* that the PWA and the daemon download). This folder is the copy it was developed in; the repository is the one that is kept up to date.
+
 A tiny learned controller (about 1,000 weights) that operates a simulated AI harness the way a bat navigates: it senses its own state, what the environment exposes and the measurable consequences of its orders; it never senses another intelligence's reasoning, a classification of its work by a model, a teacher's label or a hidden simulator field. It is trained from random weights by interaction alone (evolution; no imitation, no hand-written teacher), and judged against hand-written competitors that see exactly what it sees.
 
 **No real language model is used anywhere.** The large model, the fast model, the helper agents and the person are tables of probabilities, prices and delays; JEV is not part of the world at all.
