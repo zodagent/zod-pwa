@@ -145,18 +145,43 @@ export function drawSide() {
         hit(8, y - 13, RWd, 27, `xnew${r.key}`, () => newInChat(r.key))
       }
     } else if (r.k === 'morechat' || r.k === 'morefold') {
-      // Load more: one more page of chats in this folder, or of folders in the sidebar
-      const hv = H_(`ml${r.k}${r.key || ''}`),
-        label = r.k === 'morechat' ? 'Load more chats' : 'Load more folders'
-      // plain gold words with a plus, underlined when pointed at: no box
-      text('+', 28, y, { size: 15, color: hv ? '#ffffff' : DS.accent, align: 'c', nb: 1 })
-      text(label, 44, y, { size: 13, weight: 600, color: hv ? '#ffffff' : DS.accent, nb: 1 })
-      if (hv) rect(44, y + 9, mw(label, 13, 600), 1, '#ffffff', { opacity: 0.6 })
-      hit(8, y - 13, RWd, 27, `ml${r.k}${r.key || ''}`, () => {
-        if (r.k === 'morechat') st.smore = { ...(st.smore || {}), [r.key]: (st.smore?.[r.key] || 0) + CHAT_CAP }
-        else st.fmore = (st.fmore || 0) + FOLDER_CAP
-        dirty()
-      })
+      // Load more and Show less: plain gold words, side by side when both apply, underlined when pointed at: no box
+      const more = r.more !== false,
+        what = r.k === 'morechat' ? 'chats' : 'folders',
+        words = [
+          more && {
+            id: 'more',
+            label: `Load more ${what}`,
+            mark: '+',
+            run: () => {
+              if (r.k === 'morechat') st.smore = { ...(st.smore || {}), [r.key]: (st.smore?.[r.key] || 0) + CHAT_CAP }
+              else st.fmore = (st.fmore || 0) + FOLDER_CAP
+            },
+          },
+          r.less && {
+            id: 'less',
+            label: 'Show less',
+            mark: '−',
+            run: () => {
+              if (r.k === 'morechat') st.smore = { ...(st.smore || {}), [r.key]: 0 }
+              else st.fmore = 0
+            },
+          },
+        ].filter(Boolean)
+      let x = 28
+      for (const w of words) {
+        const id = `ml${w.id}${r.k}${r.key || ''}`,
+          hv = H_(id),
+          width = mw(w.label, 13, 600)
+        text(w.mark, x, y, { size: 15, color: hv ? '#ffffff' : DS.accent, align: 'c', nb: 1 })
+        text(w.label, x + 16, y, { size: 13, weight: 600, color: hv ? '#ffffff' : DS.accent, nb: 1 })
+        if (hv) rect(x + 16, y + 9, width, 1, '#ffffff', { opacity: 0.6 })
+        hit(x - 12, y - 13, width + 40, 27, id, () => {
+          w.run()
+          dirty()
+        })
+        x += width + 44
+      }
     } else if (r.k === 'hint') {
       text(r.label, 30, y, { size: 12, color: '#6f6d68' })
     } else if (r.k === 'grp') {

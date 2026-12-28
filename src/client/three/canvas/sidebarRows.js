@@ -62,8 +62,10 @@ export function sideLayout() {
   const shown = (key, list) => {
     const want = list.filter((c) => !kidsHidden(c))
     const cap = CHAT_CAP + (st.smore?.[key] || 0)
-    return { out: want.slice(0, cap), cut: want.length > cap, key }
+    return { out: want.slice(0, cap), cut: want.length > cap, open: (st.smore?.[key] || 0) > 0, key }
   }
+  // the row under a folder's chats: Load more while there are more, Show less once it was loaded (both, when both are true)
+  const moreRow = (sh, y) => ({ k: 'morechat', key: sh.key, y, more: sh.cut, less: sh.open })
   if (q) {
     // every word typed must be in the title (in any order); the results sit under the folder they come from, so you can see where each is
     const words = q.split(/\s+/).filter(Boolean),
@@ -95,8 +97,8 @@ export function sideLayout() {
         rows.push({ k: 'item', c, y: iy })
         iy += 34
       })
-      if (sh.cut) {
-        rows.push({ k: 'morechat', key, y: iy })
+      if (sh.cut || sh.open) {
+        rows.push(moreRow(sh, iy))
         iy += 30
         cut = true
       }
@@ -120,8 +122,8 @@ export function sideLayout() {
       rows.push({ k: 'item', c, y: iy })
       iy += 34
     })
-    if (sh.cut) {
-      rows.push({ k: 'morechat', key: 'act', y: iy })
+    if (sh.cut || sh.open) {
+      rows.push(moreRow(sh, iy))
       iy += 30
     }
     y = iy - 34 + 52
@@ -135,8 +137,8 @@ export function sideLayout() {
       rows.push({ k: 'item', c, y: iy })
       iy += 34
     })
-    if (sh.cut) {
-      rows.push({ k: 'morechat', key: 'pin', y: iy })
+    if (sh.cut || sh.open) {
+      rows.push(moreRow(sh, iy))
       iy += 30
       more = true
     }
@@ -157,8 +159,8 @@ export function sideLayout() {
           rows.push({ k: 'item', c, y: iy })
           iy += 34
         })
-        if (sh.cut) {
-          rows.push({ k: 'morechat', key: `p:${pj.id}`, y: iy })
+        if (sh.cut || sh.open) {
+          rows.push(moreRow(sh, iy))
           iy += 30
           more = true
         }
@@ -169,8 +171,8 @@ export function sideLayout() {
         y = iy - 34 + 52
       } else y += 52
     })
-    if (all.length > fcap) {
-      rows.push({ k: 'morefold', y })
+    if (all.length > fcap || (st.fmore || 0) > 0) {
+      rows.push({ k: 'morefold', y, more: all.length > fcap, less: (st.fmore || 0) > 0 })
       y += 34
       more = true
     }
@@ -186,8 +188,8 @@ export function sideLayout() {
         rows.push({ k: 'item', c, y: iy })
         iy += 34
       })
-      if (sh.cut) {
-        rows.push({ k: 'morechat', key: `g:${g}`, y: iy })
+      if (sh.cut || sh.open) {
+        rows.push(moreRow(sh, iy))
         iy += 30
         more = true
       }
