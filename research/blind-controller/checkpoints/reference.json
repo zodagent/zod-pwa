@@ -1,0 +1,50 @@
+{
+ "id": "tuned",
+ "validation": 0.6077245789006145,
+ "table": [
+  {
+   "id": "tuned",
+   "validation": 0.6077245789006145
+  },
+  {
+   "id": "conservative",
+   "validation": 0.5338269266353399
+  },
+  {
+   "id": "delegator",
+   "validation": 0.5034525741375084
+  },
+  {
+   "id": "efficient",
+   "validation": 0.5007394427889954
+  },
+  {
+   "id": "aggressive",
+   "validation": 0.40947698285303563
+  },
+  {
+   "id": "greedy",
+   "validation": 0.4055890803029516
+  },
+  {
+   "id": "random",
+   "validation": 0.07182124189996929
+  }
+ ],
+ "tuned": {
+  "escalateAfter": 3,
+  "stopAfter": 1,
+  "clsMin": 0,
+  "useFast": false,
+  "verify": "cheap",
+  "ctxLimit": 0.45180876533268016,
+  "agentFirst": 0.3,
+  "ask": false,
+  "skill": true,
+  "cache": true,
+  "routine": false,
+  "split": 9,
+  "recover": false
+ },
+ "episodes": 435972
+}

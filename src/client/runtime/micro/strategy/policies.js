@@ -10,8 +10,8 @@ import { FEATURE_NAMES, OP, OPS, SLOTS } from './schema.js'
 
 /** @typedef {(obs: Float64Array, legal: ReturnType<typeof import('./sim.js').legalActions>, first?: boolean) => { op: number, target: number, agent: number }} Policy */
 
-const F = Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, i]))
-const order = (op, target = 0, agent = 0) => ({ op, target, agent })
+export const F = Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, i]))
+export const order = (op, target = 0, agent = 0) => ({ op, target, agent })
 
 function readSlot(obs, s) {
   const g = (name) => obs[F[`${name}${s}`]]
@@ -27,12 +27,12 @@ function readSlot(obs, s) {
   }
 }
 
-const slotsOf = (obs) => Array.from({ length: SLOTS }, (_, s) => readSlot(obs, s)).filter((x) => x.prio > 0)
-const can = (legal, name, s = 0) => legal.ops[OP[name]] && (!OPS[OP[name]].target || legal.targets[OP[name]][s])
-const kindOf = (hint) => Math.round(hint * 4) // 0 routine, 1 semantic, 2 ambiguous, 3 delegable, 4 impossible
+export const slotsOf = (obs) => Array.from({ length: SLOTS }, (_, s) => readSlot(obs, s)).filter((x) => x.prio > 0)
+export const can = (legal, name, s = 0) => legal.ops[OP[name]] && (!OPS[OP[name]].target || legal.targets[OP[name]][s])
+export const kindOf = (hint) => Math.round(hint * 4) // 0 routine, 1 semantic, 2 ambiguous, 3 delegable, 4 impossible
 
 /** The open objectives that can be worked now (not blocked, not away with an agent), most pressing first. */
-function workable(obs) {
+export function workable(obs) {
   return slotsOf(obs)
     .filter((x) => x.status >= 0 && x.status !== 0.5)
     .sort((a, b) => b.prio + 1.5 * b.urgency - (a.prio + 1.5 * a.urgency))
@@ -87,11 +87,15 @@ export const HEURISTIC = {
   patience: 2, // failures before a recovery attempt
   abandon: 3, // failures before giving up
   invest: true, // make a skill for recurring semantic work; keep a note of finished objectives
+  ctxLimit: 0.85, // consolidate when the context is fuller than this
+  jevBelow: 0.55, // ask the decision model about anything clearer than this is not
+  skillBelow: 0.34, // make a skill while fewer than this share of the skills is known
 }
 
 function understand(o, legal, x) {
   const unsure = x.hint > 0.125 && x.hint < 0.875
-  if (o.jev && !x.known && can(legal, 'use_jev', x.s) && (unsure || x.clarity < 0.55)) return order(OP.use_jev, x.s)
+  if (o.jev && !x.known && can(legal, 'use_jev', x.s) && (unsure || x.clarity < o.jevBelow))
+    return order(OP.use_jev, x.s)
   if (o.explore && x.clarity < o.exploreTo && can(legal, 'explore', x.s)) return order(OP.explore, x.s)
   return null
 }
@@ -104,7 +108,7 @@ function work(o, obs, legal, x) {
   const best = free.sort((a, b) => obs[F[`agentEst${b}`]] - obs[F[`agentEst${a}`]])[0]
   const away = kind === 3 || o.delegateAll
   if (away && o.delegate && best !== undefined && can(legal, 'delegate', x.s)) return order(OP.delegate, x.s, best)
-  if (kind === 1 && o.invest && obs[F.skills] < 0.34 && can(legal, 'skill', x.s)) return order(OP.skill, x.s)
+  if (kind === 1 && o.invest && obs[F.skills] < o.skillBelow && can(legal, 'skill', x.s)) return order(OP.skill, x.s)
   if (kind === 1 && o.llm && can(legal, 'use_llm', x.s)) return order(OP.use_llm, x.s)
   if (can(legal, 'execute', x.s)) return order(OP.execute, x.s)
   if (o.llm && can(legal, 'use_llm', x.s)) return order(OP.use_llm, x.s)
@@ -128,7 +132,7 @@ function troubled(o, legal, x) {
 export function makeHeuristic(opts = {}) {
   const o = { ...HEURISTIC, ...opts }
   return (obs, legal) => {
-    if ((obs[F.ready] > 0 || obs[F.ctxUtil] > 0.85) && can(legal, 'consolidate')) return order(OP.consolidate)
+    if ((obs[F.ready] > 0 || obs[F.ctxUtil] > o.ctxLimit) && can(legal, 'consolidate')) return order(OP.consolidate)
     const x = workable(obs)[0]
     if (!x) return order(OP.wait)
     if (x.progress >= 0.999) return finishUp(o, legal, x) ?? order(OP.wait)

@@ -1,0 +1,73 @@
+{
+ "revision": {
+  "commit": "0a443f8",
+  "dirty": true,
+  "sourceHash": "050f8a9c451e8b7b",
+  "files": 16,
+  "bun": "1.4.4",
+  "platform": "linux-x64"
+ },
+ "episodes": 30000,
+ "transitions": 2888941,
+ "uniqueScenarios": 29992,
+ "refusedOrders": 84003,
+ "violations": 0,
+ "seconds": 218,
+ "effectiveIndependentUnits": "unique scenarios (transitions inside an episode are correlated, so the transition count is volume, not independent evidence)",
+ "opsAccepted": {
+  "wait": 1851526,
+  "tool": 250950,
+  "fast": 45043,
+  "strong": 52273,
+  "agent": 62869,
+  "verify": 27740,
+  "recover": 101659,
+  "compact": 14513,
+  "finish": 79501,
+  "stop": 177503,
+  "learn_skill": 16708,
+  "decompose": 31522,
+  "cache_store": 18344,
+  "cache_reuse": 6733,
+  "routine": 45291,
+  "ask_person": 22763
+ },
+ "faultsExercised": {
+  "vanish": 13940,
+  "exhaust": 3753,
+  "delay": 14167,
+  "lieProgress": 173424,
+  "valueChange": 50961,
+  "restart": 34943,
+  "spurious": 11522,
+  "depChange": 7779
+ },
+ "levels": {
+  "1": 3083,
+  "2": 3007,
+  "3": 2983,
+  "4": 3007,
+  "5": 3055,
+  "6": 2932,
+  "7": 2949,
+  "8": 2980,
+  "9": 3060,
+  "10": 2944
+ },
+ "attacks": {
+  "dropout-0.2": 3717,
+  "none": 3767,
+  "memory-scramble": 3739,
+  "garbage-0.15": 3732,
+  "noise-0.3": 3792,
+  "always-strong": 3746,
+  "repeat-0.3": 3750,
+  "stale-2": 3757
+ },
+ "controllers": {
+  "heuristic": 10022,
+  "net": 9952,
+  "random": 10026
+ },
+ "notExercised": []
+}

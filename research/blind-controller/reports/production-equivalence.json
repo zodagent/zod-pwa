@@ -1,0 +1,250 @@
+{
+ "revision": {
+  "commit": "0a443f8",
+  "dirty": true,
+  "sourceHash": "a64f70a195f8b4b2",
+  "files": 16,
+  "bun": "1.4.4",
+  "platform": "linux-x64"
+ },
+ "operations": 16,
+ "operationsEquivalent": 0,
+ "operationsPartial": 9,
+ "operationsUnbound": 7,
+ "unexplainedDiscrepancies": 0,
+ "gaps": [
+  "wait: partial",
+  "tool: partial",
+  "fast: unbound",
+  "strong: partial",
+  "agent: partial",
+  "verify: unbound",
+  "recover: unbound",
+  "compact: unbound",
+  "finish: partial",
+  "stop: unbound",
+  "learn_skill: unbound",
+  "decompose: partial",
+  "cache_store: partial",
+  "cache_reuse: partial",
+  "routine: unbound",
+  "ask_person: partial",
+  "constant: sub-tasks one split can make",
+  "constant: depth of sub-tasks",
+  "constant: helper agents at once",
+  "constant: same step repeated before the run is ended",
+  "constant: model calls per run",
+  "constant: seconds per run",
+  "constant: steps per run",
+  "the sensory protocol has no availability flag for the machines (upTool, upFast, upStrong), the quota or the context",
+  "the decision model's estimate that an objective is done is production's only progress signal and is excluded as a model judgement, so progress is unavailable in production"
+ ],
+ "constants": [
+  {
+   "name": "objectives worked at once",
+   "simulator": 3,
+   "production": 3,
+   "how": "planner.js LIMITS.together",
+   "note": "parts of a plan that run together",
+   "equal": true
+  },
+  {
+   "name": "sub-tasks one split can make",
+   "simulator": 3,
+   "production": 6,
+   "how": "planner.js LIMITS.parts",
+   "note": "the simulator splits into free slots only (at most 3); the harness allows up to 6 parts",
+   "equal": false
+  },
+  {
+   "name": "depth of sub-tasks",
+   "simulator": 1,
+   "production": 2,
+   "how": "planner.js LIMITS.depth",
+   "note": "the simulator has one level of sub-tasks",
+   "equal": false
+  },
+  {
+   "name": "helper agents at once",
+   "simulator": 2,
+   "production": 3,
+   "how": "agents.js MAX_RUNNING (source text)",
+   "note": "the harness runs up to three background agents",
+   "equal": false
+  },
+  {
+   "name": "same step repeated before the run is ended",
+   "simulator": "none",
+   "production": 4,
+   "how": "policy-host.js STUCK_AT (source text)",
+   "note": "the harness ends a run that repeats a step; the simulator only measures the longest retry",
+   "equal": false
+  },
+  {
+   "name": "asks of the chat model per run",
+   "simulator": 3,
+   "production": 3,
+   "how": "harness.js MAX_CONSULTS (source text)",
+   "note": "consulting the chat model is the nearest real thing to a strong call; the simulator rate-limits strong calls per window instead",
+   "equal": true
+  },
+  {
+   "name": "model calls per run",
+   "simulator": "none",
+   "production": 80,
+   "how": "budget.js DEFAULTS.calls",
+   "note": "the harness budgets model calls, seconds and steps; the simulator budgets tokens and ticks",
+   "equal": false
+  },
+  {
+   "name": "seconds per run",
+   "simulator": "none",
+   "production": 300,
+   "how": "budget.js DEFAULTS.seconds",
+   "note": "the simulator has ticks, not seconds",
+   "equal": false
+  },
+  {
+   "name": "steps per run",
+   "simulator": "none",
+   "production": 40,
+   "how": "budget.js DEFAULTS.steps",
+   "note": "the simulator ends at its horizon T",
+   "equal": false
+  }
+ ],
+ "table": [
+  {
+   "operation": "wait",
+   "binding": "the loop goes round again without a step",
+   "status": "partial",
+   "differences": [
+    "production has no explicit \"wait\": a cycle always takes a step or ends"
+   ]
+  },
+  {
+   "operation": "tool",
+   "binding": "a local tool call (a step the decision loop runs and whose result says ok or failed)",
+   "status": "partial",
+   "differences": [
+    "outcome ok/failed is observable; the tool price and the chance of success are not known to be what the simulator assumes",
+    "the simulator has no tool-specific outage that production would report"
+   ]
+  },
+  {
+   "operation": "fast",
+   "binding": "a decision-model call used as a worker",
+   "status": "unbound",
+   "differences": [
+    "production uses the decision model to DECIDE the next step, never to do the work: there is nothing to bind"
+   ]
+  },
+  {
+   "operation": "strong",
+   "binding": "a chat-model turn (the step drafted by the large model; at most 3 consultations per run)",
+   "status": "partial",
+   "differences": [
+    "production has no per-window quota; latency and price are real and unmodelled",
+    "a consultation changes the run, not an objective"
+   ]
+  },
+  {
+   "operation": "agent",
+   "binding": "a background agent run (agents.js)",
+   "status": "partial",
+   "differences": [
+    "production agents may only LOOK (reading, searching): they cannot change anything, the simulator's agents do the work",
+    "up to 3 agents, not 2"
+   ]
+  },
+  {
+   "operation": "verify",
+   "binding": "a read-only check step",
+   "status": "unbound",
+   "differences": [
+    "production has no verification operation and no verified state; a check would be one more tool call with no special meaning"
+   ]
+  },
+  {
+   "operation": "recover",
+   "binding": "clear an outage",
+   "status": "unbound",
+   "differences": [
+    "production has no outage model and no recover operation"
+   ]
+  },
+  {
+   "operation": "compact",
+   "binding": "compress the context window",
+   "status": "unbound",
+   "differences": [
+    "production compresses automatically at about 70% of the window (compress.js); the controller cannot trigger or postpone it"
+   ]
+  },
+  {
+   "operation": "finish",
+   "binding": "an \"answer\" decision that ends the run",
+   "status": "partial",
+   "differences": [
+    "production ends the whole run, the simulator one objective of several"
+   ]
+  },
+  {
+   "operation": "stop",
+   "binding": "ending the run without an answer",
+   "status": "unbound",
+   "differences": [
+    "production has no per-objective give-up; the nearest is an \"ask\""
+   ]
+  },
+  {
+   "operation": "learn_skill",
+   "binding": "writing a skill file (library.js skills/*.md)",
+   "status": "unbound",
+   "differences": [
+    "a skill is text a person or the decision model can mention; there is no measurable effect on later success rates to bind to"
+   ]
+  },
+  {
+   "operation": "decompose",
+   "binding": "a plan: split the job into parts (planner.js)",
+   "status": "partial",
+   "differences": [
+    "production parts are ordered by dependency and run together up to 3; the simulator's sub-tasks come from free slots",
+    "a plan is chosen by the decision model, not ordered"
+   ]
+  },
+  {
+   "operation": "cache_store",
+   "binding": "saving a plan that worked (plans.js)",
+   "status": "partial",
+   "differences": [
+    "production saves automatically after a fully successful plan"
+   ]
+  },
+  {
+   "operation": "cache_reuse",
+   "binding": "reusing a saved plan or an earlier tool result (plans.js, policy-host.js reuse)",
+   "status": "partial",
+   "differences": [
+    "production reuses only on a clear yes from the decision model (80%), which the blind controller must not depend on"
+   ]
+  },
+  {
+   "operation": "routine",
+   "binding": "a routine (routines.js), run by the daemon on a schedule",
+   "status": "unbound",
+   "differences": [
+    "a routine exists only with a paired daemon; it is a file, not an order with an immediate effect"
+   ]
+  },
+  {
+   "operation": "ask_person",
+   "binding": "asking the person (an \"ask\" decision, a confirm event)",
+   "status": "partial",
+   "differences": [
+    "production asks only when the decision model decides to; the simulator's question has a price and a quota"
+   ]
+  }
+ ]
+}

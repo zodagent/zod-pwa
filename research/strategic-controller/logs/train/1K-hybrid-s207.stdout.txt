@@ -1,0 +1,3 @@
+1K-hybrid-s207-imitation: validation 0.999 (38ed3a69148bef1a)
+1K-hybrid-s207-imitation+evolution: validation 1.040 (1ed9139db9048f02)
+1K-hybrid-s207-imitation+evolution+reinforce: validation 1.035 (aa5e51a555940881)

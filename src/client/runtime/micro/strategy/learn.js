@@ -48,7 +48,7 @@ const labelOf = (o) => [
  */
 export function collectTeacher(levels, seeds, weights, shape, beta, teacherOpts = {}) {
   return seeds.map((seed, i) => {
-    const teacher = makeHeuristic(teacherOpts)
+    const teacher = typeof teacherOpts === 'function' ? teacherOpts(seed) : makeHeuristic(teacherOpts)
     const own = weights ? netPolicy(weights, shape) : null
     const mix = rng(seed ^ 0x2545f491)
     const ep = { xs: [], legal: [], ys: [] }
@@ -68,7 +68,7 @@ export function collectTeacher(levels, seeds, weights, shape, beta, teacherOpts 
 
 /**
  * Imitate the heuristic, DAgger style, over the given levels.
- * @param {{ shape: any, seed: number, levels: number[], teacher?: object, rounds?: number, perRound?: number, steps?: number, lr?: number, smooth?: number, keep?: number, onRound?: (r: number, i: any) => void }} o
+ * @param {{ shape: any, seed: number, levels: number[], teacher?: object | ((seed: number) => import('./policies.js').Policy), rounds?: number, perRound?: number, steps?: number, lr?: number, smooth?: number, keep?: number, onRound?: (r: number, i: any) => void }} o
  */
 export function imitate({
   shape,

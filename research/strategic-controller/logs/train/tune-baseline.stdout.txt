@@ -1,0 +1,11 @@
+tuned in 965015 episodes; validation 1.056 (default 1.0); reference: tuned-heuristic 1.056
+  tuned-heuristic    1.056
+  delegator          1.056
+  greedy             1.055
+  aggressive         0.965
+  default-heuristic  0.962
+  verifier           0.914
+  jev-only           0.875
+  playbook           0.838
+  conservative       0.622
+  rules              0.185

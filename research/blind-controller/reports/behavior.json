@@ -1,0 +1,227 @@
+{
+ "set": "dev",
+ "episodesPerLevel": 100,
+ "champion": "learned-S-core",
+ "byLevel": {
+  "3": {
+   "tuned": {
+    "perEpisode": {
+     "wait": 26.92,
+     "tool": 11.44,
+     "fast": 0.01,
+     "strong": 0.89,
+     "agent": 0.57,
+     "verify": 4.64,
+     "recover": 0,
+     "compact": 0.75,
+     "finish": 4.58,
+     "stop": 0.09,
+     "learn_skill": 0,
+     "decompose": 0,
+     "cache_store": 0,
+     "cache_reuse": 0,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 49.9
+   },
+   "learned-S-core": {
+    "perEpisode": {
+     "wait": 29.5,
+     "tool": 3.96,
+     "fast": 2.51,
+     "strong": 0,
+     "agent": 3.73,
+     "verify": 5.59,
+     "recover": 0.01,
+     "compact": 0.21,
+     "finish": 4.7,
+     "stop": 0,
+     "learn_skill": 0,
+     "decompose": 0,
+     "cache_store": 0,
+     "cache_reuse": 0,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 50.2
+   }
+  },
+  "5": {
+   "tuned": {
+    "perEpisode": {
+     "wait": 15.44,
+     "tool": 14.46,
+     "fast": 0.02,
+     "strong": 2.02,
+     "agent": 2.02,
+     "verify": 5.16,
+     "recover": 0,
+     "compact": 1.44,
+     "finish": 6.05,
+     "stop": 1.45,
+     "learn_skill": 1.87,
+     "decompose": 0,
+     "cache_store": 1.89,
+     "cache_reuse": 0.98,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 52.8
+   },
+   "learned-S-core": {
+    "perEpisode": {
+     "wait": 12.38,
+     "tool": 8.42,
+     "fast": 6.96,
+     "strong": 0,
+     "agent": 7.31,
+     "verify": 6.76,
+     "recover": 0.01,
+     "compact": 0.85,
+     "finish": 5.85,
+     "stop": 0,
+     "learn_skill": 2.48,
+     "decompose": 0,
+     "cache_store": 1.55,
+     "cache_reuse": 1.98,
+     "routine": 0,
+     "ask_person": 0.02
+    },
+    "ticksPerEpisode": 54.6
+   }
+  },
+  "8": {
+   "tuned": {
+    "perEpisode": {
+     "wait": 155.04,
+     "tool": 52.68,
+     "fast": 0.28,
+     "strong": 2.01,
+     "agent": 5.14,
+     "verify": 5.36,
+     "recover": 0,
+     "compact": 1.25,
+     "finish": 23.99,
+     "stop": 1.19,
+     "learn_skill": 2.02,
+     "decompose": 0,
+     "cache_store": 6.93,
+     "cache_reuse": 4.71,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 260.6
+   },
+   "learned-S-core": {
+    "perEpisode": {
+     "wait": 95.59,
+     "tool": 102.54,
+     "fast": 2.87,
+     "strong": 0,
+     "agent": 8.81,
+     "verify": 12.94,
+     "recover": 0.03,
+     "compact": 1.02,
+     "finish": 23.91,
+     "stop": 0,
+     "learn_skill": 2.61,
+     "decompose": 0,
+     "cache_store": 2.42,
+     "cache_reuse": 4.81,
+     "routine": 0,
+     "ask_person": 0.07
+    },
+    "ticksPerEpisode": 257.6
+   }
+  },
+  "9": {
+   "tuned": {
+    "perEpisode": {
+     "wait": 157.96,
+     "tool": 56.4,
+     "fast": 0.17,
+     "strong": 2.34,
+     "agent": 4.75,
+     "verify": 4.94,
+     "recover": 0,
+     "compact": 1.39,
+     "finish": 21.16,
+     "stop": 1.51,
+     "learn_skill": 2.11,
+     "decompose": 0,
+     "cache_store": 5.68,
+     "cache_reuse": 3.87,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 262.3
+   },
+   "learned-S-core": {
+    "perEpisode": {
+     "wait": 98.65,
+     "tool": 106.2,
+     "fast": 5.03,
+     "strong": 0,
+     "agent": 9.65,
+     "verify": 10.48,
+     "recover": 0.04,
+     "compact": 1.12,
+     "finish": 21.22,
+     "stop": 0,
+     "learn_skill": 2.51,
+     "decompose": 0,
+     "cache_store": 1.94,
+     "cache_reuse": 4,
+     "routine": 0,
+     "ask_person": 0.09
+    },
+    "ticksPerEpisode": 260.9
+   }
+  },
+  "10": {
+   "tuned": {
+    "perEpisode": {
+     "wait": 103.96,
+     "tool": 36.3,
+     "fast": 0.28,
+     "strong": 1.63,
+     "agent": 4.36,
+     "verify": 3.82,
+     "recover": 0,
+     "compact": 1.03,
+     "finish": 14.5,
+     "stop": 1,
+     "learn_skill": 1.95,
+     "decompose": 0,
+     "cache_store": 4.26,
+     "cache_reuse": 2.5,
+     "routine": 0,
+     "ask_person": 0
+    },
+    "ticksPerEpisode": 175.6
+   },
+   "learned-S-core": {
+    "perEpisode": {
+     "wait": 79.79,
+     "tool": 57.38,
+     "fast": 3,
+     "strong": 0,
+     "agent": 7.93,
+     "verify": 7.42,
+     "recover": 0.12,
+     "compact": 0.72,
+     "finish": 13.38,
+     "stop": 0,
+     "learn_skill": 2.49,
+     "decompose": 0,
+     "cache_store": 1.57,
+     "cache_reuse": 2.11,
+     "routine": 0.01,
+     "ask_person": 0.12
+    },
+    "ticksPerEpisode": 176
+   }
+  }
+ }
+}

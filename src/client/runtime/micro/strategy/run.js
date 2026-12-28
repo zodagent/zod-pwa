@@ -1,6 +1,8 @@
 // Playing episodes: one policy, one scenario, one seed. The same loop serves training, benchmarks, tests and the shadow-mode comparison.
+
+import { measures } from './measures.js'
 import { checkAction, checkObservation, encode } from './schema.js'
-import { createEpisode, legalActions, measures, snapshot, step } from './sim.js'
+import { createEpisode, legalActions, snapshot, step } from './sim.js'
 
 /**
  * @param {import('./scenarios.js').Scenario} scn

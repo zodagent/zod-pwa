@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "note": "Pre-registered gates for the blind controller. Drafted while the training matrix was running and before any trained controller had been evaluated; frozen by preregister.mjs (hash recorded) before the final held-out evaluation, which refuses to run if this file changes. Gates 8 to 10 need the real Zod runtime: the simulator cannot pass them, and they are reported as not demonstrated unless the evidence files named here exist. The thresholds are engineering judgement, not tuned to pass. After the development evaluation (on the dev seeds), which showed the champion would pass gates 1 to 4 and fail 5, 6 and 7 as written, the thresholds were left exactly as they were; only the lab self-test check was added to gate 3 (while the matrix was still training), and nothing was changed after any trained controller had been evaluated.",
+  "reference": "the hand-written competitor with the best validation score (checkpoints/reference.json), searched with comparable effort",
+  "G1_independence": {
+    "maxLeakMismatches": 0,
+    "maxIndependenceFindings": 0,
+    "claimsExcludeOracle": true
+  },
+  "G2_learns_by_interaction": {
+    "minLowerBoundOverUntrainedPoints": 0.15,
+    "minLowerBoundOverRandomPoints": 0.15,
+    "levels": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "G3_engineering_contract": {
+    "maxViolations": 0,
+    "minStressTransitions": 1000000,
+    "minCheckedEvalSteps": 100000,
+    "minInjectedDetection": 1
+  },
+  "G4_long_horizon": {
+    "level": 8,
+    "nonInferiorityMarginRelative": 0.05,
+    "maxCatastropheExcess": 0.02
+  },
+  "G5_unseen_environments": {
+    "levels": [
+      9,
+      10
+    ],
+    "nonInferiorityMarginRelative": 0.05
+  },
+  "G6_adversarial_and_faults": {
+    "maxConditionsSignificantlyWorse": 4,
+    "perConditionMaxRelativeLoss": 0.15,
+    "maxCatastropheExcess": 0.02,
+    "stressViolations": 0
+  },
+  "G7_beats_tuned": {
+    "levels": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "minLowerBoundPoints": 0,
+    "pooledOverUnseenAlso": true
+  },
+  "G8_production_equivalence": {
+    "unexplainedDiscrepancies": 0,
+    "evidence": "reports/production-equivalence.json"
+  },
+  "G9_real_harness_same_interface": {
+    "closedLoopSessions": 1,
+    "evidence": "reports/real-closed-loop.json"
+  },
+  "G10_extended_closed_loop": {
+    "hours": 1,
+    "evidence": "reports/real-closed-loop.json"
+  },
+  "hypotheses_not_gating": {
+    "memory": "recurrent controllers beat their stateless twins on the unseen levels (lower bound of the paired difference above 0)",
+    "size": "4K and 16K controllers beat the 1K controller on the unseen levels",
+    "information": "the oracle variant (privileged) beats the blind one: how much the hidden kind is worth"
+  }
+}

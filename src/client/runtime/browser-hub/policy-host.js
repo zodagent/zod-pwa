@@ -6,6 +6,7 @@
 
 import { createReuse, decodeReuse, REUSE_ANSWERS, REUSE_SLOTS } from '../micro/reuse-infer.js'
 import { REUSE_PACK } from '../micro/reuse-pack.js'
+import { createShadowTap } from '../micro/strategy/shadow.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
 import { fromOutside } from './decide.js'
@@ -139,6 +140,20 @@ function earlierResult(messages, name) {
 
 export function createPolicyHost({ traces, getSettings = () => ({}) }) {
   let runner = null
+  let tap = null // the strategic controller watching (setting strategistShadow, off by default): it never acts and its failures are swallowed
+  /** The strategic controller's record of this cycle, beside the harness's own (numbers only). */
+  const watch = (run, step, d) => {
+    // a lab seam (off unless a lab sets it): observers of the cycle that only watch, e.g. the blind controller's adapter; whatever they do cannot change the run
+    for (const f of globalThis.__zodCycleObservers ?? []) {
+      try {
+        f(run, step, d)
+      } catch {}
+    }
+    if (getSettings().strategistShadow !== true) return
+    tap ||= createShadowTap()
+    const shadow = tap.observe(run, step, d)
+    if (shadow) traces.record('strategist', shadow)
+  }
   const shadow = () => {
     runner ||= createRunner(decodeWeights(UNIFIED_PACK))
     return runner
@@ -219,6 +234,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}) }) {
       // for the NEXT cycle's note: what the decision model thought of 'done' just now (null when it gave no usable number)
       run.modelDone = Number.isFinite(d.pDone) ? d.pDone : null
       if (getSettings().traces !== false || getSettings().modelCanReuse === true) reuseNote(run, out, row)
+      watch(run, step, d)
       try {
         // decision records v2: the state store is fed from the run's history, and its numbers go into the note (hidden from enumeration so a run can still be cloned)
         if (!run.state)

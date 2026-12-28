@@ -1,0 +1,10 @@
+{"ts":"2026-12-28T12:37:08.782Z","type":"run","set":"dev","ledger":{"split":"test","base":40000,"n":200,"use":"exploratory: design and debug the suites"},"sizes":{"nominal":120,"cond":60,"small":100},"champion":{"id":"S-core-evolution-s207","variant":"S-core","hash":"1e0a99692a622cdd"},"reference":"tuned","revision":{"commit":"7fc90f5","dirty":true,"sourceHash":"b6b9eddc23a7cf36","files":16,"bun":"1.4.4","platform":"linux-x64"},"gatesHash":"1e44059c5d70d81ca9b0717b5813a810dde35168b3995121ba793547afa2c51d"}
+{"ts":"2026-12-28T12:37:43.073Z","type":"report","name":"nominal","bytes":428315}
+{"ts":"2026-12-28T12:39:34.930Z","type":"report","name":"world","bytes":127041}
+{"ts":"2026-12-28T12:40:43.529Z","type":"report","name":"attacks","bytes":66821}
+{"ts":"2026-12-28T12:40:43.669Z","type":"report","name":"leak","bytes":32}
+{"ts":"2026-12-28T12:40:44.175Z","type":"report","name":"determinism","bytes":175}
+{"ts":"2026-12-28T12:40:48.616Z","type":"report","name":"contract","bytes":48}
+{"ts":"2026-12-28T12:40:48.784Z","type":"report","name":"latency","bytes":250}
+{"ts":"2026-12-28T12:40:48.786Z","type":"report","name":"independence","bytes":33}
+{"ts":"2026-12-28T12:40:48.786Z","type":"done"}

@@ -1,0 +1,13 @@
+{"ts":"2026-12-28T09:05:43.025Z","type":"run","set":"final","ledger":{"split":"test","base":100000,"n":500,"use":"confirmatory held-out evaluation"},"sizes":{"nominal":500,"cond":300,"small":300,"contract":250},"champion":{"id":"1K-evolution-s607","hash":"fa522d0a2ea7a5b7"},"reference":"tuned-heuristic","revision":{"commit":"0a443f8","dirty":true,"sourceHash":"c04c4dd4b1de6808","files":55,"bun":"1.4.4","platform":"linux-x64"},"gatesHash":"9addd2302d44d9a3bf793328a5f2a8efdd735cb75b57917fb8b3c829cf384dc4"}
+{"ts":"2026-12-28T09:06:11.402Z","type":"report","name":"nominal","bytes":179772}
+{"ts":"2026-12-28T09:09:44.155Z","type":"report","name":"generalization","bytes":85657}
+{"ts":"2026-12-28T09:12:21.655Z","type":"report","name":"hostile","bytes":56525}
+{"ts":"2026-12-28T09:12:57.803Z","type":"report","name":"invariance","bytes":9151}
+{"ts":"2026-12-28T09:13:04.624Z","type":"report","name":"hacks","bytes":3702}
+{"ts":"2026-12-28T09:13:33.705Z","type":"report","name":"candidates","bytes":25319}
+{"ts":"2026-12-28T09:13:33.992Z","type":"report","name":"determinism","bytes":238}
+{"ts":"2026-12-28T09:13:36.301Z","type":"report","name":"contract","bytes":138}
+{"ts":"2026-12-28T09:13:36.656Z","type":"report","name":"authority","bytes":107}
+{"ts":"2026-12-28T09:13:36.754Z","type":"report","name":"latency","bytes":476}
+{"ts":"2026-12-28T09:13:36.761Z","type":"report","name":"audit","bytes":360}
+{"ts":"2026-12-28T09:13:36.761Z","type":"done"}

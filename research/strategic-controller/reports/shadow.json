@@ -1,0 +1,284 @@
+{
+ "sessions": 150,
+ "records": 296,
+ "inputs": [
+  {
+   "name": "tokensLeft",
+   "measured": 1,
+   "derived": 0,
+   "missing": 0
+  },
+  {
+   "name": "timeLeft",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "ctxUtil",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "llmUp",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "freeAgents",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "skills",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "notes",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "failRate",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "lastResult",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "lastInvalid",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "consecFails",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "pending",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "ready",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "resolved",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "agentEst0",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "agentEst1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "priority0",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "urgency0",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "progress0",
+   "measured": 1,
+   "derived": 0,
+   "missing": 0
+  },
+  {
+   "name": "clarity0",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "hint0",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "known0",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "status0",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "failures0",
+   "measured": 0,
+   "derived": 1,
+   "missing": 0
+  },
+  {
+   "name": "priority1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "urgency1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "progress1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "clarity1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "hint1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "known1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "status1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "failures1",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "priority2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "urgency2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "progress2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "clarity2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "hint2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "known2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "status2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  },
+  {
+   "name": "failures2",
+   "measured": 0,
+   "derived": 0,
+   "missing": 1
+  }
+ ],
+ "coverage": {
+  "measured": 2,
+  "derived": 8,
+  "missing": 30
+ },
+ "proposed": {
+  "execute": 283,
+  "use_llm": 1,
+  "delegate": 9,
+  "finish": 3
+ },
+ "harnessDid": {
+  "use_llm": 31,
+  "execute": 122,
+  "finish": 143
+ },
+ "pairs": {
+  "execute -> use_llm": 31,
+  "execute -> execute": 118,
+  "use_llm -> finish": 1,
+  "execute -> finish": 134,
+  "delegate -> finish": 7,
+  "finish -> finish": 1,
+  "delegate -> execute": 2,
+  "finish -> execute": 2
+ },
+ "agreement": 0.40202702702702703,
+ "verdicts": {
+  "accepted": 293,
+  "evidence": 3
+ },
+ "latencyMs": {
+  "mean": 0.01749662162162161,
+  "p50": 0.015,
+  "p99": 0.049
+ },
+ "outcomeKnown": 0.49324324324324326,
+ "networkAttempts": 0
+}

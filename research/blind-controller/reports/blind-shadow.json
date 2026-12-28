@@ -1,0 +1,21 @@
+{
+ "sessions": 150,
+ "records": 296,
+ "inputs": 75,
+ "coverage": {
+  "measured": 3,
+  "derived": 8,
+  "assumed": 3,
+  "missing": 61
+ },
+ "proposed": {
+  "finish": 296
+ },
+ "pairs": {
+  "finish -> strong": 31,
+  "finish -> tool": 122,
+  "finish -> finish": 143
+ },
+ "agreement": 0.4831081081081081,
+ "networkAttempts": 0
+}

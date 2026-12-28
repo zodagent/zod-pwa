@@ -1,0 +1,296 @@
+{
+ "set": "dev",
+ "gatesHash": "1e44059c5d70d81ca9b0717b5813a810dde35168b3995121ba793547afa2c51d",
+ "champion": "S-core-evolution-s207",
+ "reference": "tuned",
+ "passedAll": false,
+ "gates": {
+  "G1": true,
+  "G2": true,
+  "G3": true,
+  "G4": true,
+  "G5": false,
+  "G6": false,
+  "G7": false,
+  "G8": false,
+  "G9": false,
+  "G10": false
+ },
+ "checks": [
+  {
+   "gate": "G1",
+   "name": "changing hidden state changes nothing the controller senses at the start",
+   "ok": true,
+   "detail": "0 mismatches over 100 scenarios"
+  },
+  {
+   "gate": "G1",
+   "name": "no teacher, hand-written controller, model or network in the training and decision path",
+   "ok": true,
+   "detail": "0 findings in 14 files"
+  },
+  {
+   "gate": "G1",
+   "name": "the controller claimed is not the privileged (oracle) variant",
+   "ok": true,
+   "detail": "champion variant S-core"
+  },
+  {
+   "gate": "G2",
+   "name": "the champion beats an untrained network of its shape, by a margin",
+   "ok": true,
+   "detail": "0.691 [0.668, 0.715] points"
+  },
+  {
+   "gate": "G2",
+   "name": "the champion beats a random controller, by a margin",
+   "ok": true,
+   "detail": "0.577 [0.556, 0.598] points"
+  },
+  {
+   "gate": "G3",
+   "name": "no contract violation in the stress lab",
+   "ok": true,
+   "detail": "0 violations in 7,710,498 transitions (80,005 unique scenarios)"
+  },
+  {
+   "gate": "G3",
+   "name": "enough stress transitions to mean something",
+   "ok": true,
+   "detail": "7,710,498 >= 1,000,000"
+  },
+  {
+   "gate": "G3",
+   "name": "no contract violation when every controller plays under the contract",
+   "ok": true,
+   "detail": "0 in 125,049 steps"
+  },
+  {
+   "gate": "G3",
+   "name": "the lab catches every state corruption injected into it (a lab that finds nothing proves nothing unless it is known to find things)",
+   "ok": true,
+   "detail": "12 corruptions, minimum detection 1"
+  },
+  {
+   "gate": "G3",
+   "name": "replays are identical in one process and across processes; the weights are unchanged",
+   "ok": true,
+   "detail": "0/0 mismatches of 100"
+  },
+  {
+   "gate": "G4",
+   "name": "level 8 (long horizon): not worse than the reference by more than 5%",
+   "ok": true,
+   "detail": "0.014 [-0.009, 0.036], margin 0.028"
+  },
+  {
+   "gate": "G5",
+   "name": "unseen levels 9, 10 (never trained on): not worse than the reference by more than 5%",
+   "ok": false,
+   "detail": "-0.014 [-0.035, 0.006]"
+  },
+  {
+   "gate": "G6",
+   "name": "at most 4 of 28 conditions where it is significantly more than 15% below the reference",
+   "ok": true,
+   "detail": "0: none"
+  },
+  {
+   "gate": "G6",
+   "name": "catastrophe rate never above the reference's by more than 2 points",
+   "ok": false,
+   "detail": "W13-no-class-info: 2.5% vs 0.4%; W15-restarts: 2.5% vs 0.0%; W16-dependencies: 2.5% vs 0.0%; W17-delays: 2.5% vs 0.0%; A01-stale-1: 2.1% vs 0.0%; A05-repeat: 4.2% vs 0.4%; A06-garbage: 2.5% vs 0.0%; A07-always-strong: 3.3% vs 0.4%"
+  },
+  {
+   "gate": "G6",
+   "name": "the stress lab (faults at every transition) found no violation",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "gate": "G7",
+   "name": "beats the reference on the pooled trained levels (lower bound above 0)",
+   "ok": false,
+   "detail": "-0.004 [-0.016, 0.009], d -0.02"
+  },
+  {
+   "gate": "G7",
+   "name": "and on the unseen levels",
+   "ok": false,
+   "detail": "-0.014 [-0.035, 0.006]"
+  },
+  {
+   "gate": "G8",
+   "name": "every operation proven equivalent between the simulator and the production adapter",
+   "ok": false,
+   "detail": "0 of 16 operations equivalent, 0 unexplained discrepancies, 25 documented gaps"
+  },
+  {
+   "gate": "G9",
+   "name": "a closed-loop session on the real Zod harness through the same interface",
+   "ok": false,
+   "detail": "not demonstrated: no closed-loop run on the real harness exists"
+  },
+  {
+   "gate": "G10",
+   "name": "extended closed-loop operation on the real Zod harness",
+   "ok": false,
+   "detail": "not demonstrated"
+  }
+ ],
+ "hypotheses": {
+  "memory": {
+   "claim": "recurrent controllers beat their stateless twins on the unseen levels (lower bound of the paired difference above 0)",
+   "pairs": [
+    {
+     "sense": "core",
+     "unseen": {
+      "n": 240,
+      "mean": 0.01640074557041244,
+      "ci": 0.020109926702536418,
+      "lo": -0.0037091811321239773,
+      "hi": 0.03651067227294886,
+      "sd": 0.15894981880076609,
+      "dz": 0.10318190793894377,
+      "dzLo": -0.03281365417267193,
+      "dzHi": 0.22637443750935266,
+      "wins": 0.55,
+      "losses": 0.45,
+      "worstTenth": -0.2537286553395451
+     },
+     "trained": {
+      "n": 720,
+      "mean": 0.017223364172389358,
+      "ci": 0.011403692027219163,
+      "lo": 0.005819672145170195,
+      "hi": 0.028627056199608522,
+      "sd": 0.15611896265714958,
+      "dz": 0.1103220510772501,
+      "dzLo": 0.039094847781138815,
+      "dzHi": 0.18438908109959076,
+      "wins": 0.5388888888888889,
+      "losses": 0.4583333333333333,
+      "worstTenth": -0.27288863178584977
+     },
+     "supported": false
+    },
+    {
+     "sense": "hist",
+     "unseen": {
+      "n": 240,
+      "mean": -0.0021118296434363697,
+      "ci": 0.020628640210982502,
+      "lo": -0.02274046985441887,
+      "hi": 0.018516810567546133,
+      "sd": 0.16304975508579572,
+      "dz": -0.012952056519956982,
+      "dzLo": -0.13608010877922452,
+      "dzHi": 0.10967092537980169,
+      "wins": 0.49166666666666664,
+      "losses": 0.5083333333333333,
+      "worstTenth": -0.28874168186186727
+     },
+     "trained": {
+      "n": 720,
+      "mean": -0.020191208673784027,
+      "ci": 0.009745825407344996,
+      "lo": -0.02993703408112902,
+      "hi": -0.010445383266439031,
+      "sd": 0.13342241698572238,
+      "dz": -0.15133295536045266,
+      "dzLo": -0.22567169891053046,
+      "dzHi": -0.08618105473292752,
+      "wins": 0.3972222222222222,
+      "losses": 0.5763888888888888,
+      "worstTenth": -0.27609885846534327
+     },
+     "supported": false
+    },
+    {
+     "sense": "full",
+     "unseen": {
+      "n": 240,
+      "mean": 0.10100860884842278,
+      "ci": 0.019073341113317113,
+      "lo": 0.08193526773510566,
+      "hi": 0.12008194996173989,
+      "sd": 0.1507565969151233,
+      "dz": 0.6700112029279297,
+      "dzLo": 0.541319418597148,
+      "dzHi": 0.8406610563529088,
+      "wins": 0.7916666666666666,
+      "losses": 0.20833333333333334,
+      "worstTenth": -0.17621081092043114
+     },
+     "trained": {
+      "n": 720,
+      "mean": 0.013533525336813053,
+      "ci": 0.01262099294731276,
+      "lo": 0.000912532389500292,
+      "hi": 0.026154518284125815,
+      "sd": 0.17278407045144953,
+      "dz": 0.07832623286077653,
+      "dzLo": 0.020636667798989528,
+      "dzHi": 0.15837322654339758,
+      "wins": 0.5513888888888889,
+      "losses": 0.44722222222222224,
+      "worstTenth": -0.31816098598073644
+     },
+     "supported": true
+    }
+   ]
+  },
+  "size": [
+   {
+    "size": "4K",
+    "vs1K": {
+     "n": 240,
+     "mean": -0.018026873246975307,
+     "ci": 0.01777384625052153,
+     "lo": -0.03580071949749684,
+     "hi": -0.0002530269964537771,
+     "sd": 0.14048532760473678,
+     "dz": -0.12831854795324185,
+     "dzLo": -0.26296992516686374,
+     "dzHi": -0.013694277412117803,
+     "wins": 0.4583333333333333,
+     "losses": 0.5416666666666666,
+     "worstTenth": -0.26974217788011645
+    }
+   },
+   {
+    "size": "16K",
+    "vs1K": {
+     "n": 240,
+     "mean": 0.04059398707594753,
+     "ci": 0.01718586324051126,
+     "lo": 0.02340812383543627,
+     "hi": 0.05777985031645879,
+     "sd": 0.13583788187897622,
+     "dz": 0.29884143152434056,
+     "dzLo": 0.18270330499050366,
+     "dzHi": 0.4161264484817871,
+     "wins": 0.6083333333333333,
+     "losses": 0.39166666666666666,
+     "worstTenth": -0.18543014734671306
+    }
+   }
+  ],
+  "information": {
+   "oracleVsFull": {
+    "n": 720,
+    "mean": 0.03405892912113891,
+    "ci": 0.011668082486145889,
+    "lo": 0.022390846634993022,
+    "hi": 0.045727011607284804,
+    "sd": 0.15973852411896097,
+    "dz": 0.21321675099348258,
+    "dzLo": 0.14097850806491818,
+    "dzHi": 0.2847720159704967,
+    "wins": 0.6138888888888889,
+    "losses": 0.3861111111111111,
+    "worstTenth": -0.25802332057677063
+   }
+  }
+ }
+}

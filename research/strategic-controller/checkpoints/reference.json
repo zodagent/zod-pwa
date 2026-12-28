@@ -1,0 +1,62 @@
+{
+ "id": "tuned-heuristic",
+ "validation": 1.0561620273871568,
+ "table": [
+  {
+   "id": "tuned-heuristic",
+   "validation": 1.0561620273871568
+  },
+  {
+   "id": "delegator",
+   "validation": 1.0561620273871568
+  },
+  {
+   "id": "greedy",
+   "validation": 1.0547985654311964
+  },
+  {
+   "id": "aggressive",
+   "validation": 0.9645324185926991
+  },
+  {
+   "id": "default-heuristic",
+   "validation": 0.9618128101062808
+  },
+  {
+   "id": "verifier",
+   "validation": 0.9141227703880318
+  },
+  {
+   "id": "jev-only",
+   "validation": 0.8751358577401469
+  },
+  {
+   "id": "playbook",
+   "validation": 0.8383303394753231
+  },
+  {
+   "id": "conservative",
+   "validation": 0.6217445524448558
+  },
+  {
+   "id": "rules",
+   "validation": 0.1852849270401442
+  }
+ ],
+ "tuned": {
+  "verify": true,
+  "explore": true,
+  "exploreTo": 0.6439918844029306,
+  "jev": false,
+  "llm": true,
+  "delegate": true,
+  "delegateAll": true,
+  "patience": 3,
+  "abandon": 3,
+  "invest": false,
+  "ctxLimit": 0.9019702614285052,
+  "jevBelow": 0.6430842231027782,
+  "skillBelow": 0.01
+ },
+ "episodes": 965015
+}

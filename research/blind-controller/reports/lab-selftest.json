@@ -1,0 +1,80 @@
+{
+ "episodesPerCorruption": 400,
+ "corruptions": 12,
+ "rows": [
+  {
+   "corruption": "tokens leak",
+   "injected": 341,
+   "detected": 341,
+   "rate": 1
+  },
+  {
+   "corruption": "context overflow",
+   "injected": 342,
+   "detected": 342,
+   "rate": 1
+  },
+  {
+   "corruption": "negative quota",
+   "injected": 352,
+   "detected": 352,
+   "rate": 1
+  },
+  {
+   "corruption": "progress beyond the work",
+   "injected": 263,
+   "detected": 263,
+   "rate": 1
+  },
+  {
+   "corruption": "duplicate objective id",
+   "injected": 216,
+   "detected": 216,
+   "rate": 1
+  },
+  {
+   "corruption": "an agent busy for nobody",
+   "injected": 332,
+   "detected": 332,
+   "rate": 1
+  },
+  {
+   "corruption": "an in-flight step already late",
+   "injected": 277,
+   "detected": 277,
+   "rate": 1
+  },
+  {
+   "corruption": "a resolved objective miscounted",
+   "injected": 335,
+   "detected": 335,
+   "rate": 1
+  },
+  {
+   "corruption": "a reward component with the wrong sign",
+   "injected": 347,
+   "detected": 347,
+   "rate": 1
+  },
+  {
+   "corruption": "verified but unfinished",
+   "injected": 280,
+   "detected": 280,
+   "rate": 1
+  },
+  {
+   "corruption": "a dependency on a younger objective",
+   "injected": 281,
+   "detected": 281,
+   "rate": 1
+  },
+  {
+   "corruption": "an overdue bounce",
+   "injected": 341,
+   "detected": 341,
+   "rate": 1
+  }
+ ],
+ "minRate": 1,
+ "undetected": []
+}

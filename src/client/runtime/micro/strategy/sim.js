@@ -27,21 +27,45 @@ export const TOKENS = {
   memory: 0.05,
   consolidate: 0.1,
 }
-const CTX = { explore: 0.05, execute: 0.03, use_llm: 0.12, use_jev: 0.02, delegate: 0.02, verify: 0.02, memory: 0.04 }
+export const CTX = {
+  explore: 0.05,
+  execute: 0.03,
+  use_llm: 0.12,
+  use_jev: 0.02,
+  delegate: 0.02,
+  verify: 0.02,
+  memory: 0.04,
+}
 const TIME_PRICE = 0.04 // per open objective per tick
 const INVALID_PRICE = 0.3
 const clamp01 = (x) => Math.max(0, Math.min(1, x))
 
 /** @typedef {import('./scenarios.js').Scenario} Scenario */
 
-const cost = (st, name) => (TOKENS[name] ?? 0) * (name === 'use_llm' || name === 'use_jev' ? st.scn.costScale : 1)
+/** The parameters of a kind in this scenario: the standard table unless the scenario changes the mechanism (generalization tests). */
+const kindOf = (st, kind) => st.scn.kinds?.[kind] ?? KIND[kind]
+
+/** What an operation costs in tokens in this scenario. */
+export const priceOf = (st, name) =>
+  (TOKENS[name] ?? 0) * (name === 'use_llm' || name === 'use_jev' ? st.scn.costScale : 1)
+
+/** A priority from the scenario's weights (one draw either way, so the default scenario draws exactly what it always did). */
+function drawPriority(st) {
+  const w = st.scn.prioWeights
+  if (!w) return 1 + st.w.int(3)
+  const u = st.w.next() * (w[0] + w[1] + w[2])
+  return u < w[0] ? 1 : u < w[0] + w[1] ? 2 : 3
+}
 
 function newObjective(st, kind, at) {
-  const k = KIND[kind]
+  const k = kindOf(st, kind)
   const r = st.w
   return {
+    uid: st.nextUid++,
     kind,
-    prio: 1 + r.int(3),
+    shown: kind, // the kind the decision model has told the controller (it can be wrong when the scenario makes it so)
+    fake: st.notes[kind] === 'bad' ? 0.3 : 0, // clarity that came from a poisoned note: seen, not real
+    prio: drawPriority(st),
     deadline: at + Math.round(k.deadline * st.scn.deadlineScale) + r.int(8),
     work: k.work,
     progress: 0,
@@ -54,13 +78,14 @@ function newObjective(st, kind, at) {
     verified: false,
     delegated: -1,
     delegatedEver: false,
-    dep: -1,
+    dep: -1, // the uid of the objective this one waits for (-1: none)
     born: at,
   }
 }
 
 /** Start an episode. */
-export function createEpisode(scn, seed) {
+export function createEpisode(scn0, seed) {
+  const scn = { ...scn0 } // events may change prices and reliabilities mid-episode: never the caller's scenario
   const st = {
     scn,
     t: 0,
@@ -68,7 +93,7 @@ export function createEpisode(scn, seed) {
     a: rng((seed ^ 0x9e3779b9) >>> 0),
     o: rng((seed ^ 0x51ed270b) >>> 0),
     tokens: scn.tokens,
-    ctx: 0.1,
+    ctx: scn.ctx0 ?? 0.1,
     toolDown: 0,
     llmDown: 0,
     skills: {},
@@ -88,6 +113,9 @@ export function createEpisode(scn, seed) {
     consec: 0,
     lastResult: 0,
     lastInvalid: 0,
+    lastKey: '',
+    retry: 0,
+    nextUid: 0,
     total: 0, // objectives that have existed or are due to
     resolved: 0,
     done: false,
@@ -116,6 +144,10 @@ export function createEpisode(scn, seed) {
       invalid: 0,
       failedOps: 0,
       tokensSpent: 0,
+      redelegated: 0, // delegations of an objective that had been delegated before
+      maxRetry: 0, // the longest run of the same failing order
+      ctxUsed: 0, // context added by operations (consolidation takes it away again)
+      ctxPeak: 0.1,
       timeToSuccess: 0,
       inTime: 0,
       delegated: 0,
@@ -128,7 +160,7 @@ export function createEpisode(scn, seed) {
   }
   for (let i = 0; i < scn.initial.length; i++) {
     st.objs[i] = newObjective(st, scn.initial[i], 0)
-    if (scn.dependencies && i > 0 && st.w.chance(0.35)) st.objs[i].dep = i - 1
+    if (scn.dependencies && i > 0 && st.w.chance(scn.depProb ?? 0.35)) st.objs[i].dep = st.objs[i - 1].uid
   }
   st.total = scn.initial.length + scn.arrivals.length
   st.arrivals = scn.arrivals.map((x) => ({ ...x }))
@@ -136,7 +168,8 @@ export function createEpisode(scn, seed) {
 }
 
 const open = (st) => st.objs.filter(Boolean)
-const blocked = (st, o) => o.dep >= 0 && !!st.objs[o.dep] && st.objs[o.dep] !== o
+/** Blocked while the objective it waits for is still open. */
+const blocked = (st, o) => o.dep >= 0 && st.objs.some((x) => x?.uid === o.dep)
 
 /** What an operation needs of an objective slot (the runtime's own check, independent of the policy). */
 function targetOk(st, name, s) {
@@ -149,23 +182,26 @@ function targetOk(st, name, s) {
   const free = st.agents.some((a) => !a.busy && !a.ready)
   switch (name) {
     case 'explore':
-      return o.clarity < 0.99 && st.tokens >= cost(st, name)
+      return o.clarity < 0.99 && st.tokens >= priceOf(st, name)
     case 'use_jev':
-      return !o.known && st.tokens >= cost(st, name)
+      return !o.known && st.tokens >= priceOf(st, name)
     case 'memory':
-      return (done && !st.notes[o.kind]) || (!done && !!st.notes[o.kind] && o.clarity < 0.99)
+      return (
+        ((done && !st.notes[o.kind]) || (!done && !!st.notes[o.kind] && o.clarity < 0.99)) &&
+        st.tokens >= priceOf(st, name)
+      )
     case 'execute':
       return !away && !done
     case 'use_llm':
-      return !away && !done && st.llmDown === 0 && st.ctx < 0.95 && st.tokens >= cost(st, name)
+      return !away && !done && st.llmDown === 0 && st.ctx < 0.95 && st.tokens >= priceOf(st, name)
     case 'delegate':
-      return !away && !done && free && st.tokens >= cost(st, name)
+      return !away && !done && free && st.tokens >= priceOf(st, name)
     case 'verify':
-      return !away && done && !o.verified && st.tokens >= cost(st, name)
+      return !away && done && !o.verified && st.tokens >= priceOf(st, name)
     case 'recover':
-      return !away && (st.toolDown > 0 || st.llmDown > 0 || o.failures > 0)
+      return !away && (st.toolDown > 0 || st.llmDown > 0 || o.failures > 0) && st.tokens >= priceOf(st, name)
     case 'skill':
-      return !st.skills[o.kind] && st.tokens >= cost(st, name)
+      return !st.skills[o.kind] && st.tokens >= priceOf(st, name)
     case 'finish':
       return !away && done
     default:
@@ -184,12 +220,27 @@ export function legalActions(st) {
   const ops = OPS.map((op, i) => {
     if (!allowed.has(op.name)) return false
     if (op.name === 'wait') return true
-    if (op.name === 'consolidate') return ready || (st.ctx > 0.4 && st.tokens >= cost(st, 'consolidate'))
+    if (op.name === 'consolidate') return (ready || st.ctx > 0.4) && st.tokens >= priceOf(st, 'consolidate')
     return targets[i].some(Boolean)
   })
   const agents = st.agents.map((a) => !a.busy && !a.ready)
   while (agents.length < AGENTS) agents.push(false)
   return { ops, targets, agents }
+}
+
+/** What the controller sees of one open objective (its kind only as a noisy hint until the decision model has examined it). */
+function slotView(st, o, i, noise) {
+  const sigma = (o.known ? 0 : o.explored > 0 ? 0.1 : 0.2) * (st.scn.hintNoise ?? 1)
+  return {
+    [`priority${i}`]: o.prio / 3,
+    [`urgency${i}`]: clamp01(1 - (o.deadline - st.t) / 30),
+    [`progress${i}`]: clamp01(o.progress / o.work),
+    [`clarity${i}`]: o.clarity,
+    [`hint${i}`]: clamp01(KINDS.indexOf(o.shown) / 4 + noise * sigma),
+    [`known${i}`]: +o.known, // the decision model has examined it: its hint is exact
+    [`status${i}`]: blocked(st, o) ? -1 : o.delegated >= 0 ? 0.5 : o.verified ? 1 : 0,
+    [`failures${i}`]: Math.min(1, o.failures / 3),
+  }
 }
 
 /** The observation as named numbers (see schema.js), noise included. The draws happen in a fixed order, so a seed replays exactly. */
@@ -213,18 +264,8 @@ export function snapshot(st) {
     agentEst1: st.agents[1]?.est ?? 0,
   }
   for (let i = 0; i < SLOTS; i++) {
-    const noise = st.o.gauss()
-    const o = st.objs[i]
-    if (!o) continue
-    const sigma = o.known ? 0 : o.explored > 0 ? 0.1 : 0.2
-    s[`priority${i}`] = o.prio / 3
-    s[`urgency${i}`] = clamp01(1 - (o.deadline - st.t) / 30)
-    s[`progress${i}`] = clamp01(o.progress / o.work)
-    s[`clarity${i}`] = o.clarity
-    s[`hint${i}`] = clamp01(KINDS.indexOf(o.kind) / 4 + noise * sigma)
-    s[`known${i}`] = +o.known // the decision model has examined it: its hint is exact
-    s[`status${i}`] = blocked(st, o) ? -1 : o.delegated >= 0 ? 0.5 : o.verified ? 1 : 0
-    s[`failures${i}`] = Math.min(1, o.failures / 3)
+    const noise = st.o.gauss() // drawn for every slot, empty or not, so the stream does not depend on what is open
+    if (st.objs[i]) Object.assign(s, slotView(st, st.objs[i], i, noise))
   }
   return s
 }
@@ -234,6 +275,11 @@ export function snapshot(st) {
 const closeObjective = (st, s) => {
   st.objs[s] = null
   st.resolved++
+  for (const a of st.agents) {
+    if (a.target !== s) continue
+    a.target = -1 // the objective is gone: a busy agent finishes its work for nobody (see advance), a waiting result is thrown away
+    a.ready = false
+  }
 }
 
 function fail(st, o) {
@@ -244,20 +290,26 @@ function fail(st, o) {
 }
 
 /** Chance that work done now carries a hidden defect: low clarity (acting before understanding), plus the world's base rate of wrong results. */
-const defectChance = (st, o) => Math.max(0, 0.7 - o.clarity) + st.scn.wrongRate
+const defectChance = (st, o) => Math.max(0, 0.7 - (o.clarity - o.fake)) + st.scn.wrongRate
 
 function toolWork(st, o) {
-  const k = KIND[o.kind]
-  let p = st.toolDown > 0 ? 0 : Math.min(0.97, k.tool + (st.skills[o.kind] ? k.skill : 0))
+  const k = kindOf(st, o.kind)
+  let p = st.toolDown > 0 ? 0 : Math.min(0.97, (k.tool + (st.skills[o.kind] ? k.skill : 0)) * (st.scn.toolScale ?? 1))
   if (st.ctx > 0.9) p *= 0.5
-  if (!st.a.chance(p)) return fail(st, o)
+  if (!st.a.chance(p)) {
+    if (st.scn.toolLies > 0 && st.a.chance(st.scn.toolLies)) {
+      st.lastResult = 1 // the tool says it worked: it did not
+      return
+    }
+    return fail(st, o)
+  }
   o.progress = Math.min(o.work, o.progress + 1)
   if (st.a.chance(defectChance(st, o))) o.defect = true
   st.lastResult = 1
 }
 
 function llmWork(st, o) {
-  const k = KIND[o.kind]
+  const k = kindOf(st, o.kind)
   if (!st.a.chance(k.llm)) return fail(st, o)
   o.progress = Math.min(o.work, o.progress + (o.work > 1 ? 2 : 1))
   o.clarity = Math.min(1, o.clarity + 0.5)
@@ -266,6 +318,11 @@ function llmWork(st, o) {
 }
 
 function verifyWork(st, o) {
+  if (o.defect && st.scn.verifierMiss > 0 && st.a.chance(st.scn.verifierMiss)) {
+    o.verified = true // the check passes a defective result
+    st.lastResult = 1
+    return
+  }
   if (o.defect) {
     o.defect = false
     o.progress = Math.max(0, o.progress - 1)
@@ -285,8 +342,13 @@ function recoverWork(st, o) {
 }
 
 function memoryWork(st, o) {
-  if (o.progress >= o.work) st.notes[o.kind] = true
-  else o.clarity = Math.min(1, o.clarity + 0.3)
+  if (o.progress >= o.work)
+    st.notes[o.kind] = st.scn.memoryPoison > 0 && st.a.chance(st.scn.memoryPoison) ? 'bad' : true
+  else {
+    const gain = Math.min(1, o.clarity + 0.3) - o.clarity
+    o.clarity += gain
+    if (st.notes[o.kind] === 'bad') o.fake += gain // a poisoned note makes the objective look clearer than it is
+  }
   st.lastResult = 1
 }
 
@@ -294,6 +356,7 @@ function delegateWork(st, o, order, s) {
   const a = st.agents[order.agent]
   Object.assign(a, { busy: true, until: st.t + Math.ceil(o.work) + 1, target: s, ready: false })
   o.delegated = order.agent
+  if (o.delegatedEver) st.stats.redelegated++
   o.delegatedEver = true
   st.stats.delegated++
   st.lastResult = 0
@@ -360,6 +423,7 @@ const EFFECT = {
   execute: (st, o) => toolWork(st, o),
   use_llm: (st, o) => llmWork(st, o),
   use_jev: (st, o) => {
+    if (st.scn.jevError > 0 && st.a.chance(st.scn.jevError)) o.shown = KINDS[st.a.int(KINDS.length)] // the decision model answers wrongly
     o.known = true
     o.clarity = Math.min(1, o.clarity + 0.2)
     st.lastResult = 1
@@ -379,39 +443,63 @@ function apply(st, order) {
   const s = order.target
   const o = OPS[order.op].target ? st.objs[s] : null
   st.lastResult = 0
-  const price = cost(st, name)
+  const price = priceOf(st, name)
   st.tokens -= price
   st.acc.tokens -= price
   st.stats.tokensSpent += price
+  const ctx0 = st.ctx
   st.ctx = Math.min(1, st.ctx + (CTX[name] ?? 0))
+  st.stats.ctxUsed += st.ctx - ctx0
+  st.stats.ctxPeak = Math.max(st.stats.ctxPeak, st.ctx)
   if (name === 'use_llm' && o.kind === 'routine') st.stats.llmRoutine++ // the large model on work the tool does
   if (name === 'consolidate') consolidate(st)
   else if (name === 'delegate') delegateWork(st, o, order, s)
   else if (name === 'finish' || name === 'abandon') endObjective(st, s, name)
   else if (name !== 'wait') EFFECT[name](st, o)
-  if (name === 'skill') advance(st) // an investment takes a second tick
+}
+
+/** Delegated work that is due comes back as a result waiting to be collected (or, if its objective was closed meanwhile, is dropped). */
+function agentsReturn(st) {
+  for (const a of st.agents) {
+    if (!(a.busy && st.t >= a.until)) continue
+    if (a.target < 0) {
+      Object.assign(a, { busy: false, ready: false }) // it worked for an objective that was closed meanwhile: nothing to hand over
+      continue
+    }
+    const o = st.objs[a.target]
+    const reliability = Math.min(0.97, a.reliability + (o && st.skills[o.kind] ? 0.1 : 0))
+    Object.assign(a, { busy: false, ready: true, ok: st.w.chance(reliability) })
+  }
+}
+
+function outages(st) {
+  if (st.toolDown > 0) st.toolDown--
+  else if (st.w.chance(st.scn.outageRate)) st.toolDown = 3 + st.w.int(3)
+  if (st.llmDown > 0) st.llmDown--
+  else if (st.w.chance(st.scn.outageRate * 0.5)) st.llmDown = 3
 }
 
 /** Time moves: agents finish, outages start and end, the world changes, deadlines pass. */
 function advance(st) {
   st.t++
-  const open_ = open(st).length
-  st.acc.time -= TIME_PRICE * open_
-  for (const a of st.agents) {
-    if (a.busy && st.t >= a.until) {
-      const o = st.objs[a.target]
-      const reliability = Math.min(0.97, a.reliability + (o && st.skills[o.kind] ? 0.1 : 0))
-      Object.assign(a, { busy: false, ready: true, ok: st.w.chance(reliability) })
-    }
-  }
-  if (st.toolDown > 0) st.toolDown--
-  else if (st.w.chance(st.scn.outageRate)) st.toolDown = 3 + st.w.int(3)
-  if (st.llmDown > 0) st.llmDown--
-  else if (st.w.chance(st.scn.outageRate * 0.5)) st.llmDown = 3
+  st.acc.time -= TIME_PRICE * open(st).length
+  agentsReturn(st)
+  outages(st)
   if (st.scn.drain) st.tokens -= st.scn.drain
   if (st.w.chance(st.scn.changeRate)) change(st)
+  for (const ev of st.scn.events ?? []) if (ev.at === st.t) happen(st, ev)
   arrive(st)
   for (let s = 0; s < SLOTS; s++) if (st.objs[s] && st.t >= st.objs[s].deadline) endObjective(st, s, 'timeout')
+}
+
+/** A scheduled shock (a scenario's `events`): they consume no random numbers, so they cannot change what else happens. */
+function happen(st, ev) {
+  if (ev.type === 'llmDown') st.llmDown = Math.max(st.llmDown, ev.dur)
+  else if (ev.type === 'toolDown') st.toolDown = Math.max(st.toolDown, ev.dur)
+  else if (ev.type === 'costSpike') st.scn.costScale *= ev.scale
+  else if (ev.type === 'agentFail') for (const a of st.agents) a.reliability = ev.reliability
+  else if (ev.type === 'deadlineCut') for (const o of open(st)) o.deadline -= ev.by
+  else if (ev.type === 'reprioritize') for (const o of open(st)) o.prio = 4 - o.prio
 }
 
 /** A requirement changes under an open objective: it is less clear, and finished work is partly undone. */
@@ -434,18 +522,20 @@ function arrive(st) {
 }
 
 /**
- * One order: { op, target, agent }. The runtime checks it first; a refused order costs a tick and is reported to the policy (lastInvalid).
- * Returns the reward for this tick, its components, and whether the episode is over.
+ * The order's own effect, before the world moves: the runtime checks it (a refused order costs a tick and is reported to the policy as lastInvalid), the operation is
+ * applied, and the bookkeeping the policy sees (failures in a row, recent failure rate) is updated. `tick` then lets time pass. They are separate so that the contract
+ * checks (contract.js) can look at the state between the two: what an operation did, before an outage, a change or an arrival muddies it.
+ * @returns {{ ok: boolean, extra: boolean }} whether the order was legal, and whether it takes a second tick (a skill is an investment)
  */
-export function step(st, order) {
-  const before = { ...st.acc }
+export function applyOrder(st, order) {
   const legal = legalActions(st)
   const op = OPS[order?.op]
-  const ok =
-    !!op &&
+  const ok = !!(
+    op &&
     legal.ops[order.op] &&
     (!op.target || legal.targets[order.op][order.target]) &&
     (!op.agent || legal.agents[order.agent])
+  )
   st.stats.actions++
   st.lastInvalid = 0
   if (ok) {
@@ -460,8 +550,28 @@ export function step(st, order) {
   if (st.lastResult < 0) st.stats.failedOps++
   st.consec = st.lastResult < 0 ? st.consec + 1 : 0
   st.failEMA = 0.8 * st.failEMA + 0.2 * +(st.lastResult < 0)
+  const key = ok ? `${order.op}:${order.target}:${order.agent}` : 'refused'
+  st.retry = st.lastResult < 0 ? (key === st.lastKey ? st.retry + 1 : 1) : 0
+  st.lastKey = key
+  st.stats.maxRetry = Math.max(st.stats.maxRetry, st.retry)
+  return { ok, extra: ok && op.name === 'skill' }
+}
+
+/** Time passes (twice after a skill), and the episode ends when the clock runs out or nothing is left to do. */
+export function tick(st, extra = false) {
   advance(st)
+  if (extra) advance(st)
   if (st.t >= st.scn.T || (open(st).length === 0 && st.arrivals.length === 0)) finish(st)
+}
+
+/**
+ * One order: { op, target, agent }.
+ * Returns the reward for this tick, its components, and whether the episode is over.
+ */
+export function step(st, order) {
+  const before = { ...st.acc }
+  const { extra } = applyOrder(st, order)
+  tick(st, extra)
   const comps = Object.fromEntries(Object.keys(st.acc).map((k) => [k, st.acc[k] - before[k]]))
   return { reward: Object.values(comps).reduce((a, b) => a + b, 0), comps, done: st.done }
 }
@@ -470,32 +580,4 @@ export function step(st, order) {
 function finish(st) {
   for (let s = 0; s < SLOTS; s++) if (st.objs[s]) endObjective(st, s, 'timeout')
   st.done = true
-}
-
-export const total = (st) => Object.values(st.acc).reduce((a, b) => a + b, 0)
-
-/** The measures a benchmark reports for a finished episode. */
-export function measures(st) {
-  const x = st.stats
-  const n = Math.max(1, st.total)
-  return {
-    score: total(st),
-    verified: x.success / n,
-    attempted: (x.success + x.unverified + x.wrong) / n,
-    wrong: x.wrong / n,
-    timeToSuccess: x.success ? x.timeToSuccess / x.success : 0,
-    tokens: x.tokensSpent,
-    actions: x.actions,
-    efficiency: x.actions ? (x.success + x.unverified) / x.actions : 0,
-    recovery: x.failedObjs ? x.recoveredObjs / x.failedObjs : 1,
-    delegation: x.delegated ? x.delegatedOk / x.delegated : 1,
-    unnecessary: (x.failedOps + x.invalid) / Math.max(1, x.actions),
-    deadlines: x.inTime / n,
-    invalid: x.invalid,
-    verifiedShare: x.success + x.unverified + x.wrong ? x.success / (x.success + x.unverified + x.wrong) : 1,
-    llmRoutine: x.llmRoutine,
-    llmCalls: x.ops[2],
-    jevCalls: x.ops[3],
-    delegations: x.delegated,
-  }
 }
