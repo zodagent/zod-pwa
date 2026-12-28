@@ -66,12 +66,11 @@ const fbKind = (m) =>
         ? 'success'
         : 'info'
 
-/** No confirmations ("Copied", "Model: x"): the screen already shows what changed. Only a problem, a warning, or a message with a button (Undo) is shown. */
+/** No banners: a notice is a notification (the bell) or a line in the chat, whatever its kind, and nothing is drawn over the screen for it. The one thing still shown is a message with a button (Undo): the button has nowhere else to live. */
 export function toast(msg, act, kind, opts = {}) {
   const k = kind || fbKind(msg)
-  const said = G.say?.(msg, `toast:${msg}`, true, k) // every notice is a notification now (chatSay.js); a toast with a button still shows
-  if (!act && (said === 'chat' || said === 'bell')) return
-  if (!act && !opts.show && k !== 'danger' && k !== 'warning') return
+  G.say?.(msg, `toast:${msg}`, true, k) // every notice is a notification now (chatSay.js); a toast with a button still shows
+  if (!act) return // filed in the bell or the chat by say(); no banner over the screen
   st.toast = null
   st.toastAct = null
   st.fb = {

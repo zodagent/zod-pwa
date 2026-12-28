@@ -7,8 +7,8 @@ import { openDownload } from './daemonNeeded.js'
 
 // What the daemon is doing now, asked of the hub every few seconds while this section is open: { running, paired, version, port, paused, extension }.
 const D = { v: null, t: 0 }
-async function load(force) {
-  if (!force && D.t && performance.now() - D.t < 4000) return
+async function load(force, every = 4000) {
+  if (!force && D.t && performance.now() - D.t < every) return
   D.t = performance.now() || 1
   try {
     const j = await (await fetch('/api/daemon')).json()
@@ -51,6 +51,25 @@ async function pair(code) {
     toast('Could not reach the app to pair.', null, 'danger')
   }
   void load(true)
+}
+
+/**
+ * How the daemon stands, for the header's connection icon: { color, kind, title, act, ok }. The same facts as the Settings rows, read live (every 10 s, only
+ * while the header is drawn). act says what pressing it does: 'install' (nothing runs), 'pair' (it runs but this app is not connected), or 'settings'; ok means all is well.
+ */
+export function daemonBadge() {
+  void load(false, 10000)
+  const j = D.v
+  // titles are short: they are shown as a toast on the icon, in a panel only a few hundred pixels wide
+  if (!j) return { color: '#8c8a84', kind: 'info', title: 'Checking the daemon…', act: 'settings', ok: false }
+  if (!j.running)
+    return { color: RED, kind: 'danger', title: 'Daemon not running: zod-daemon start', act: 'install', ok: false }
+  if (!j.paired)
+    return { color: AMBER, kind: 'warning', title: 'Daemon found: connecting this app…', act: 'pair', ok: false }
+  if (j.paused) return { color: AMBER, kind: 'warning', title: 'Daemon tools are paused', act: 'settings', ok: false }
+  if (!j.extension?.connected)
+    return { color: AMBER, kind: 'warning', title: 'Daemon connected, Chrome is not', act: 'settings', ok: false }
+  return { color: GREEN, kind: 'success', title: 'Connected to the daemon and Chrome', act: 'settings', ok: true }
 }
 
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })

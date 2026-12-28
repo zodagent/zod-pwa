@@ -9,9 +9,11 @@ import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
 import { AN, anim, every, setClip, withFx } from './renderCore.js'
+import { daemonBadge } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
+import { openSettings } from './sidePanels.js'
 import { clamp } from './uiControls.js'
 import { wallOn } from './wallpaper.js'
 
@@ -315,6 +317,26 @@ export function drawHeaderRight() {
       disc(x, y, 5, '#e8b84a', 0.35)
       disc(x, y, 2.6, '#e8b84a')
       hit(x - 12, y - 12, 24, 24, id, () => toast('Connected · all systems normal'))
+    } else if (it.k === 'daemon') {
+      // how the daemon (and Chrome through it) stands: green connected, amber half-way, red not running. Pressing it says so, and does the next step.
+      const b = daemonBadge()
+      btn(
+        id,
+        'plug',
+        x,
+        y,
+        18,
+        () => {
+          // the answer is a notification (the bell): no banner. A problem stays there until it is read.
+          toast(b.title, null, b.kind)
+          if (b.act === 'pair' && V.PANEL && window.parent !== window) {
+            // in the browser extension's side panel: it arranges the pairing itself
+            window.parent.postMessage({ type: 'zod-pair-again' }, '*')
+          } else if (!b.ok) openSettings('browser')
+        },
+        false,
+        b.color,
+      )
     } else if (it.k === 'bell') {
       btn(
         id,
