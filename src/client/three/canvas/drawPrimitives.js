@@ -304,13 +304,13 @@ export function occAdd(x, y, w, h) {
   V.OCC.push([x, y, w, h])
 }
 
-export function sbar(x, y0, vh, th, frac, key) {
+export function sbar(x, y0, vh, th, frac, key, color = '#8c8a84') {
   // the sidebar's scrollbar exists only while the pointer is over it (or it is moving), and fades in and out
   const recent = G.st.scrollT && performance.now() - G.st.scrollT < 900,
     a = anim(`sbv${key}`, key === 'side' ? (G.st.mouse[0] < V.SBW || recent ? 1 : 0) : recent ? 1 : 0.4, 7),
     w = 3,
     ty = Math.round(y0 + G.clamp(frac, 0, 1) * (vh - th))
-  rect(Math.round(x - w / 2), ty, w, th, '#8c8a84', { r: 1.5, opacity: 0.55 * a })
+  rect(Math.round(x - w / 2), ty, w, th, color, { r: 1.5, opacity: (color === '#8c8a84' ? 0.55 : 0.9) * a }) // `color`: the sidebar's is the primary colour, so it is easy to see
   occAdd(x - 6, ty, 12, th)
 }
 

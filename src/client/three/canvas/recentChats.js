@@ -5,16 +5,17 @@ export const RECENT_CAP = 5
 
 /**
  * @param {{ id: string, ts?: number, pin?: boolean, parent?: string, fresh?: boolean, title?: string }[]} convs
- * @param {{ hidden?: Set<string>, running?: (id: string) => boolean, folderOf?: (c: any) => string, cap?: number }} o
+ * @param {{ hidden?: Set<string>, folderOf?: (c: any) => string, cap?: number, now?: number }} o
  * @returns {{ c: any, folder: string }[]}
  */
 export function pickRecent(
   convs,
-  { hidden = new Set(), running = () => false, folderOf = () => '', cap = RECENT_CAP } = {},
+  { hidden = new Set(), folderOf = () => '', cap = RECENT_CAP, now = Date.now() } = {},
 ) {
+  const at = (c) => Number(c.ts) || now // a new chat nothing was sent to yet has no time: it is the newest
   return convs
-    .filter((c) => c.ts && !c.fresh && !c.parent && !c.pin && !running(c.id) && !hidden.has(c.id)) // a sub-chat, a pinned one, one answering now (it is under Active) and an empty new one are not "recent"
-    .sort((a, b) => Number(b.ts) - Number(a.ts))
+    .filter((c) => (c.ts || c.fresh) && !c.parent && !c.pin && !hidden.has(c.id)) // every chat is recent, new ones and ones answering now too (they are also under Active and in their folder); a sub-chat and a pinned one (it has its own place) are not
+    .sort((a, b) => at(b) - at(a))
     .slice(0, cap)
     .map((c) => ({ c, folder: folderOf(c) }))
 }

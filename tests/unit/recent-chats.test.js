@@ -3,15 +3,15 @@ import { pickRecent, recentStep } from '../../src/client/three/canvas/recentChat
 
 const c = (id, ts, extra = {}) => ({ id, title: id, ts, ...extra })
 
-test('the latest chats, newest first, each with its folder; not pinned, running, empty or hidden ones', () => {
+test('every chat is recent, newest first, each with its folder; new and answering ones too, not pinned, sub- or hidden ones', () => {
   const convs = [
     c('a', 10),
     c('b', 50),
     c('c', 40, { pin: true }),
     c('d', 30, { parent: 'a' }),
-    c('e', 60, { fresh: true }),
+    c('e', undefined, { fresh: true }), // a new chat nothing was sent to: it has no time, it is the newest
     c('f', 20),
-    c('g', 70),
+    c('g', 70), // one that is answering now
     c('h', 0),
     c('i', 5),
     c('j', 4),
@@ -19,11 +19,12 @@ test('the latest chats, newest first, each with its folder; not pinned, running,
   ]
   const got = pickRecent(convs, {
     hidden: new Set(['f']),
-    running: (id) => id === 'g',
     folderOf: (x) => (x.id === 'b' ? 'Downloads' : ''),
+    cap: Number.POSITIVE_INFINITY,
+    now: 1000,
   })
-  expect(got.map((x) => x.c.id)).toEqual(['b', 'a', 'i', 'j', 'k'])
-  expect(got[0].folder).toBe('Downloads')
+  expect(got.map((x) => x.c.id)).toEqual(['e', 'g', 'b', 'a', 'i', 'j', 'k'])
+  expect(got[2].folder).toBe('Downloads')
   expect(pickRecent(convs, { cap: 2 })).toHaveLength(2)
   expect(pickRecent([])).toEqual([])
 })

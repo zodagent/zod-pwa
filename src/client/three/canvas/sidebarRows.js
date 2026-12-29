@@ -3,7 +3,7 @@ import { conv, dirty, H_, projectsAll, projOfConv, RUNNING, select, st } from '.
 import { LIVE, toast } from './chatActions.js'
 import { text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
-import { DS, every, MONO } from './renderCore.js'
+import { every, MONO } from './renderCore.js'
 import { G, V } from './shared.js'
 import { recentNow } from './sidebarRecent.js'
 import { listItems, SIDE_LISTS } from './sideLists.js'
@@ -112,11 +112,9 @@ export function sideLayout() {
     }
     return { rows, end: iy + 40, more: cut }
   }
-  // the chats being answered right now sit at the top, always in view (even under a folded folder or past the page of chats shown), and ONLY there:
-  // a chat is listed once, so it is not also under Pinned, Recent and its folder; it goes back to its place when its answer is done
+  // the chats being answered right now sit at the top, always in view (even under a folded folder or past the page of chats shown); they are also in Recent and in their folder (with the working loader)
   let more = false // a folder or the chat list has more than it shows: the Load more rows say so
   const active = LIVE ? V.convs.filter((c) => RUNNING.has(c.id)) : []
-  const idle = (c) => !(LIVE && RUNNING.has(c.id))
   if (active.length) {
     rows.push({ k: 'grp', label: 'Active', gi: -3, y })
     let iy = y + 34
@@ -131,7 +129,7 @@ export function sideLayout() {
     }
     y = iy - 34 + 52
   }
-  const pinned = V.convs.filter((c) => c.pin && !c.parent && idle(c))
+  const pinned = V.convs.filter((c) => c.pin && !c.parent)
   if (pinned.length) {
     rows.push({ k: 'grp', label: 'Pinned', gi: -2, y })
     let iy = y + 34
@@ -148,7 +146,7 @@ export function sideLayout() {
     y = iy - 34 + 52
   }
   // the latest chats, each with its folder and an × to take it off this list
-  const recent = LIVE ? recentNow(Number.POSITIVE_INFINITY).filter(({ c }) => idle(c)) : []
+  const recent = LIVE ? recentNow(Number.POSITIVE_INFINITY) : []
   if (recent.length) {
     rows.push({ k: 'grp', label: 'Recent', gi: -4, y })
     let iy = y + 34
@@ -180,8 +178,7 @@ export function sideLayout() {
       rows.push({ k: 'grp', label: pj.name, gi: `p:${pj.id}`, proj: pj, y })
       let iy = y + 34
       if (!st.gfold[`p:${pj.id}`]) {
-        const inFolder = V.convs.filter((c) => c.g === 1 && projOfConv(c) === pj.id && !(c.pin && !c.parent)),
-          mine = inFolder.filter(idle)
+        const mine = V.convs.filter((c) => c.g === 1 && projOfConv(c) === pj.id && !(c.pin && !c.parent))
         const sh = shown(`p:${pj.id}`, mine)
         sh.out.forEach((c) => {
           rows.push({ k: 'item', c, y: iy })
@@ -192,7 +189,7 @@ export function sideLayout() {
           iy += 30
           more = true
         }
-        if (!inFolder.length) {
+        if (!mine.length) {
           rows.push({ k: 'hint', label: 'No chats yet. Use + to start one here.', y: iy })
           iy += 34
         }
@@ -210,9 +207,7 @@ export function sideLayout() {
     rows.push({ k: 'grp', label, gi: g, y })
     let iy = y + 34
     if (!st.gfold[g]) {
-      const mine = V.convs.filter(
-        (c) => c.g === g && !(LIVE && g === 1 && projOfConv(c)) && !(c.pin && !c.parent) && idle(c),
-      )
+      const mine = V.convs.filter((c) => c.g === g && !(LIVE && g === 1 && projOfConv(c)) && !(c.pin && !c.parent))
       const sh = shown(`g:${g}`, mine)
       sh.out.forEach((c) => {
         rows.push({ k: 'item', c, y: iy })
@@ -339,10 +334,10 @@ export function drawUpdateRow(Rr) {
   text(v.label, 44, 1105, {
     size: 13.5,
     weight: v.kind === 'ok' ? 400 : 600,
-    color: up ? '#ffffff' : v.kind === 'ok' ? DS.accent : col,
+    color: up ? '#ffffff' : v.kind === 'ok' ? '#8c8a84' : col,
     nb: 1,
   })
-  if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: DS.accent, align: 'r' })
+  if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: '#8c8a84', align: 'r' })
   hit(8, 1090, 403 + Rr, 32, 'upd', () => G.chatPanel('update'))
   if (v.kind === 'busy') st.dirty = true
 }
