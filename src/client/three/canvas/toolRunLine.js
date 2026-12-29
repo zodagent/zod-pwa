@@ -15,14 +15,26 @@ export function runSummary(m, X, c, w) {
     words = `${n} steps${bad ? `, ${bad} failed` : ', all worked'}`
   text(words, X + 4, c + 10, { size: 17, weight: 500, fam: MONO, color: '#f1efe9', nb: 1 })
   rect(X, c + 24, w, 2, bad ? '#e5534b' : '#3fb97a', { opacity: 0.85 })
-  // who did what, each in its own hue: how many steps and how much time System 1 (by its model's name), System 2, Zod System 3 (with its version) and the tools took
-  let sx = X + 4
+  // who did what, each in its own hue: how many steps and how much time System 1 (by its model's name), System 2, Zod System 3 (with its version) and the tools took.
+  // A part that would run past the card's right edge goes to the next line, and one that is wider than the card on its own is cut with an ellipsis.
+  const left = X + 4,
+    room = w - 8
+  let sx = left,
+    sy = c + 44,
+    lines = 0
   for (const { src, n, ms, model } of sourcesOf(m.tools)) {
-    const part = `${LABEL[src]}${model ? ` · ${model}` : ''} ×${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
-    text(part, sx, c + 44, { size: 12, color: srcInk(src), nb: 1 })
-    sx += mw(part, 12) + 24
+    let part = `${LABEL[src]}${model ? ` · ${model}` : ''} ×${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
+    while (part.length > 4 && mw(part, 12) > room) part = `${part.slice(0, -2).trimEnd()}…`
+    const pw = mw(part, 12)
+    if (sx > left && sx + pw > left + room) {
+      sx = left
+      sy += 18
+      lines++
+    }
+    text(part, sx, sy, { size: 12, color: srcInk(src), nb: 1 })
+    sx += pw + 24
   }
-  return 62
+  return 62 + lines * 18
 }
 
 /** How a reply stands, at the right of its header: a spinner while it works, then a small square (red when a step failed, green when all went well). */
