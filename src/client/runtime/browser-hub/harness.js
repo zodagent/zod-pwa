@@ -588,7 +588,10 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
     for (let step = 0; ; step++) {
       const r = await cycle(run, step)
-      if (r.end) return r.value
+      if (r.end) {
+        plans.policy.ended?.(run) // the run's outcome notes (outcomes.js)
+        return r.value
+      }
     }
   }
 

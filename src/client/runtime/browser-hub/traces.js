@@ -1,10 +1,12 @@
 // Numeric traces of what the harness decides, kept on this device only, so a small policy can be trained on real outcomes and judged against today's fixed
 // numbers (the lab replays them). A row holds numbers and nothing else: any text, key or object is dropped before it is written, so a trace cannot carry
 // what the person typed, a file name or a secret. A ring of the latest rows is kept (CAP); `traces: false` in the settings stops it.
+import { runKey } from './outcomes.js'
+
 const FILE = 'traces/rows.json'
 const CAP = 1500
 const FLUSH_AT = 25
-const OPS = { call: 0, answer: 1, ask: 2, plan: 3, defer: 4 }
+const OPS = { call: 0, answer: 1, ask: 2, plan: 3, defer: 4, wait: 5, switch: 6 }
 
 /** Numbers and booleans only. */
 export function numeric(row) {
@@ -61,6 +63,7 @@ export function cycleRow(run, step, first, d) {
   let repeats = 1
   for (let i = h.length - 2; i >= Math.max(0, h.length - 4) && h[i].gist === h.at(-1).gist; i--) repeats++
   return {
+    ...runKey(run),
     step,
     done: h.length - run.before,
     lastOk: run.last ? (run.last.ok ? 1 : 0) : -1,

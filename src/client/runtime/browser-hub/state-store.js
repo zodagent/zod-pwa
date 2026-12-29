@@ -69,6 +69,8 @@ export function createStateStore() {
       return n
     },
     lastOf,
+    /** The newest fact (what the last tool result was), or undefined. */
+    latest: () => facts.at(-1),
     /** What is known about how fresh the latest result of this tool is: calls since, changing calls since (all, and in its own class), and how often repeats of it changed. */
     freshness(name) {
       const f = lastOf(name)

@@ -11,6 +11,7 @@ import { createShadowTap } from '../micro/strategy/shadow.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
 import { fromOutside } from './decide.js'
+import { finish, turn } from './outcomes.js'
 import {
   MAPPING_VERSION,
   noteExtras,
@@ -108,6 +109,14 @@ function reuseNote(run, d, row) {
   }
 }
 let reuse = null
+
+/** What came of the PREVIOUS decision (outcomes.js), noted beside this cycle's note. Never throws. */
+function settle(run, step, row, traces) {
+  try {
+    const settled = turn(run, step, row.op, row.ctl ?? 0)
+    if (settled) traces.record('outcome', settled)
+  } catch {} // only notes
+}
 
 /** The decision model's yes/no on "may the earlier result stand?" (probability of yes 0.5 or more); false when it cannot be asked. */
 async function verdict(run, d, got) {
@@ -261,7 +270,16 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
         Object.assign(row, recordFields(out, first, run.state))
       } catch {} // only extras
       traces.record('cycle', row)
+      settle(run, step, row, traces)
       return out
+    },
+    /** The loop is over: the last decision's outcome, and how the run went. Never throws, never changes the run. */
+    ended(run) {
+      if (!traces) return
+      try {
+        for (const [kind, row] of finish(run)) traces.record(kind, row)
+        void traces.flush() // the run is over: keep its notes now, not when the next run writes one
+      } catch {}
     },
   }
 }
