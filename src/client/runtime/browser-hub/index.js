@@ -252,9 +252,21 @@ export function createBrowserHub({
     }
   }
 
+  /** Any other GET under /api/daemon/ goes to the daemon as it is, status included (the app's activity feed is one: a 404 means a daemon without it). */
+  async function daemonGet(sub, search) {
+    if (!/^[a-z][a-z0-9/_-]*$/i.test(sub)) return null
+    try {
+      const r = await link.api('GET', `/api/daemon/${sub}${search || ''}`, undefined, true)
+      return json(r.json ?? { ok: false, error: 'no answer' }, r.status)
+    } catch (e) {
+      return json({ ok: false, error: e.message }, 409)
+    }
+  }
+
   /** The daemon's side of the app: status, pairing, pause and the like. */
-  async function daemonRoute(method, sub, body) {
+  async function daemonRoute(method, sub, body, search = '') {
     if (method === 'GET' && sub === '') return daemonStatus()
+    if (method === 'GET') return daemonGet(sub, search)
     if (method !== 'POST') return null
     if (sub === 'pair') return daemonPair(body)
     if (sub === 'unlink') return daemonUnlink()
@@ -305,7 +317,7 @@ export function createBrowserHub({
     }
     if (path === '/api/terminal' || path === '/api/terminal/stop') return terminalRoute(path, body)
     if (path === '/api/daemon' || path.startsWith('/api/daemon/')) {
-      const d = await daemonRoute(method, path.replace(/^\/api\/daemon\/?/, ''), body)
+      const d = await daemonRoute(method, path.replace(/^\/api\/daemon\/?/, ''), body, search)
       if (d) return d
     }
 

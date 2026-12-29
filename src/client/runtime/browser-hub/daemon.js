@@ -73,7 +73,7 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     return { ok: true, port: found.port }
   }
 
-  async function api(method, path, body) {
+  async function api(method, path, body, withStatus = false) {
     if (!conn) throw new Error('not paired with the daemon')
     const send = (port) =>
       fetchImpl(`${base(port)}${path}`, {
@@ -103,6 +103,8 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
       forget()
       throw new Error('the daemon did not accept this browser any more: pair again')
     }
+    // withStatus: { status, json } (json is null when the body is not JSON), for a caller that tells "this daemon has no such route" (404) from a failure
+    if (withStatus) return { status: r.status, json: await r.json().catch(() => null) }
     return r.json()
   }
 
