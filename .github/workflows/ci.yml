@@ -36,3 +36,5 @@ jobs:
       - run: bun run build
       - name: Boot check (headless Chrome opens the built page)
         run: bun run check:boot
+      - name: Screens check (every screen the chat can open, in headless Chrome)
+        run: bun run check:screens

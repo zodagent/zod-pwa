@@ -20,7 +20,7 @@ Push to `main`. The `pages` workflow builds `dist/` and publishes it to GitHub P
 
 ## Checks (run them while working)
 
-`bunx biome ci --diagnostic-level=error`, `bun run check:size` (files over 600 lines may not grow), `bun run check:safety` (lint debt, leaks and unsafe patterns may not grow; `-- --update` only after a real clean-up), `bun run check:types`, `bun run knip`, `bun run test`, `bun run build`, then `bun run check:boot` (opens the built page in headless Chrome; fails if it throws or the splash never clears). `bun run check` runs all of them but the build and the boot check.
+`bunx biome ci --diagnostic-level=error`, `bun run check:size` (files over 600 lines may not grow), `bun run check:safety` (lint debt, leaks and unsafe patterns may not grow; `-- --update` only after a real clean-up), `bun run check:types`, `bun run knip`, `bun run test`, `bun run build`, then `bun run check:boot` (opens the built page in headless Chrome; fails if it throws or the splash never clears). `bun run check:screens` (after the build: opens every screen the chat can open, by typing its name, in headless Chrome; fails on a page error, a blank canvas or a screen slower than 5 s; screenshots go to a temp folder, look at them; it cannot see text overflowing a card). `bun run check` runs all of them but the build, the boot check and the screens check.
 
 ## How the app works today (transitional: the daemon is replacing this)
 
