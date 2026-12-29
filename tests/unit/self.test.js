@@ -2,12 +2,13 @@ import { expect, test } from 'bun:test'
 import { riskOf } from '../../src/client/runtime/browser-hub/agent-tools.js'
 import { createChats } from '../../src/client/runtime/browser-hub/chats.js'
 import { createLibrary } from '../../src/client/runtime/browser-hub/library.js'
+import { createNotifications } from '../../src/client/runtime/browser-hub/notifications.js'
 import { createSelf } from '../../src/client/runtime/browser-hub/self.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
 import { createZodTools, ZOD_TOOLS } from '../../src/client/runtime/browser-hub/zod-tools.js'
 import { checkSetting, loosens, SETTING_KEYS } from '../../src/shared/settings-keys.js'
 
-function world(settings = {}) {
+function world(settings = {}, extras = {}) {
   const files = createFileStore(memoryAdapter())
   const events = []
   const emit = (_r, e) => events.push(e)
@@ -30,10 +31,11 @@ function world(settings = {}) {
     library,
     runner: () => ({ start: (...a) => started.push(a) }),
     emit,
+    ...extras,
   })
   const tool = createZodTools({ files })
   const call = (name, args, ctx = {}) => tool(name, args, { self, chatId: 'me', confirm: async () => true, ...ctx })
-  return { files, events, call, chats, started, now: () => cur }
+  return { files, events, call, chats, started, now: () => cur, emit }
 }
 
 test('settings: read them, change one by name, refuse what is not a setting', async () => {
@@ -174,4 +176,57 @@ test('a chat that is still answering is stopped before it is deleted', async () 
   const { id } = await chats.create({ title: 'running' })
   expect((await chats.remove(id)).ok).toBe(true)
   expect(stopped).toEqual([id])
+})
+
+test('the bell: the model can list, mark, dismiss and clear notifications (clearing is asked first)', async () => {
+  const files = createFileStore(memoryAdapter())
+  const events = []
+  const notes = createNotifications({ files, emit: (_r, e) => events.push(e), getSettings: () => ({ notify: false }) })
+  const a = (await notes.add({ title: 'Build finished', tone: 'success' })).item
+  await notes.add({ title: 'Routine failed', body: 'timeout', tone: 'error' })
+  const w = world({}, { notes })
+  const [, all] = await w.call('notifications_manage', { op: 'list' })
+  expect(all).toContain('2 in all, 2 unread')
+  expect(all).toContain('Routine failed — timeout')
+  expect((await w.call('notifications_manage', { op: 'read' }))[0]).toBe(false) // needs an id
+  expect((await w.call('notifications_manage', { op: 'read', id: a.id }))[0]).toBe(true)
+  expect((await w.call('notifications_manage', { op: 'list', unread: true }))[1]).toContain('1 unread')
+  expect((await w.call('notifications_manage', { op: 'readAll' }))[1]).toBe('all marked as read')
+  expect((await w.call('notifications_manage', { op: 'dismiss', id: a.id }))[0]).toBe(true)
+  expect((await notes.read()).length).toBe(1)
+  expect((await w.call('notifications_manage', { op: 'clear' }, { confirm: async () => false }))[0]).toBe(false)
+  expect((await notes.read()).length).toBe(1)
+  expect((await w.call('notifications_manage', { op: 'clear' }))[1]).toBe('cleared 1 notifications')
+  expect((await notes.read()).length).toBe(0)
+  expect(events.at(-1).patch.notifications.items).toEqual([]) // the window is told
+  expect(riskOf('notifications_manage', { op: 'list' })).toBe('safe')
+  expect(riskOf('notifications_manage', { op: 'clear' })).toBe('change')
+})
+
+test('updates: status and check say where it stands; installing is asked first', async () => {
+  let state = 'idle'
+  let applied = 0
+  const updater = {
+    status: () => ({ state, current: '4.1.0', info: state === 'available' ? { version: '4.2.0' } : null, error: null }),
+    check: async () => {
+      state = 'available'
+    },
+    available: () => state === 'available',
+    apply: async () => {
+      applied++
+    },
+  }
+  const w = world({}, { updater })
+  expect((await w.call('update_manage', { op: 'status' }))[1]).toBe('up to date: running v4.1.0')
+  expect((await w.call('update_manage', { op: 'apply' }))[0]).toBe(false) // nothing to install yet
+  expect((await w.call('update_manage', { op: 'check' }))[1]).toContain('v4.2.0')
+  expect((await w.call('update_manage', { op: 'apply' }, { confirm: async () => false }))[0]).toBe(false)
+  expect(applied).toBe(0)
+  expect((await w.call('update_manage', { op: 'apply' }))[0]).toBe(true)
+  expect(applied).toBe(1)
+  expect(riskOf('update_manage', { op: 'check' })).toBe('safe')
+  expect(riskOf('update_manage', { op: 'apply' })).toBe('change')
+  expect(ZOD_TOOLS.map((t) => t.function.name)).toEqual(
+    expect.arrayContaining(['notifications_manage', 'update_manage']),
+  )
 })

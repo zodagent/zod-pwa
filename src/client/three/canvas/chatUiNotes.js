@@ -20,11 +20,11 @@ const TOTAL = 2800 // the hub keeps 3000 characters of the digest (chat.js)
 const CARDS = {
   'zod-update': [
     'Updates: the version running and whether a newer one is out',
-    'the person presses Install; read how Zod stands with zod_status',
+    'update_manage (status, check, and apply: the person is asked first)',
   ],
   'zod-notifications': [
     'Notifications: what finished, failed or waits for Allow / Deny',
-    'the person presses Allow or Deny; zod_status says what is running',
+    "notifications_manage (list, read, readAll, dismiss, clear); Allow and Deny are the person's to press",
   ],
   'zod-routines': [
     'Routines: the jobs Zod runs on its own',
@@ -44,7 +44,10 @@ const CARDS = {
     'wallpaper_manage (list, set); zod_settings for show or hide',
   ],
   'zod-shortcuts': ['Keyboard shortcuts', 'read-only for you; the person says the keys and what they do'],
-  'zod-usage': ['Usage: messages per day', 'chats_search and chat_manage list the chats'],
+  'zod-usage': [
+    'Usage: messages per day',
+    'answer from the numbers it shows; chats_search and chat_manage for what was said',
+  ],
   'zod-search': ['Chat list and search', 'chats_search, chat_manage'],
   'zod-context': ["Context: how full the model's memory is", 'chat_manage op compact'],
   'zod-session': ['Folder, model and mode in use', 'zod_settings (workFolder, mode, models)'],
@@ -95,6 +98,10 @@ function contextData() {
 const DATA = {
   'zod-shortcuts': () =>
     `built in: ${list(SHORTCUTS, ([k, w]) => `${w} = ${k}`, 40)}. Of their own: ${list(st.shortcuts, (x) => `${x.label} = ${x.keys}`)}`,
+  'zod-home': () =>
+    `Settings, Wallpaper, Notifications (${(st.notes || []).length}), Routines (${(st.routines || []).length}), Connectors (${(CX.servers || []).length}), Keyboard shortcuts, Context, Usage, Updates, Search`,
+  'zod-themes': () =>
+    `appearance ${st.settings?.appearance || 'auto'}, colour theme ${st.settings?.colorTheme || 'default'}`,
   'zod-notifications': () =>
     `${(st.notes || []).length} in all, ${(st.notes || []).filter((n) => n.unread).length} unread. Newest: ${list(st.notes, (n) => `${n.unread ? '(unread) ' : ''}${String(n.title).slice(0, 80)}`, 8)}`,
   'zod-routines': () =>
@@ -117,18 +124,34 @@ const DATA = {
   'zod-wallpapers': () => `wallpaper ${st.settings?.wallOn === false ? 'hidden' : 'showing'}`,
 }
 
-/** The values a group of settings shows (a toggle, a choice), as "name: value". */
+/** The values a group of settings shows (a toggle, a choice, a typed value), as "name = value". Keys and other secrets are never included. */
 function settingRows(id) {
   const g = setSchema().find((x) => x.id === id)
+  const value = (r) =>
+    r.t === 'toggle'
+      ? r.get()
+        ? 'on'
+        : 'off'
+      : r.t === 'input'
+        ? String(st.settings?.[r.key] ?? '').slice(0, 80) || 'empty'
+        : r.get()
   return list(
-    (g?.rows || []).filter((r) => ['toggle', 'seg', 'select'].includes(r.t) && (!r.show || r.show())),
-    (r) => `${r.l} = ${r.t === 'toggle' ? (r.get() ? 'on' : 'off') : r.get()}`,
-    30,
+    (g?.rows || []).filter(
+      (r) => ['toggle', 'seg', 'select', 'input'].includes(r.t) && !r.secret && (!r.show || r.show()),
+    ),
+    (r) => `${r.l} = ${value(r)}`,
+    40,
   )
 }
 
+/** The labels of a menu card, by group. */
+function menuRows(body) {
+  const items = G.menuItems?.(JSON.parse(body).id) || []
+  return list(items, (i) => (i.hd ? `[${i.hd}]` : `${i.label}${i.on ? ' (on)' : ''}`), 30)
+}
+
 /** What the card holds, or '' when the card has no list (its description says it all). */
-function contents(lang, sec) {
+function contents(lang, sec, body = '{}') {
   try {
     if (lang === 'zod-settings') return settingRows(sec)
     if (lang === 'zod-tiles')
@@ -137,6 +160,8 @@ function contents(lang, sec) {
         (g) => g.title,
         12,
       )
+    if (lang === 'zod-menu') return menuRows(body)
+    if (lang === 'zod-ui') return body.slice(0, 500)
     return DATA[lang]?.() || ''
   } catch (_e) {
     return ''
@@ -151,6 +176,7 @@ function facts() {
   const rt = st.routines || []
   const v = updateView(UPD.s)
   return [
+    `chat "${conv(st.sel)?.title || 'New chat'}" in folder ${folderLabel()}`,
     `mode ${st.mode}, model ${st.model}`,
     `update: ${v.label}${v.sub ? ` (${v.sub})` : ''}`,
     `${un} unread notification${un === 1 ? '' : 's'}`,
@@ -170,7 +196,7 @@ function line(m, seen) {
       sec = JSON.parse(body).section || ''
     } catch (_e) {}
     const key = `${lang}:${sec}`
-    const has = seen.has(key) ? '' : contents(lang, sec) // the newest copy of a card carries its contents, older ones only say they were shown
+    const has = seen.has(key) ? '' : contents(lang, sec, body) // the newest copy of a card carries its contents, older ones only say they were shown
     seen.add(key)
     if (c) cards.push(`[card: ${c[0]}${sec ? ` (${sec})` : ''}${has ? `. It shows: ${has}` : ''}. You can: ${c[1]}]`)
     return ''

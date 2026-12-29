@@ -85,6 +85,22 @@ export const ZOD_TOOLS = [
     ['op'],
   ),
   fn(
+    'notifications_manage',
+    'The notifications bell: op list (all or only unread, newest first, with ids), read (one id), readAll, dismiss (one id) or clear (everything). The same as the buttons on the Notifications card.',
+    {
+      op: { type: 'string', enum: ['list', 'read', 'readAll', 'dismiss', 'clear'] },
+      id: { type: 'string', description: 'The id from list, for read and dismiss.' },
+      unread: { type: 'boolean', description: 'For list: only the unread ones.' },
+      limit: { type: 'number' },
+    },
+    ['op'],
+  ),
+  fn(
+    'update_manage',
+    'Updates to Zod itself: op status (the version running and whether a newer one is out), check (ask again) or apply (install it: the person is asked first, and the page reloads).',
+    { op: { type: 'string', enum: ['status', 'check', 'apply'] } },
+  ),
+  fn(
     'zod_open',
     'Show the person a place in the window: a page (Settings, Routines, Connectors, Usage, Wallpaper), a search, or a chat by id.',
     { page: { type: 'string' }, search: { type: 'string' }, chat: { type: 'string' } },
@@ -250,6 +266,8 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     zod_open: viaSelf('zod_open'),
     models_list: viaSelf('models_list'),
     wallpaper_manage: viaSelf('wallpaper_manage'),
+    notifications_manage: viaSelf('notifications_manage'),
+    update_manage: viaSelf('update_manage'),
     theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),

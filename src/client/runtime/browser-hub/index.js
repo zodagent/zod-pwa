@@ -158,6 +158,8 @@ export function createBrowserHub({
     emit,
     providerModels,
     wallpapers: () => library.list(),
+    notes,
+    updater,
   })
   let windowState = {} // where the window says it is (the page open, the chat shown)
   const make = createMake({

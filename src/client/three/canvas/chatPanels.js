@@ -43,6 +43,7 @@ function chatMenu(items, intro) {
   chatPanel('menu')
 }
 G.chatMenu = chatMenu
+G.menuItems = (id) => MENUS.get(id) // chatUiNotes.js tells the model what a menu card offers
 
 const TAB_KIND = ['context', 'notifications', 'settings', 'wallpaper', 'shortcuts', 'update']
 

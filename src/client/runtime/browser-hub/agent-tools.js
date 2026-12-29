@@ -29,12 +29,20 @@ const SAFE = new Set([
   'chats_search',
 ])
 
+/** The operations of Zod's own tools that only look: the one used when none is given, and the ones that change nothing. */
+const LOOKING_OPS = {
+  wallpaper_manage: { def: 'list', safe: ['list'] },
+  notifications_manage: { def: 'list', safe: ['list'] },
+  update_manage: { def: 'status', safe: ['status', 'check'] },
+}
+
 /** 'safe' (looks only) or 'change' (acts, saves, runs, deletes). Looking at history and bookmarks is safe; changing them is not. */
 export function riskOf(name, args = {}) {
   if (SAFE.has(name)) return 'safe'
   // Zod's own tools look or change by what they are asked: reading settings, listing chats and skills, and opening a page change nothing
   if (name === 'zod_open' || name === 'models_list') return 'safe'
-  if (name === 'wallpaper_manage' && (args.op || 'list') === 'list') return 'safe'
+  const looks = LOOKING_OPS[name]
+  if (looks?.safe.includes(String(args.op || looks.def))) return 'safe'
   if (
     ['zod_settings', 'chat_manage', 'library_manage'].includes(name) &&
     ['get', 'list'].includes(String(args.op || (name === 'zod_settings' ? 'get' : 'list')))

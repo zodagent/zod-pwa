@@ -4,7 +4,18 @@ import { checkSetting, defaultOf, loosens, SETTING_KEYS } from '../../../shared/
 
 import { previewOf } from './wallpapers.js'
 
-export function createSelf({ getSettings, setSettings, chats, library, runner, emit, providerModels, wallpapers }) {
+export function createSelf({
+  getSettings,
+  setSettings,
+  chats,
+  library,
+  runner,
+  emit,
+  providerModels,
+  wallpapers,
+  notes,
+  updater,
+}) {
   const say = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
 
   async function zod_settings({ op = 'get', key, value }, ctx) {
@@ -136,5 +147,63 @@ export function createSelf({ getSettings, setSettings, chats, library, runner, e
     ]
   }
 
-  return { zod_settings, chat_manage, library_manage, zod_open, models_list, wallpaper_manage }
+  /** The bell, as lines: how many, and each with its id (for read and dismiss). */
+  async function bellList(unread, limit) {
+    const all = await notes.read()
+    const shown = (unread ? all.filter((n) => !n.read) : all).slice(0, Math.min(50, Math.max(1, Number(limit) || 20)))
+    const line = (n) =>
+      `${n.id}: ${n.read ? '' : '(unread) '}${n.title}${n.body ? ` — ${String(n.body).slice(0, 120)}` : ''}`
+    return `${all.length} in all, ${all.filter((n) => !n.read).length} unread. ${shown.map(line).join('\n')}`
+  }
+
+  /** The bell: what is in it, and marking, dismissing or clearing (the same operations as the buttons on the Notifications card). */
+  async function notifications_manage({ op = 'list', id, unread = false, limit = 20 }, ctx) {
+    if (!notes) return [false, 'notifications are not available here']
+    if (op === 'list') return [true, await bellList(unread, limit)]
+    if (!['read', 'readAll', 'dismiss', 'clear'].includes(op))
+      return [false, 'op is list, read, readAll, dismiss or clear']
+    if (['read', 'dismiss'].includes(op) && !id) return [false, `${op} needs the id from list`]
+    const before = (await notes.read()).length
+    if (
+      op === 'clear' &&
+      before &&
+      !(await ctx?.confirm?.(`Delete all ${before} notifications? This cannot be undone.`))
+    )
+      return [false, 'the person did not allow it']
+    const r = await notes.op({ op, id })
+    if (!r.ok) return [false, r.error || 'did not work']
+    const said = { readAll: 'all marked as read', clear: `cleared ${before} notifications` }
+    return [true, said[op] || `${op} done for ${id}`]
+  }
+
+  /** Where updating stands, a check for a newer version, and (only when the person allows it) installing it, which reloads the page. */
+  async function update_manage({ op = 'status' }, ctx) {
+    if (!updater) return [false, 'updates are not available here']
+    if (op === 'check') await updater.check()
+    else if (op === 'apply') {
+      if (!updater.available()) return [false, 'there is no newer version to install: check first']
+      const ok = await ctx.confirm?.('Install the newer Zod now? The page reloads; your chats and settings stay.')
+      if (!ok) return [false, 'the person did not allow it']
+      await updater.apply()
+      return [true, 'installing: the page reloads now']
+    } else if (op !== 'status') return [false, 'op is status, check or apply']
+    const s = updater.status()
+    return [
+      true,
+      s.state === 'available'
+        ? `a newer version is ready: v${s.info?.version} (running v${s.current}). Ask the person before installing it.`
+        : `up to date: running v${s.current}${s.error ? ` (the check said: ${s.error})` : ''}`,
+    ]
+  }
+
+  return {
+    zod_settings,
+    chat_manage,
+    library_manage,
+    zod_open,
+    models_list,
+    wallpaper_manage,
+    notifications_manage,
+    update_manage,
+  }
 }
