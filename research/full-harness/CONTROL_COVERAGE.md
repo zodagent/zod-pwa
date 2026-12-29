@@ -50,3 +50,12 @@ Cost per run is model requests per run (today 3.6 on the sample above), split in
 ## 6. Not claimed
 
 No claim that System 3 can run the real harness today, that 98% is reachable, or that the cost falls: the only measured fact is the 12.5% baseline on 16 cycles. The simulated results are in `zod-blind-controller` and say nothing about the real harness. The enforcement boundary (permissions, approvals, budgets) is not a target for coverage and does not move.
+
+## 7. What the games showed (2026-12-29; stand-in models, no real model, no credit)
+
+Two games on the real loop, in `research/real-game` and `research/real-session` (notes and every log there). Both use scripted stand-ins whose numbers are my assumptions.
+
+- **Step-level control buys accuracy, not savings.** A 920-weight player that learned to have the chat model check an answer the decision model doubts cut wrong answers from 22% to 7% (score +1.81 on 400 paired games) and spent +0.36 chat requests per game: the gate "no more chat requests" failed.
+- **The levers that remove requests help a little.** With tools that take arguments, sessions of repeated tasks and costs by token class, a 922-weight player was more correct than the rules (0.889 against 0.799), used 9.6% fewer chat requests and 9% fewer decision requests, and cut cost per task by only 2.6% (gates: -10% cost and -10% requests; both missed, the second narrowly). Replay is the lever that works (about 4.4 replayed steps per eight-task session); render fires about once every two sessions because it is limited to the app's own look-only results. The biggest cost is the chat model's prompt on the requests that stay.
+- **Next, by this evidence:** measure how repetitive real use is (the shadow habit notes), replace the stand-ins' numbers with measured ones, and look at the size of what is sent on each chat request before any further step-level control.
+
