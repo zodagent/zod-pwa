@@ -204,11 +204,11 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
     return runner
   }
   /** The network looks at the same state: its choice goes into the note and, when it is in charge, into the chat; the decision to use (d, or the network's takeover). Never throws. */
-  function glance(run, step, d, row, charge, say) {
+  function glance(run, step, d, row, charge, say, first = null) {
     try {
       const f = stepState(run, step)
       const t0 = performance.now()
-      const r = shadow().step(f)
+      const r = (globalThis.__zodStepRunner ?? shadow()).step(f, { run, step, d, first }) // a lab seam (off unless a lab sets it): any policy in place of the shipped network, shown System 1's numbers too
       const ms = performance.now() - t0
       f.forEach((v, i) => {
         row[`s${i}`] = v
@@ -273,7 +273,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       if (run.st) run.st.run = run // so a note written from inside a tool call (a gate verdict) can name its run and step
       const charge = getSettings().modelInCharge === true
       const row = traces ? cycleRow(run, step, first, d) : {}
-      const out = getSettings().traces !== false || charge ? glance(run, step, d, row, charge, say) : d
+      const out = getSettings().traces !== false || charge ? glance(run, step, d, row, charge, say, first) : d
       if (!traces) return out
       try {
         Object.assign(row, noteExtras(run))

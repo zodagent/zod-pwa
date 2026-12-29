@@ -58,7 +58,7 @@ export function steerOf(run, act, now = Date.now()) {
     return {
       ctl: 4,
       said: 'took over: waits for the provider',
-      out: { op: 'wait', ms: WAIT_MS, why: 'the provider slowed down' },
+      out: { op: 'wait', ms: globalThis.__zodWaitMs ?? WAIT_MS, why: 'the provider slowed down' }, // the lab seam shortens it for a simulated game
     }
   }
   if (act === 'switch') {
