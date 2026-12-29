@@ -4,6 +4,8 @@
 import { dirty } from './appState.js'
 import { toast } from './chatActions.js'
 import { openDownload } from './daemonNeeded.js'
+import { setupSteps } from './daemonSetup.js'
+import { G } from './shared.js'
 
 // What the daemon is doing now, asked of the hub every few seconds while this section is open: { running, paired, version, port, paused, extension }.
 const D = { v: null, t: 0 }
@@ -16,7 +18,17 @@ async function load(force, every = 4000) {
   } catch {
     D.v = { running: false, paired: false, unreachable: true }
   }
+  firstRun()
   dirty()
+}
+
+/** The first time this browser sees no daemon, open the setup card by itself, once: nothing else works without it. */
+function firstRun() {
+  try {
+    if (D.v?.running || localStorage.getItem('zod:setupShown')) return
+    localStorage.setItem('zod:setupShown', '1')
+    G.chatPanel?.('daemon')
+  } catch {}
 }
 
 async function ask(method, action) {
@@ -78,6 +90,7 @@ export function daemonBadge() {
  */
 export function daemonView() {
   const badge = daemonBadge()
+  if (!(D.v?.running && D.v.paired && D.v.extension?.connected)) void load(false, 2500) // while the setup is open, notice each step the moment it is done
   const j = D.v
   const up = !!j?.running
   const paired = !!j?.paired
@@ -95,7 +108,15 @@ export function daemonView() {
     acts.push({ label: 'Quit the daemon', fn: () => void ask('POST', 'quit'), danger: true })
   }
   acts.push({ label: 'Check again', fn: () => void load(true) })
-  return { badge, rows: statusRows(j), acts, needsCode: up && !paired, pair }
+  return {
+    badge,
+    rows: statusRows(j),
+    acts,
+    needsCode: up && !paired,
+    pair,
+    steps: setupSteps(j),
+    allSet: up && paired && !!j.extension?.connected,
+  }
 }
 
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })
