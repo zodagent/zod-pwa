@@ -11,7 +11,8 @@ import { createShadowTap } from '../micro/strategy/shadow.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
 import { fromOutside } from './decide.js'
-import { finish, runKey, turn } from './outcomes.js'
+import { createHabits, habitRow, sequenceOf } from './habits.js'
+import { finish, ledgerOf, runKey, turn } from './outcomes.js'
 import {
   MAPPING_VERSION,
   noteExtras,
@@ -110,6 +111,23 @@ function reuseNote(run, d, row) {
 }
 let reuse = null
 
+/** At the first cycle of a top-level run: look up the habit for its request, to be compared with what the run does (the answer is kept on the run's ledger). */
+function lookUpHabit(habits, run, step, getSettings) {
+  if (habits && step === 0 && run.depth === 0 && getSettings().traces !== false)
+    ledgerOf(run).habit = habits.find(run.objective).catch(() => null)
+}
+
+/** At the end of a top-level run: what the nearest habit would have predicted against what the run did, as numbers; and a run that went well becomes (or firms up) the habit for its request. Never throws. */
+async function noteHabit(habits, run, traces) {
+  try {
+    const seq = sequenceOf(run.history.slice(run.before))
+    traces.record('habit', { ...runKey(run), ...habitRow(await run.ledger?.habit, seq) })
+    if (seq.length && !run.history.slice(run.before).some((h) => h.gist.includes('-> failed')))
+      await habits.learn(run.objective, seq)
+    await traces.flush()
+  } catch {}
+}
+
 /** What came of the PREVIOUS decision (outcomes.js), noted beside this cycle's note. Never throws. */
 function settle(run, step, row, traces) {
   try {
@@ -147,7 +165,8 @@ function earlierResult(messages, name) {
   return null
 }
 
-export function createPolicyHost({ traces, getSettings = () => ({}), blind = null }) {
+export function createPolicyHost({ traces, getSettings = () => ({}), blind = null, files = null }) {
+  const habits = files ? createHabits({ files }) : null // shadow only: notes how repetitive the person's requests are (habits.js)
   let runner = null
   let tap = null // the strategic controller watching (setting strategistShadow, off by default): it never acts and its failures are swallowed
   /** The strategic controller's record of this cycle, beside the harness's own (numbers only). */
@@ -272,6 +291,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       } catch {} // only extras
       traces.record('cycle', row)
       settle(run, step, row, traces)
+      lookUpHabit(habits, run, step, getSettings)
       return out
     },
     /** A gate verdict (gate.js), noted as numbers beside the run's other notes; nothing is kept for a chat run with no decision loop. Never throws. */
@@ -288,6 +308,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       try {
         for (const [kind, row] of finish(run)) traces.record(kind, row)
         void traces.flush() // the run is over: keep its notes now, not when the next run writes one
+        if (habits && run.depth === 0 && getSettings().traces !== false) void noteHabit(habits, run, traces)
       } catch {}
     },
   }

@@ -27,7 +27,7 @@ const idOf = (request) => {
 
 export function createPlans({ files, getSettings, models = null }) {
   const traces = createTraces({ files, getSettings })
-  const policy = createPolicyHost({ traces, getSettings, blind: models })
+  const policy = createPolicyHost({ traces, getSettings, blind: models, files })
   async function all() {
     const out = []
     for (const e of await files.list(DIR)) {
