@@ -32,7 +32,7 @@
 @media (prefers-color-scheme:light){html,body{background:#ebe9e3}#zboot{--paper:#ebe9e3;--ac:#b07d12;--ink:#1b1a18;--mut:#6f6d68}}
 @media (prefers-reduced-motion:reduce){#zboot *,</style>
 <script>try{var sp=JSON.parse(localStorage.getItem("zod3.splash")||"null"),zs=document.documentElement.style;if(sp&&sp.paper){zs.setProperty("--zp",sp.paper);zs.setProperty("--zi",sp.ink);zs.setProperty("--za",sp.ac);zs.background=sp.paper}}catch(e){}</script>
-<script>setTimeout(function(){if(!window.__zodUp){var b=document.getElementById("zboot");if(b)b.innerHTML="<span>Could not load Zod</span><i style=\"height:auto;font:400 14px/1.4 Inter,Arial,sans-serif;max-width:420px;text-align:center\">The 3D engine did not load. Check your connection or ad blocker, then reload.</i>";}},12000);</script>
+<script>setTimeout(function(){if(!window.__zodUp){var b=document.getElementById("zboot");var f=location.protocol==="file:";if(b)b.innerHTML="<span>Could not load Zod</span><i style=\"height:auto;font:400 14px/1.4 Inter,Arial,sans-serif;max-width:420px;text-align:center\">"+(f?"Zod does not run from a file: a browser refuses that. Open it from its web address (zod-daemon open).":"The 3D engine did not load. Check your connection or ad blocker, then reload.")+"</i>";}},12000);</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/svg+xml" href="./favicon-dark.svg">
 <link rel="manifest" href="./manifest.webmanifest">

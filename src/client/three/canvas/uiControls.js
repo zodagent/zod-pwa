@@ -47,7 +47,8 @@ export function layout() {
     delete AN.rpk
     delete AN.rpo
   }
-  if (st.sbDock !== undefined && st.sbDock !== sbD) st.sidebar = sbD
+  // the sidebar follows its dock: open when there is room for it beside the chat (also the first time: a page that is opened or refreshed always starts with it open), closed as an overlay on a narrow window
+  if (st.sbDock !== sbD) st.sidebar = sbD
   if (st.rpDock !== undefined && st.rpDock !== rpD) st.right = rpD && st.right
   st.sbDock = sbD
   st.rpDock = rpD

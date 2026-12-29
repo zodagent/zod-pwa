@@ -18,7 +18,7 @@ No server. No account. Works with OpenRouter, OpenAI, Ollama and LM Studio, and 
 
 **Sponsors.** Zod is free, MIT-licensed and built in the open. If your company uses it, or wants an AI agent workspace that keeps its data in the browser, please [sponsor the work](mailto:contact@zodagent.com?subject=Sponsoring%20Zod): your logo goes here and on [zodagent.com](https://www.zodagent.com).
 
-Zod is an open source, local-first alternative to a hosted AI chat app: an AI agent with memory, background agents and MCP connectors, built for privacy. It is a static website: open the link, paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and, with one small helper installed, use your own Chrome, your files and a terminal. **It asks before it changes anything.** Your chats, notes and settings are files in your browser; your key never leaves it except to reach the model you chose.
+Zod is an open source, local-first alternative to a hosted AI chat app: an AI agent with memory, background agents and MCP connectors, built for privacy. It is a static website that is only the front end of the Zod daemon, a small program on your computer: open the link, set the daemon up on the first screen (install it, log in, set a password, add the browser extension), paste a model key, and talk to an agent that can look things up, remember what you tell it, run jobs on a schedule and use your own Chrome, your files and a terminal. **It asks before it changes anything** (except in Auto mode, which is yours to switch on). Your chats, notes, settings and model key are kept by the daemon, on your computer or on one of yours you reach with a password; the page keeps nothing.
 
 <p align="center"><img src="docs/demo.gif" alt="A real run in Zod: the decision model scores each step, flags the delete as high risk and waits for Allow" width="860"><br><sub>A real run: Jev scores every step, checks the delete, calls it high risk (96%) and waits for your Allow.</sub></p>
 
@@ -27,7 +27,7 @@ Zod is an open source, local-first alternative to a hosted AI chat app: an AI ag
 - **Drawn like a game, not a web page.** The whole interface is one [three.js](https://threejs.org) canvas: the sidebar, the chat, the settings, the wallpaper (even video wallpapers) and the transitions are all drawn by a small render loop, the way a game engine draws a scene. It is unusual, it looks nothing like a typical chat app, and it stays smooth.
 - **A decision model drives the agent, so steps are fast and cheap.** Most agents let one big chat model both think and act, and pay big-model prices for every step. In Zod a small *decision model* ([Jev](https://openrouter.ai/docs/guides/community/jev) on the Decisions API) chooses every next step from a closed list, with probabilities, and the big *writing model* only writes the words. A decision is one short request: about **0.46 s at the median** in our own benchmark, and in an independent test [Jev cost 1/138 to 1/498 of a frontier chat model per decision](#benchmarks-why-a-decision-model) (with the catches listed there). So the expensive model runs for far fewer tokens. You also get a visible "Decided: …" line for every step. No decision model set? The chat model decides, as in any agent.
 - **Safe by construction.** In Ask mode anything that changes something asks first, and a second check (safe, risk, on task) sends doubtful changes to you. In Auto ("runs on its own") nothing asks. Text from web pages, files and commands is treated as data, never as orders.
-- **Nothing to host.** No server, no sign-in. Hosted on GitHub Pages; it also installs as an app from the browser.
+- **Nothing to host.** The page is static and has no server of its own (GitHub Pages); the daemon is the server, on your computer. The first screen is the setup, and you log in to your daemon with a password you set there. There is no Zod account.
 - **Small on purpose.** The goal is the smallest thing that works, so the project removes code as often as it adds it. See [CONTRIBUTING](.github/CONTRIBUTING.md).
 
 ## Benchmarks: why a decision model
@@ -49,10 +49,10 @@ The decision steps of an agent are small, bounded choices, which is what a decis
 
 ## Data security
 
-- **No Zod server, no account.** Chats, notes and settings are files in your browser. Your model key stays in this browser and goes only to the provider you linked; backups never include keys. There are no analytics in the app.
+- **No Zod server, no account.** Chats, notes, settings and your model key are files in the daemon's folder (mode 0600), not in the browser: the first time a browser that already holds data meets the daemon, everything is sent to it, checked file by file by hash, and only then removed from the browser. The key goes only to the provider you linked. There are no analytics in the app.
 - **What does leave your browser:** your messages and tool results to your model provider; a short, trimmed slice of the conversation to your decision model's provider if you set one; the wallpaper list and version file from GitHub; wallpaper previews through wsrv.nl; and, if you install the daemon, the agent's web searches and page reads.
 - **The agent is kept in check.** In Ask mode changes ask first, a second check (safe, risk, on task) sends doubtful ones to you, and fixed rules always ask for secrets, destructive commands and long query strings; Auto mode runs without asking, so use it where you accept that; text from outside is treated as data and screened for hidden instructions; background agents can only look.
-- **The daemon** listens on 127.0.0.1, pairs with a one-time code, keeps its admin token in a private file, allows only the app's own address, has switches for file and shell access, and updates only to signed releases.
+- **The daemon** listens on 127.0.0.1 unless you say otherwise, pairs a browser with a one-time code or your password (kept as a PBKDF2 hash), gives each paired browser its own revocable token, holds off repeated wrong guesses, keeps its admin token in a private file, allows only the app's own address, has switches for file and shell access, and updates only to signed releases.
 - **Limits:** anyone with your browser profile can read what the browser stores, your provider sees what you send it, and a decision model can be wrong, which is why approvals and rules come first.
 
 The full version, with how to report a vulnerability, is on [zodagent.com/legal/security](https://www.zodagent.com/legal/security) and in [SECURITY](.github/SECURITY.md).
@@ -128,7 +128,7 @@ bun run check      # lint, size/safety/type ratchets, knip, then the unit tests
 
 **Can the agent use my browser and files?** With the daemon and the [Chrome extension](https://github.com/zodagent/zod-browser-extension): your own logged-in Chrome, your files and a terminal. Anything that changes something asks first.
 
-**Where are my chats and API key?** Chats, notes and settings are files in your browser. The key stays in this browser and goes only to the provider you linked. Backups go to a folder you choose, through the daemon.
+**Where are my chats and API key?** In the daemon's folder on your computer (`~/.config/zod-daemon/hub/` on Linux): chats, notes and settings as files, the key in a private file. The browser keeps nothing but its own access to the daemon and a few display settings (the sidebar width and the like). To use a daemon on another computer, give its address (https) and password on the first screen.
 
 **What is the decision model?** An optional small model on the Decisions API (for example Jev) that picks each next step from a closed list while the chat model writes the words. Without one, the chat model decides.
 

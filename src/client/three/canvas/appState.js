@@ -95,7 +95,7 @@ export const st = {
 }
 
 // there is no side panel any more: every panel is an answer in the chat (chatPanels.js), so "the right panel is open" is never true
-// the sidebar has two states, fully open or fully closed: there is no narrow icon rail
+// the sidebar has two states, fully open or fully closed: there is no narrow icon rail. Its state is not kept: a page that is opened or refreshed always starts with it open (UI_KEYS leaves it out)
 Object.defineProperty(st, 'sbMini', { get: () => false, set() {}, enumerable: true })
 Object.defineProperty(st, 'right', { get: () => false, set() {}, enumerable: true })
 
@@ -312,21 +312,7 @@ export function projMove(c, p) {
 }
 
 /* the layout the person left: every panel's width, what is collapsed or open, which tab and which folds. Saved as soon as any of it changes and put back on the next start. The page and the chat are not: a refresh opens Home (a new chat). */
-const UI_KEYS = [
-  'sbW',
-  'chatW',
-  'rpW',
-  'cpW',
-  'cpHide',
-  'sbMini',
-  'rpMini',
-  'sidebar',
-  'right',
-  'tab',
-  'gfold',
-  'fold',
-  'navOpen',
-]
+const UI_KEYS = ['sbW', 'chatW', 'rpW', 'cpW', 'cpHide', 'sbMini', 'rpMini', 'right', 'tab', 'gfold', 'fold', 'navOpen']
 {
   const saved = store.get('ui', null)
   if (saved && typeof saved === 'object') for (const k of UI_KEYS) if (k in saved) st[k] = saved[k]
@@ -411,7 +397,7 @@ export function select(id) {
   st.chatSc = Infinity
   st.menu = null
   clearModal()
-  if (!st.sbDock) st.sidebar = false
+  if (st.sbDock === false) st.sidebar = false // an overlay closes when a chat is chosen (before the layout has decided, nothing is closed)
   st.kb = 'input' // opening a chat puts the cursor in its message box
   G.focusSink?.()
   {

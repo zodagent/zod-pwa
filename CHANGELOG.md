@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The sidebar is open whenever the page is opened or refreshed (its width is still remembered); opened from a file the page says why it cannot run
 - The page is only the daemon's front end and keeps nothing. On first meeting, what this browser already holds (chats, settings, memory, routines, model keys) is sent to the daemon, checked file by file by hash, and only then removed from the browser; after that the daemon is the one copy, the page works from memory filled from it, and changes made elsewhere arrive live
 - The splash is the setup, in the website's design: install the daemon (the line for your system), log in, set a password if there is none, add the extension. It ticks each step by itself, and comes back over the app if the daemon goes away
 - A daemon on another computer: address and password on the splash (https only)
