@@ -135,6 +135,21 @@ async function updateNotes() {
     'update:notes',
   )
 }
+/** "Mark everything as read": the card's own button, said in the chat (the model has no tool for notifications). */
+function markAllRead() {
+  const unread = (st.notes || []).filter((n) => n.unread)
+  for (const n of unread) n.unread = false
+  LIVE?.noteOp('readAll').catch(() => {})
+  say1(
+    unread.length ? `I marked all ${unread.length} notifications as read.` : 'Nothing was unread.',
+    [],
+    'notifications:readall',
+  )
+}
+PANELS.notifications.follow = [
+  { label: 'Mark everything as read', key: 'notifications:readall', run: markAllRead },
+  'Why did that routine fail?',
+]
 PANELS.update.follow = [{ label: 'What changed in the last version?', key: 'update:notes', run: updateNotes }]
 
 const ICONS = {

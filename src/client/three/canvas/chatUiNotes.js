@@ -2,9 +2,10 @@
 // hub's history has just what was typed and written by a model, so without this the model does not know a card is open or what the person pressed, and asks
 // "which project?". Each send carries a short digest, kept out of the saved chat, so the model can answer about the card and act on it with its own tools.
 
-import { updateView } from '../zodLive.js'
-import { msgsOf, st } from './appState.js'
+import { contextParts, updateView } from '../zodLive.js'
+import { conv, msgsOf, st } from './appState.js'
 import { actSteps } from './chatSay.js'
+import { gather } from './chatUsage.js'
 import { folderLabel } from './composerPicks.js'
 import { CX } from './mainLayout.js'
 import { setSchema } from './settingsSchema.js'
@@ -64,6 +65,31 @@ const list = (a, f, n = 10) => {
   return x.length ? x.join('; ') + ((a || []).length > n ? `; and ${(a || []).length - n} more` : '') : 'none'
 }
 
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const dayName = (k) => {
+  const d = new Date(Math.floor(k / 10000), Math.floor((k % 10000) / 100) - 1, k % 100)
+  return `${WEEKDAY[d.getDay()]} ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** The Usage card's numbers: totals, the busiest days, each weekday and the chats that took most. */
+function usageData() {
+  const { chats, perDay, perWeekday, perChat, all, sent } = gather()
+  const days = [...perDay.entries()].sort((a, b) => b[1].n - a[1].n)
+  const top = [...chats].sort((a, b) => (perChat.get(b.id) || 0) - (perChat.get(a.id) || 0))
+  return `${all} messages (${sent} written by the person) on ${perDay.size} days in ${chats.length} chats. Busiest days: ${list(days, ([k, d]) => `${dayName(k)} = ${d.n}`, 5)}. By weekday: ${WEEKDAY.map((n, i) => `${n} ${perWeekday[i]}`).join(', ')}. Most active chats: ${list(top, (c) => `${c.title} (${perChat.get(c.id) || 0})`, 5)}`
+}
+
+/** How full the model's memory is in this chat, and what takes the room. */
+function contextData() {
+  const b = contextParts(
+    msgsOf(st.sel).filter((m) => !m.local),
+    (CX.servers || []).filter((v) => v.status === 'connected'),
+    CX.win,
+    conv(st.sel)?.ctx || 0,
+  )
+  return `${b.pct}% of the model's memory is used (${b.used} of ${b.win} tokens). What takes it: ${list(b.rows, (r) => `${r.name} ${r.tokens}`, 8)}`
+}
+
 /** What a card actually lists, in words: the model cannot see the drawing, so a question about a card is answered from this. */
 const DATA = {
   'zod-shortcuts': () =>
@@ -76,6 +102,8 @@ const DATA = {
       (r) => `${r.name || r.title || r.id} (${r.on ? 'on' : 'off'}${r.status === 'error' ? ', failing' : ''})`,
     ),
   'zod-connectors': () => list(CX.servers, (c) => `${c.name || c.id} (${c.status})`),
+  'zod-usage': usageData,
+  'zod-context': contextData,
   'zod-search': () =>
     `chats, newest first: ${list(
       V.convs.filter((c) => !c.fresh && !c.panelKind),

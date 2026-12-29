@@ -28,7 +28,10 @@ export const PANELS = {
   },
   notifications: {
     ask: 'What needs me?',
-    follow: ['Mark everything as read', 'Why did that routine fail?'],
+    follow: /** @type {(string | { label: string, key: string, run: () => unknown })[]} */ ([
+      'Mark everything as read', // chatPanels.js swaps in the real action: the model has no notification tool
+      'Why did that routine fail?',
+    ]),
     md: () =>
       `${did('Checking what finished, what failed and what is waiting for you')}\n\nHere is what happened while you were busy. Where I ask **Allow** or **Deny**, I will not move until you answer.\n\n${fence('zod-notifications')}`,
   },
