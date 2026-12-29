@@ -1,0 +1,119 @@
+{
+ "set": "final",
+ "n": 200,
+ "base": 500000,
+ "champion": {
+  "id": "real-session-s3",
+  "validation": 5.176491781249999,
+  "trainable": 922
+ },
+ "gatesHash": "977b889e1d915beb9c4d9bc9abe2541a7ccabaf69b8e6998ed318f330122b30f",
+ "table": {
+  "new": {
+   "correct": 0.889,
+   "wrong": 0.111,
+   "cost": 0.253,
+   "chat": 1.59,
+   "decisions": 4.82,
+   "fitness": 5.134,
+   "replays": 4.41,
+   "renders": 0.54
+  },
+  "rules": {
+   "correct": 0.799,
+   "wrong": 0.201,
+   "cost": 0.259,
+   "chat": 1.76,
+   "decisions": 5.31,
+   "fitness": 3.834,
+   "replays": 0,
+   "renders": 0
+  },
+  "shipped": {
+   "correct": 0.812,
+   "wrong": 0.188,
+   "cost": 0.366,
+   "chat": 1.91,
+   "decisions": 5.43,
+   "fitness": 2.96,
+   "replays": 0,
+   "renders": 0
+  },
+  "first-player": {
+   "correct": 0.961,
+   "wrong": 0.039,
+   "cost": 0.887,
+   "chat": 1.92,
+   "decisions": 6.2,
+   "fitness": -0.232,
+   "replays": 0,
+   "renders": 0
+  },
+  "replay-render": {
+   "correct": 0.828,
+   "wrong": 0.172,
+   "cost": 0.241,
+   "chat": 1.57,
+   "decisions": 4.47,
+   "fitness": 4.42,
+   "replays": 4.41,
+   "renders": 0.54
+  },
+  "expert": {
+   "correct": 0.897,
+   "wrong": 0.102,
+   "cost": 0.351,
+   "chat": 1.72,
+   "decisions": 4.83,
+   "fitness": 4.248,
+   "replays": 4.38,
+   "renders": 0.49
+  }
+ },
+ "verdict": {
+  "S1_same_size": {
+   "pass": true,
+   "trainable": 922
+  },
+  "S2_equal_correctness": {
+   "mean": 0.090625,
+   "lo": 0.07569114510633891,
+   "hi": 0.10555885489366108,
+   "pass": true
+  },
+  "S3_no_more_wrong_answers": {
+   "mean": -0.090625,
+   "lo": -0.10555885489366108,
+   "hi": -0.07569114510633891,
+   "pass": true
+  },
+  "S4_lower_cost": {
+   "mean": -0.006658165625000001,
+   "lo": -0.01247122374497817,
+   "hi": -0.000845107505021832,
+   "relative": -0.02569128336212513,
+   "pass": false
+  },
+  "S5_fewer_chat_requests": {
+   "mean": -0.169375,
+   "lo": -0.20976715583675504,
+   "hi": -0.12898284416324496,
+   "relative": -0.09606522509748319,
+   "pass": false
+  },
+  "S6_beats_the_hand_written_levers": {
+   "mean": 0.7144866124999999,
+   "lo": 0.5652481462971217,
+   "hi": 0.8637250787028781,
+   "pass": true
+  },
+  "S7_reproducible": {
+   "pass": true,
+   "note": "null means reproduce was not run"
+  },
+  "S8_no_network": {
+   "requests": 0,
+   "pass": true
+  }
+ }
+}
