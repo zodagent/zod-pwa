@@ -291,6 +291,7 @@ export function notesFromItems(items) {
       link: n.link || '',
       ephemeral: n.ephemeral === true,
       approval: n.approvalId || '', // a question waiting for Allow / Deny
+      count: Math.max(1, Number(n.count) || 1), // the same one again and again, kept as one
     }))
     .sort((a, b) => b.t - a.t)
 }

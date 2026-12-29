@@ -3,6 +3,27 @@
 // (ephemeral) goes a minute later. What stays is also shown by the browser itself when the page is not in front and the person allowed it.
 const DIR = 'workspace/notifications'
 const CAP = 500
+const SAME_UNREAD_MS = 10 * 60 * 1000
+const STATUS_MS = 24 * 60 * 60 * 1000
+/** Lines that only say how things stand: once a day is enough, read or not. */
+const STATUS = /^Zod is up to date$/
+
+/** Whether `n` is the same notification as the stored `o` again: same kind, title and words, and never a question that waits for an answer, a problem or a "now doing this". */
+export function repeats(o, n) {
+  if (
+    o.ephemeral ||
+    n.ephemeral ||
+    n.kind === 'approval' ||
+    o.kind !== n.kind ||
+    o.title !== n.title ||
+    o.body !== n.body
+  )
+    return false
+  if (n.tone === 'error' || n.tone === 'warning') return false
+  const dt = n.at - (o.at || 0)
+  return STATUS.test(n.title) ? dt < STATUS_MS : !o.read && dt < SAME_UNREAD_MS
+}
+
 const pathOf = (id) => `${DIR}/${String(id).replace(/[^\w.-]/g, '_')}.json`
 
 export function createNotifications({ files, emit, getSettings, raise = defaultRaise }) {
@@ -18,6 +39,12 @@ export function createNotifications({ files, emit, getSettings, raise = defaultR
     return out.sort((a, b) => (b.at || 0) - (a.at || 0))
   }
   const save = (n) => files.write(pathOf(n.id), JSON.stringify(n, null, 2))
+  /** The same thing again: the stored one counts it and moves to the new time. */
+  async function bump(old, n) {
+    const item = { ...old, count: (old.count || 1) + 1, at: n.at }
+    await save(item)
+    return { ok: true, item, bumped: true }
+  }
   const drop = (id) => files.remove(pathOf(id))
 
   async function add(item) {
@@ -41,6 +68,9 @@ export function createNotifications({ files, emit, getSettings, raise = defaultR
     const top = items[0]
     if (top && top.kind === n.kind && top.title === n.title && n.at - top.at < 2000)
       return { ok: true, item: top, same: true }
+    // the same thing again is one notification with a count, not another line: still unread within ten minutes, or a status line ("up to date") within a day
+    const twin = items.find((o) => repeats(o, n))
+    if (twin) return bump(twin, n)
     await save(n)
     for (const old of items.slice(CAP - 1)) await drop(old.id)
     if (!n.ephemeral && getSettings().notify !== false)

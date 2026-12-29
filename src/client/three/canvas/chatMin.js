@@ -59,7 +59,7 @@ function wrapLabel(label, w, wt) {
   return lines
 }
 
-/** A short list, one line each: { mark, text, sub, dim, action: { label, fn, danger } }; a small head above it. Returns the height. */
+/** A short list, one line each: { mark, text, chip ("×3" after the title), sub, dim, action: { label, fn, danger } }; a small head above it. Returns the height. */
 export function listLines(x, y, w, head, rows, id) {
   let yy = y
   if (head) {
@@ -71,11 +71,18 @@ export function listLines(x, y, w, head, rows, id) {
       widths = acts.map((a) => mw(a.label, 12.5, 600)),
       aw = widths.reduce((n, v) => n + v + 16, 0)
     text(r.mark || '·', x + 2, yy + 9, { size: 13, color: r.markColor || '#6f6d68', nb: 1 })
-    text(clip(r.text, Math.max(10, Math.floor((w - aw - 60) / (r.sub ? 14 : 7.2)))), x + 20, yy + 9, {
-      size: 13,
-      color: r.dim ? '#6f6d68' : '#d3d1cb',
-      nb: 1,
-    })
+    const tw = text(
+      clip(r.text, Math.max(10, Math.floor((w - aw - 60 - (r.chip ? 40 : 0)) / (r.sub ? 14 : 7.2)))),
+      x + 20,
+      yy + 9,
+      {
+        size: 13,
+        color: r.dim ? '#6f6d68' : '#d3d1cb',
+        nb: 1,
+      },
+    )
+    if (r.chip) text(r.chip, x + 20 + tw + 9, yy + 9, { size: 12, weight: 600, color: '#8c8a84', nb: 1 }) // how many of the same: "×3"
+
     if (r.sub)
       text(clip(r.sub, 60), x + w - aw - 8, yy + 9, { size: 12, color: r.subColor || '#6f6d68', align: 'r', nb: 1 })
     let ax = x + w

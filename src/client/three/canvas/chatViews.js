@@ -12,6 +12,7 @@ import { extensionHint, installHint } from './daemonNeeded.js'
 import { text } from './drawPrimitives.js'
 import { inlineField } from './inlineField.js'
 import { CX } from './mainLayout.js'
+import { chipOf, groupNotes } from './noteGroups.js'
 import { ago } from './pageWidgets.js'
 import { MONO } from './renderCore.js'
 import { noteOpen, runRoutine } from './routinesPage.js'
@@ -29,7 +30,10 @@ function notifications(_b, X, c, width) {
       notes = all.filter((n) =>
         flt === 'unread' ? n.unread : flt === 'problems' ? n.level === 'bad' || n.level === 'warn' : true,
       ),
-      per = 8 * (st.notePages || 1)
+      per = 8 * (st.notePages || 1),
+      // the same notification again and again is one row with a count; every number on this card counts rows as shown, and the chip says how many each stands for
+      rows = groupNotes(notes),
+      unreadRows = groupNotes(all.filter((n) => n.unread)).length
     if (!all.length) {
       const yy = y + headline(x, y, w, 'Nothing needs you', '#3fb97a')
       return (
@@ -50,7 +54,7 @@ function notifications(_b, X, c, width) {
         x,
         y,
         w,
-        waiting ? `${waiting} waiting for you` : unread ? `${unread} unread` : `${notes.length} notifications`,
+        waiting ? `${waiting} waiting for you` : unread ? `${unreadRows} unread` : `${rows.length} notifications`,
         waiting ? '#d99a1f' : unread ? '#e8b84a' : '#55534e',
       )
     yy += hintLine(
@@ -60,8 +64,8 @@ function notifications(_b, X, c, width) {
       [
         { label: 'Show:', dim: true },
         ...[
-          ['all', `All (${all.length})`],
-          ['unread', `Unread (${unread})`],
+          ['all', `All (${groupNotes(all).length})`],
+          ['unread', `Unread (${unreadRows})`],
           ['problems', 'Problems'],
         ].map(([k, label]) => ({
           label,
@@ -94,9 +98,11 @@ function notifications(_b, X, c, width) {
       yy,
       w,
       '',
-      notes.slice(0, per).map((n) => {
+      rows.slice(0, per).map((g) => {
+        const n = g.n, // the newest of the row; Dismiss and Mark read are for all it stands for
+          each = (op) => Promise.all(g.members.map((m) => LIVE?.noteOp(op, { id: m.id }))).catch(() => {})
         const gone = (said) => {
-          st.notes = st.notes.filter((z) => z !== n)
+          st.notes = st.notes.filter((z) => !g.members.includes(z))
           note(said.kind, said.text)
         }
         return {
@@ -106,10 +112,11 @@ function notifications(_b, X, c, width) {
               ? '#e5534b'
               : n.level === 'warn' || n.approval
                 ? '#d99a1f'
-                : n.unread
+                : g.unread
                   ? '#e8b84a'
                   : '#55534e',
           text: clip(n.title, 60),
+          chip: chipOf(g),
           sub: ago(n.t),
           actions: n.approval
             ? [
@@ -136,13 +143,15 @@ function notifications(_b, X, c, width) {
                   label: 'Open',
                   fn: () => noteOpen(n),
                 },
-                ...(n.unread
+                ...(g.unread
                   ? [
                       {
                         label: 'Mark read',
                         fn: () => {
-                          n.unread = false
-                          LIVE?.noteOp('read', { id: n.id }).catch(() => {})
+                          g.members.forEach((m) => {
+                            m.unread = false
+                          })
+                          each('read')
                           dirty()
                         },
                       },
@@ -151,8 +160,8 @@ function notifications(_b, X, c, width) {
                 {
                   label: 'Dismiss',
                   fn: () => {
-                    if (LIVE) LIVE.noteOp('dismiss', { id: n.id }).catch(() => {})
-                    st.notes = st.notes.filter((z) => z !== n)
+                    each('dismiss')
+                    st.notes = st.notes.filter((z) => !g.members.includes(z))
                     dirty()
                   },
                 },
@@ -166,8 +175,8 @@ function notifications(_b, X, c, width) {
       yy,
       w,
       [
-        { label: notes.length ? `${Math.min(per, notes.length)} of ${notes.length}` : 'None here', dim: true },
-        ...(notes.length > per
+        { label: rows.length ? `${Math.min(per, rows.length)} of ${rows.length}` : 'None here', dim: true },
+        ...(rows.length > per
           ? [
               {
                 label: 'Show 8 more',
