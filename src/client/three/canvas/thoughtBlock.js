@@ -6,11 +6,12 @@ import { dirty, H_, st } from './appState.js'
 import { drawMd } from './composerAndMarkdown.js'
 import { text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
+import { SP } from './rhythm.js'
 import { V } from './shared.js'
 import { fitHead, fitTail } from './thoughtFit.js'
 
-const DIM = 0.78 // how much of the answer's brightness a thought keeps
-const INDENT = 38
+const DIM = 0.86 // how much of the answer's brightness a thought keeps
+const INDENT = 20 // under the word "Thought": one left edge
 const TAIL_H = 120 // the live tail of a thought that is still being written
 const OPEN_H = 560 // an opened thought, before "Show all"
 
@@ -27,7 +28,7 @@ function heightOf(src, w, fam) {
 function drawThought(src, X, y, w, fam) {
   const ga = V.GA
   V.GA = ga * DIM
-  const r = drawMd(src, X + INDENT, y, w - INDENT + 24, fam, 0)
+  const r = drawMd(src, X + INDENT, y, w - INDENT, fam, 0)
   V.GA = ga
   return r
 }
@@ -35,8 +36,8 @@ function drawThought(src, X, y, w, fam) {
 /** While it is still thinking: the tail of the thought at (X, y). Returns the height used. */
 export function thoughtTail(m, X, y, fam) {
   if (!m?.thought) return 0
-  const w = V.TW - 30
-  const src = fitTail(String(m.thought).slice(-1800), TAIL_H, (s) => heightOf(s, w - INDENT + 24, fam))
+  const w = V.TW
+  const src = fitTail(String(m.thought).slice(-1800), TAIL_H, (s) => heightOf(s, w - INDENT, fam))
   const r = drawThought(src, X, y, w, fam)
   return r.bottom - y + 6
 }
@@ -46,21 +47,21 @@ export function thoughtLine(m, X, c, fam) {
   if (!m?.thought) return c
   const id = `th${m.mid || m.ts}`,
     open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.openDetails === true // the setting opens it; a click still flips it
-  icon(open ? 'chevD' : 'chevR', X + 8, c, 11, H_(id) ? '#d3d1cb' : '#8c8a84', 1.6)
-  text('Thought', X + 24, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
-  hit(X, c - 11, 110, 22, id, () => {
+  icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, H_(id) ? '#d3d1cb' : '#8c8a84', 1.6)
+  text('Thought', X + 20, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
+  hit(X, c - SP.fold / 2, 110, SP.fold, id, () => {
     m.thoughtOpen = !open
     dirty()
   })
-  c += 24
+  c += SP.fold
   if (open) {
-    const w = V.TW - 30
-    const inner = w - INDENT + 24
+    const w = V.TW
+    const inner = w - INDENT
     const part = m.thoughtAll
       ? { src: String(m.thought), cut: false }
       : fitHead(m.thought, OPEN_H, (s) => heightOf(s, inner, fam))
     const r = drawThought(part.src, X, c, w, fam)
-    c = r.bottom + 10
+    c = r.bottom + SP.gap + SP.fold / 2 // the next line's middle: a gap under the text, then half a line
     if (part.cut || m.thoughtAll) {
       const label = m.thoughtAll ? 'Show less' : 'Show all',
         lid = `${id}all`
@@ -69,7 +70,7 @@ export function thoughtLine(m, X, c, fam) {
         m.thoughtAll = !m.thoughtAll
         dirty()
       })
-      c += 24
+      c += SP.fold
     }
   }
   return c

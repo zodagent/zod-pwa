@@ -1,85 +1,111 @@
-// What an opened step shows, in plain words and nothing else by default:
-//   With  folder ~/Downloads · task “list the files”         (what it was given, only what its sentence does not already say)
-//   14 files in ~/Downloads                                    (what came back, or why it failed, in red)
-//   Details ›                                                  (the raw input and output, as labelled rows)
-//   How it was decided ›                                       (one sentence per decision; its numbers behind "More")
-// Each fold is closed until pressed, and pressing one never opens another. Layout and drawing are one pass here: `plainBody` measures and returns a block that draws itself.
-
-import { dirty, H_, st } from './appState.js'
+// What an opened step shows, calm and in this order (every gap is SP.gap, every height a multiple of 4):
+//   the step's own block   (the result in a sentence; or a diff, a terminal, a list of sub-steps, a before -> after: see stepBlock.js)
+//   Chosen by jev-1.16, written by deepseek-v4.1-flash-1214        (which model caused it)
+//   > Details                the raw input and output
+//   > How it was decided     one sentence per decision; its numbers behind "More"
+// Each fold is closed until pressed, and pressing one never opens another. `plainBody` measures and returns a block: { h, draw(x, y) }; y is its top.
+import { st } from './appState.js'
+import { foldLine, INK, moreLink } from './blocks.js'
 import { decisionDetails, plainDecision } from './decisionParse.js'
 import { srcInk } from './decisionRow.js'
-import { disc, mw, text } from './drawPrimitives.js'
-import { hit, icon } from './hitRegions.js'
+import { disc, rect, text } from './drawPrimitives.js'
+import { MONO } from './renderCore.js'
+import { SP } from './rhythm.js'
 import { drawKv, kvLayout } from './toolKv.js'
-import { clip, givenLine, resultText } from './toolPlainText.js'
+import { clip, gistOf, resultText } from './toolPlainText.js'
 import { mergeDecisions } from './toolSteps.js'
 import { wrap } from './uiControls.js'
+import { cutColumns } from './wideText.js'
 
-const MUTED = '#8c8a84',
-  SOFT = '#a3a19b',
-  BODY = '#cfcdc7',
-  RED = '#f0a9a4',
-  LH = 19, // one line of text
-  FOLD = 26 // one fold line
-
-/** A fold line: a small chevron and a muted word, opens on a press. Returns nothing; `st.toolOpen[key]` holds open or shut. */
-function foldLine(label, key, id, x, y) {
-  const open = !!st.toolOpen[key],
-    hv = H_(id)
-  icon(open ? 'chevD' : 'chevR', x + 5, y, 10, hv ? '#d3d1cb' : MUTED, 1.6)
-  text(label, x + 18, y, { size: 12.5, color: hv ? '#d3d1cb' : MUTED })
-  hit(x, y - 12, mw(label, 12.5) + 34, 24, id, () => {
-    st.toolOpen[key] = !open
-    dirty()
-  })
-}
-
-/** What came back, cut at three lines with a Show more; a failure says why in red, a running step says so. */
-function resultPart(o, add) {
-  const { r, bad, run, w, okey, id, raw, parsed } = o
-  const body = run
+/** What came back, in words, cut at three lines with a Show more; a failure says why in red, a running step says so. */
+function resultPart(o, parts) {
+  const { r, bad, run, w, okey, id, raw, parsed } = o,
+    allKey = `${okey}|all`,
+    showAll = !!st.toolOpen[allKey],
+    body = run
       ? 'Working…'
       : bad
         ? clip(String(r.detail || r.error || r.result || 'The call failed.').replace(/^Error:\s*/i, ''), 600)
-        : resultText(raw, parsed),
-    allKey = `${okey}|all`,
-    showAll = !!st.toolOpen[allKey]
+        : o.gist
+          ? gistOf(raw, parsed)
+          : resultText(raw, parsed)
   let lines = wrap(clip(body, 900), w - 8, 13)
   const cut = lines.length > 3
   if (cut && !showAll) lines = [...lines.slice(0, 2), `${lines[2].replace(/…$/, '')}…`]
-  add(lines.length * LH + 2, (x, y) => {
-    lines.forEach((ln, i) => {
-      text(ln, x, y + i * LH, { size: 13, color: bad ? RED : run ? MUTED : BODY, raw: 1 })
-    })
+  parts.push({
+    h: lines.length * SP.line,
+    draw: (x, y) =>
+      lines.forEach((ln, i) => {
+        text(ln, x, y + i * SP.line + SP.line / 2, {
+          size: 13,
+          color: bad ? INK.red : run ? INK.muted : INK.body,
+          raw: 1,
+        })
+      }),
   })
-  if (cut) add(FOLD - 6, (x, y) => foldLine(showAll ? 'Show less' : 'Show more', allKey, `${id}sm`, x, y + 4))
+  if (cut)
+    parts.push({ h: SP.fold, draw: (x, y) => moreLink(showAll ? 'Show less' : 'Show more', allKey, `${id}sm`, x, y) })
 }
 
-/** The raw input and output, behind a fold. */
-function detailsPart(o, add) {
+/** The raw input and output, behind a fold: labelled rows, or (a batch) the JSON as it came, in monospace, cut with a Show more. */
+function detailsPart(o, parts) {
   const { a, bad, run, w, okey, id, parsed } = o,
-    detKey = `${okey}|det`,
+    key = `${okey}|det`,
     given = a && Object.keys(a).length ? a : null
-  if (run || !(given || parsed)) return
-  add(FOLD, (x, y) => foldLine('Details', detKey, `${id}dt`, x, y + 6))
-  if (!st.toolOpen[detKey]) return
+  if (run || o.noDetails || !(given || parsed)) return
+  parts.push({ h: SP.fold, draw: (x, y) => foldLine('Details', key, `${id}dt`, x, y) })
+  if (!st.toolOpen[key]) return
+  if (o.json) {
+    const rawKey = `${okey}|raw`,
+      all = !!st.toolOpen[rawKey],
+      src = JSON.stringify({ steps: given?.steps, ...(parsed ? { result: parsed } : {}) }, null, 2) || '',
+      lines = src.split('\n').flatMap((l) => cutColumns(l, Math.max(16, Math.floor((w - 40) / 7.4)))),
+      shown = all ? lines : lines.slice(0, 10),
+      more = lines.length > 10
+    parts.push({
+      h: shown.length * SP.line + SP.pad + (more ? SP.fold : 0),
+      draw: (x, y) => {
+        rect(x + 18, y, w - 18, shown.length * SP.line + SP.pad, INK.box, { r: 6 })
+        shown.forEach((ln, i) => {
+          text(ln, x + 18 + SP.pad, y + SP.pad / 2 + i * SP.line + SP.line / 2, {
+            size: 12,
+            fam: MONO,
+            color: INK.soft,
+            raw: 1,
+          })
+        })
+        if (more)
+          moreLink(
+            all ? 'Show less' : `Show ${lines.length - 10} more lines`,
+            rawKey,
+            `${id}rw`,
+            x + 18,
+            y + shown.length * SP.line + SP.pad,
+          )
+      },
+    })
+    return
+  }
   const lim = { all: false, cut: { n: 0 } },
-    inKv = kvLayout(given, w - 24, 'Nothing was given', lim),
-    outKv = parsed ? kvLayout(parsed, w - 24, 'Nothing came back', lim) : null
-  add(inKv.h + 14 + (outKv ? outKv.h + 14 : 0), (x, y) => {
-    const key = { key: SOFT, val: (row) => ({ color: row.dim ? SOFT : BODY }) }
-    drawKv(inKv, x + 18, y + 6, key)
-    if (outKv) drawKv(outKv, x + 18, y + inKv.h + 20, { ...key, key: bad ? '#b98a86' : SOFT })
+    inKv = kvLayout(given, w - 40, 'Nothing was given', lim),
+    outKv = parsed ? kvLayout(parsed, w - 40, 'Nothing came back', lim) : null
+  parts.push({
+    h: inKv.h + (outKv ? SP.gap + outKv.h : 0),
+    draw: (x, y) => {
+      const ink = { key: INK.soft, val: (row) => ({ color: row.dim ? INK.soft : INK.body }) }
+      drawKv(inKv, x + 18, y + 12, ink)
+      if (outKv) drawKv(outKv, x + 18, y + inKv.h + SP.gap + 12, { ...ink, key: bad ? '#b98a86' : INK.soft })
+    },
   })
 }
 
 /** How it was decided: one sentence per decision (a repeated one with its count), the numbers behind "More". */
-function whyPart(o, add) {
+function whyPart(o, parts) {
   const { w, okey, id, decisions, whyOnly } = o,
     whyKey = `${okey}|why`,
     moreKey = `${okey}|wm`
   if (!decisions?.length) return
-  if (!whyOnly) add(FOLD, (x, y) => foldLine('How it was decided', whyKey, `${id}wy`, x, y + 6))
+  if (!whyOnly) parts.push({ h: SP.fold, draw: (x, y) => foldLine('How it was decided', whyKey, `${id}wy`, x, y) })
   if (!whyOnly && !st.toolOpen[whyKey]) return
   const merged = mergeDecisions(
       decisions.map((_, i) => i),
@@ -89,48 +115,67 @@ function whyPart(o, add) {
     rows = merged.map((m) => {
       const args = decisions[m.i].args || {},
         p = plainDecision(args)
-      return { p, count: m.count, ls: wrap(p.text, w - 44, 12.5), more: decisionDetails(args) }
+      return { p, count: m.count, ls: wrap(p.text, w - 60, 12.5), more: decisionDetails(args) }
     })
   for (const q of rows)
-    add(q.ls.length * LH + (more ? q.more.length * LH : 0) + 3, (x, y) => {
-      disc(x + 24, y + 7, 2.5, srcInk(q.p.src) || MUTED)
-      q.ls.forEach((ln, i) => {
-        text(ln, x + 36, y + 7 + i * LH, { size: 12.5, color: SOFT })
-      })
-      if (q.count > 1) text(`×${q.count}`, x + w - 12, y + 7, { size: 12, weight: 600, color: MUTED, align: 'r' })
-      if (more)
-        q.more.forEach((ln, i) => {
-          text(clip(ln, 90), x + 36, y + 7 + (q.ls.length + i) * LH, { size: 12, color: MUTED, raw: 1 })
+    parts.push({
+      h: q.ls.length * SP.line + (more ? q.more.length * SP.line : 0),
+      draw: (x, y) => {
+        disc(x + 26, y + SP.line / 2, 2.5, srcInk(q.p.src) || INK.muted)
+        q.ls.forEach((ln, i) => {
+          text(ln, x + 38, y + i * SP.line + SP.line / 2, { size: 12.5, color: INK.soft })
         })
+        if (q.count > 1)
+          text(`×${q.count}`, x + w - 12, y + SP.line / 2, { size: 12, weight: 600, color: INK.muted, align: 'r' })
+        if (more)
+          q.more.forEach((ln, i) => {
+            text(clip(ln, 90), x + 38, y + (q.ls.length + i) * SP.line + SP.line / 2, {
+              size: 12,
+              color: INK.muted,
+              raw: 1,
+            })
+          })
+      },
     })
   if (rows.some((q) => q.more.length))
-    add(FOLD - 4, (x, y) => foldLine(more ? 'Less' : 'More', moreKey, `${id}wm`, x + 18, y + 4))
+    parts.push({ h: SP.fold, draw: (x, y) => foldLine(more ? 'Less' : 'More', moreKey, `${id}wm`, x + 18, y) })
 }
 
 /**
- * A step's open body, laid out: { h, draw(x, y) }. `whyOnly`: just the decisions, with no fold (a line of decisions that ends in no call). `foldOnly`: no result or details
- * (a command, a script or an edit keeps its own box), just the models line and the decisions fold. `by`: "Chosen by jev-1.16, written by deepseek-v4.1-flash-1214".
- * @param {{ r?: any, a?: any, said?: string, bad?: boolean, run?: boolean, w: number, lim?: any, okey: string, id: string, raw?: string, parsed?: any, decisions?: any[], whyOnly?: boolean, foldOnly?: boolean, by?: string }} o
+ * A step's open body, laid out: { h, draw(x, y) }. `lead`: blocks the step brings itself (a diff, a terminal, a list), drawn first; without one the result is a sentence.
+ * `whyOnly`: just the decisions, no fold (a line of decisions that ends in no call). `noDetails`: no Details fold (the lead block already shows it all).
+ * `json`: Details shows the raw JSON in monospace. `gist`: the result is a web page or a search, said in one line. `by`: "Chosen by jev-1.16, written by deepseek-v4.1-flash-1214".
+ * @param {{ r?: any, a?: any, bad?: boolean, run?: boolean, w: number, okey: string, id: string, raw?: any, parsed?: any, decisions?: any[], whyOnly?: boolean, noDetails?: boolean, json?: boolean, gist?: boolean, by?: string, lead?: { h: number, draw: (x: number, y: number) => void }[] }} o
  */
 export function plainBody(o) {
   const parts = []
-  const add = (h, draw) => parts.push({ h, draw })
-  if (!o.whyOnly && !o.foldOnly) {
-    const given = givenLine(o.a, o.said)
-    if (given) add(LH, (x, y) => text(`With  ${given}`, x, y, { size: 12.5, color: MUTED, raw: 1 }))
-    resultPart(o, add)
+  if (!o.whyOnly) {
+    for (const b of o.lead || []) parts.push(b)
+    if (!o.lead?.length) resultPart(o, parts)
+    if (o.by) parts.push({ h: SP.line, draw: (x, y) => text(o.by, x, y + SP.line / 2, { size: 12, color: INK.muted }) })
+    detailsPart(o, parts)
   }
-  if (o.by && !o.whyOnly) add(LH, (x, y) => text(o.by, x, y, { size: 12, color: MUTED }))
-  if (!o.whyOnly && !o.foldOnly) detailsPart(o, add)
-  whyPart(o, add)
+  whyPart(o, parts)
+  return stack(parts)
+}
+
+/** Blocks one under another, SP.gap / 2 apart: one block. */
+export function stack(parts) {
   return {
-    h: parts.reduce((t, q) => t + q.h, 0),
+    h: parts.reduce((t, q, i) => t + q.h + (i ? SP.gap / 2 : 0), 0),
     draw(x, y) {
       let yy = y
       for (const q of parts) {
-        q.draw(x, yy + 8)
-        yy += q.h
+        q.draw(x, yy)
+        yy += q.h + SP.gap / 2
       }
     },
   }
+}
+
+/** What came back (or why it failed, in red) as a block of its own, for a step whose own block shows something else. */
+export function resultBlock(o) {
+  const parts = []
+  resultPart(o, parts)
+  return stack(parts)
 }

@@ -1,6 +1,8 @@
 // What a tool call is called in the panel: one short line in plain words ("Cleared the notifications", "Started a chat in ~/Downloads", "Opened github.com"),
 // not the tool's name. Pure (no drawing), so it can be tested.
 import { decisionHead } from './decisionParse.js'
+import { CHANGE_VERB, changeOf } from './fileChanges.js'
+import { beforeOf } from './zodChanges.js'
 
 const one = (v) => String(v == null ? '' : v).split('\n')[0]
 const cut = (v, n = 90) => {
@@ -43,6 +45,10 @@ const isPlan = (r) => {
   return n === 'routine_run' || (typeof r.args?.code === 'string' && /\bzod\./.test(r.args.code))
 }
 
+/** "appearance  light → dark" (the old value when it is known), or "appearance to dark". */
+const change = (key, before, after) =>
+  before != null && before !== '' ? `${key}  ${cut(before, 30)} → ${cut(after, 30)}` : `${key} to ${cut(after, 40)}`
+
 const OPS = {
   chat_manage: {
     list: ['Listed the chats'],
@@ -50,8 +56,8 @@ const OPS = {
       'Started a chat',
       (a) => [a.task && `“${cut(a.task, 60)}”`, a.folder && `in ${a.folder}`].filter(Boolean).join(' '),
     ],
-    rename: ['Renamed the chat', (a) => cut(a.title)],
-    move: ['Moved the chat to', (a) => a.folder || 'no folder'],
+    rename: ['Renamed the chat', (a) => `→ “${cut(a.title, 60)}”`],
+    move: ['Moved the chat', (a) => `→ ${a.folder || 'no folder'}`],
     compact: ['Compacted the chat'],
     delete: ['Deleted a chat'],
   },
@@ -64,8 +70,11 @@ const OPS = {
   },
   zod_settings: {
     get: ['Looked up', (a) => (has(a.key) ? a.key : 'the settings')],
-    set: ['Changed', (a) => `${a.key} to ${cut(a.value, 40)}`],
-    reset: ['Put back to default', (a) => a.key],
+    set: ['Changed', (a, res) => change(a.key, beforeOf('zod_settings', a, res).before, cut(a.value, 40))],
+    reset: [
+      'Put back to default',
+      (a, res) => change(a.key, beforeOf('zod_settings', a, res).before, beforeOf('zod_settings', a, res).after),
+    ],
   },
   connectors_manage: {
     list: ['Checked the connectors'],
@@ -81,21 +90,37 @@ const OPS = {
   },
   wallpaper_manage: { list: ['Looked for wallpapers', (a) => a.query], set: ['Changed the wallpaper'] },
 }
-/** The steps of a batch or script, as words: "list tabs, wait". */
-const stepsOf = (a) => {
-  const ops = [
-    ...new Set(
-      (Array.isArray(a.steps) ? a.steps : [])
-        .map((x) => String(x?.op || x?.name || '').replace(/_/g, ' '))
-        .filter(Boolean),
-    ),
-  ].slice(0, 4)
-  return ops.length ? `(${ops.join(', ')})` : ''
+/** One step of a batch or script, as [verb, subject] ("Opened", "google.com"); the step names its tool without the prefix (open, click, wait, list_tabs). */
+const ALIAS = {
+  list_tabs: 'tabs',
+  tabs: 'tabs',
+  navigate: 'navigate',
+  open: 'open',
+  screenshot: 'screenshot',
+  snapshot: 'snapshot',
+}
+export function subStepWords(batch, step, resOp = '') {
+  const prefix = batch === 'computer_batch' ? 'computer' : 'browser',
+    raw = String(resOp || step?.op || step?.name || ''),
+    tool = /^(browser|computer)_/.test(raw) ? raw : `${prefix}_${ALIAS[raw] || raw}`,
+    own = ownWords(tool, step && typeof step === 'object' ? step : {})
+  if (own) return own
+  const h = raw.replace(/^(browser|computer)_/, '').replace(/_/g, ' ')
+  return [h ? h.charAt(0).toUpperCase() + h.slice(1) : 'A step', '']
+}
+export const BATCH = /^(browser_batch|computer_batch|run_script)$/
+/** A batch's line: its one step in words, or "Ran 3 browser steps" with the steps as a trail ("Opened google.com › Waited 3s › Took a screenshot"). */
+function batchWords(n, a) {
+  const steps = Array.isArray(a.steps) ? a.steps : [],
+    words = steps.map((x) => subStepWords(n, x))
+  if (words.length === 1) return { verb: words[0][0], subj: words[0][1] }
+  const kind = n === 'computer_batch' ? 'screen steps' : 'browser steps'
+  return {
+    verb: n === 'run_script' ? 'Ran a script' : `Ran ${words.length || ''} ${kind}`.replace('  ', ' '),
+    subj: words.map(([v, o]) => `${v} ${o}`.trim()).join(' › '),
+  }
 }
 const FIXED = {
-  browser_batch: ['Ran browser steps', stepsOf],
-  computer_batch: ['Ran screen steps', stepsOf],
-  run_script: ['Ran a script', stepsOf],
   tools_search: ['Looked for a tool', (a) => cut(a.query)],
   zod_open: ['Opened', (a) => a.page || a.chat || (has(a.search) ? `search “${cut(a.search, 40)}”` : 'the window')],
   zod_status: ['Checked how Zod stands', (a) => (a.part && a.part !== 'all' ? a.part : '')],
@@ -130,22 +155,34 @@ const FIXED = {
 }
 
 /** [verb, subject] for one of Zod's own tools or a browser, screen or file tool; null when it is none of those (a connector, a plan, a command: the general rules say it). */
-export function ownWords(name, a) {
+export function ownWords(name, a, res = '') {
   const op = OPS[name]
   if (op) {
     const e = op[String(a.op || (name === 'zod_settings' ? 'get' : 'list'))]
-    return e ? [e[0], e[1] ? cut(e[1](a) || '') : ''] : null
+    return e ? [e[0], e[1] ? cut(e[1](a, res) || '', 120) : ''] : null
   }
   const f = FIXED[name]
-  return f ? [f[0], f[1] ? cut(f[1](a) || '') : ''] : null
+  return f ? [f[0], f[1] ? cut(f[1](a, res) || '') : ''] : null
 }
 
+/** The words of one row: its verb and subject, whether the subject is code, its kind and, for a file written or edited, how many lines it gained and lost.
+ * @returns {{ verb: string, subj: string, mono: boolean, kind: string, stat?: { add: number, del: number }, src?: string, local?: boolean }} */
 export function toolVerb(r) {
   const n = String(r.args?.tool || r.name || '').toLowerCase(),
     a = r.args && typeof r.args === 'object' ? r.args : {}
   if (n === 'decision') return { ...decisionHead(a), mono: false, kind: 'decision' } // a step of Zod's own, not a tool call
   if (isPlan(r)) return { verb: 'Plan', subj: planTitle(a.code), mono: false, kind: 'plan' }
-  const own = ownWords(n, a)
+  if (BATCH.test(n)) return { ...batchWords(n, a), mono: false, kind: 'tool' }
+  const ch = changeOf(r) // a file written or edited: its name and how many lines (+12 −3)
+  if (ch && ['created', 'wrote', 'edited'].includes(ch.status))
+    return {
+      verb: CHANGE_VERB[ch.status],
+      subj: last(ch.path),
+      mono: true,
+      kind: 'edit',
+      stat: { add: ch.add, del: ch.del },
+    }
+  const own = ownWords(n, a, r.result)
   if (own) return { verb: own[0], subj: own[1], mono: false, kind: 'tool' }
   if (/(^|_)(terminal|run_command|bash|shell|exec)/.test(n) || a.command || a.cmd)
     return { verb: 'Ran', subj: one(a.command || a.cmd || a.script || toolTitle(r)), mono: true, kind: 'command' }

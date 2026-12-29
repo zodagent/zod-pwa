@@ -43,3 +43,15 @@ export function resultText(raw, parsed) {
   const t = String(raw == null ? '' : raw).trim()
   return t === '(done)' || !t ? 'Done' : t
 }
+
+/** What a web page or a search answered, in one line: the page's title and its first words, or how many results and the first. */
+export function gistOf(raw, parsed) {
+  if (parsed && typeof parsed === 'object') {
+    const list = Array.isArray(parsed.results) ? parsed.results : Array.isArray(parsed) ? parsed : null
+    if (list?.length)
+      return `${list.length} ${list.length === 1 ? 'result' : 'results'}  ·  ${clip(list[0]?.title || list[0]?.name || list[0]?.url || '', 90)}`
+    const body = String(parsed.text || parsed.content || parsed.snippet || parsed.body || '').trim()
+    if (parsed.title || body) return clip([parsed.title, body].filter(Boolean).join('  ·  '), 140)
+  }
+  return clip(raw, 140)
+}

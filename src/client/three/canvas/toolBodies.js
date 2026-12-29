@@ -58,64 +58,6 @@ export const inputOf = (r) => {
   return rest
 }
 
-/** The lines a write or an edit changes, as a diff: "-" lines for what went, "+" lines for what came, a few untouched lines kept as they are. */
-export function diffOf(a, w, lim) {
-  if (!a || typeof a !== 'object') return null
-  const pick = (...ks) => ks.map((k) => a[k]).find((v) => typeof v === 'string')
-  const out = []
-  const push = (sign, txt, max = 40) => {
-    const lines = String(txt).replace(/\n$/, '').split('\n')
-    const per = Math.max(12, Math.floor((w - 40) / 7.4))
-    const cap = lim?.all ? lines.length : max
-    for (const ln of lines.slice(0, cap))
-      for (let i = 0; i < Math.max(1, ln.length); i += per) out.push({ sign, s: ln.slice(i, i + per) })
-    if (lines.length > max && lim) lim.cut.n++
-    if (lines.length > cap) out.push({ sign: ' ', s: `… ${lines.length - cap} more lines`, dim: true })
-  }
-  const edits = Array.isArray(a.edits) ? a.edits : [a]
-  let any = false
-  for (const e of edits) {
-    const was =
-      e && typeof e === 'object'
-        ? typeof e.old_string === 'string'
-          ? e.old_string
-          : typeof e.oldText === 'string'
-            ? e.oldText
-            : typeof e.old === 'string'
-              ? e.old
-              : typeof e.find === 'string'
-                ? e.find
-                : null
-        : null
-    const now =
-      e && typeof e === 'object'
-        ? typeof e.new_string === 'string'
-          ? e.new_string
-          : typeof e.newText === 'string'
-            ? e.newText
-            : typeof e.new === 'string'
-              ? e.new
-              : typeof e.replace === 'string'
-                ? e.replace
-                : null
-        : null
-    if (was != null || now != null) {
-      if (any) out.push({ sign: ' ', s: '⋯', dim: true })
-      if (was) push('-', was)
-      if (now) push('+', now)
-      any = true
-    }
-  }
-  if (!any) {
-    const body = pick('content', 'text', 'data', 'body')
-    if (body != null) {
-      push('+', body, 30)
-      any = true
-    }
-  }
-  return any ? out : null
-}
-
 /** One line of a command's output, coloured by what it says. */
 export const outColor = (ln, bad) => {
   if (/^\s*(✔|✓|PASS\b|ok\b)/i.test(ln)) return '#6fd08a'

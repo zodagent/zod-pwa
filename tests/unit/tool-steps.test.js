@@ -133,7 +133,7 @@ test('the folded line says what was done in plain words, with failures and the t
   expect(toolHeadline([dec('Chose answer: m: x')], { fmt })).toBe('Decided how to answer')
   expect(toolHeadline(mixed, { fmt })).not.toContain('decision')
   expect(toolVerb(call('browser_batch', { steps: [{ op: 'list_tabs' }, { op: 'wait' }] }))).toMatchObject({
-    verb: 'Ran browser steps',
-    subj: '(list tabs, wait)',
+    verb: 'Ran 2 browser steps',
+    subj: 'Listed the tabs › Waited',
   })
 })

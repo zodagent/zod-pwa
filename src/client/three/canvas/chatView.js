@@ -4,6 +4,7 @@ import { AGENT_T, BLK } from './agentBlocks.js'
 import { approvalCard } from './approvalCard.js'
 import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
 import { rtlX } from './bidi.js'
+import { changesCard } from './changesCard.js'
 import { copyText, setTab, toast } from './chatActions.js'
 import { chatBlocks, dropWaiting } from './chatBlocks.js'
 import { drawFollow } from './chatGuide.js'
@@ -280,7 +281,7 @@ function flow(blocks, c) {
         c += 24
         if (open) {
           if (tl0.length) {
-            c = toolPanel(tl0, X, V.TW, c + 6, `${sgid}tc`)
+            c = toolPanel(tl0, X, V.TW, c - 12, `${sgid}tc`) + 16
           } else {
             m.steps.forEach((sp) => {
               icon('checkc', X + 12, c + 2, 13, '#4ec27a', 1.5)
@@ -332,6 +333,8 @@ function flow(blocks, c) {
         bottom = c + 22 + lh
         c += 30 + lh
       }
+      const chg = m && done ? changesCard(m, X, many ? res.bottom - 12 : res.bottom, V.TW) : 0 // the files this reply changed, right under its words (changesCard.js)
+      if (chg) res = { ...res, bottom: res.bottom + chg }
       if (m && done) {
         const act = (ic) => ({
           ic: ic === 'copy' && justCopied(gid + ic) ? 'check' : ic,
