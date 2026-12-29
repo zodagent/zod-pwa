@@ -3,10 +3,12 @@
 import { st } from './appState.js'
 import { sourcesOf } from './decisionParse.js'
 import { LABEL, srcInk } from './decisionRow.js'
-import { mw, rect, text } from './drawPrimitives.js'
+import { disc, mw, rect, text } from './drawPrimitives.js'
 import { MONO } from './renderCore.js'
 import { G } from './shared.js'
 import { fmtDur, toolFailed } from './toolPanel.js'
+
+const CHIP = 24 // the height of one chip in the who-did-what row
 
 /** After a long run, one headline before the details: what was done, in words, over a line that is green when all went well and red when something failed, and under it who did what. Returns the height. */
 export function runSummary(m, X, c, w) {
@@ -15,26 +17,46 @@ export function runSummary(m, X, c, w) {
     words = `${n} steps${bad ? `, ${bad} failed` : ', all worked'}`
   text(words, X + 4, c + 10, { size: 17, weight: 500, fam: MONO, color: '#f1efe9', nb: 1 })
   rect(X, c + 24, w, 2, bad ? '#e5534b' : '#3fb97a', { opacity: 0.85 })
-  // who did what, each in its own hue: how many steps and how much time System 1 (by its model's name), System 2, Zod System 3 (with its version) and the tools took.
-  // A part that would run past the card's right edge goes to the next line, and one that is wider than the card on its own is cut with an ellipsis.
+  // who did what, as small chips in each source's hue (a dot, the name, how many steps, how long). A chip that would run past the card's edge starts the next row.
+  // The models' names are not repeated in every chip: they go in one quiet line under them.
   const left = X + 4,
-    room = w - 8
+    room = w - 8,
+    srcs = sourcesOf(m.tools)
   let sx = left,
-    sy = c + 44,
-    lines = 0
-  for (const { src, n, ms, model } of sourcesOf(m.tools)) {
-    let part = `${LABEL[src]}${model ? ` · ${model}` : ''} ×${n}${ms ? ` · ${fmtDur(ms)}` : ''}`
-    while (part.length > 4 && mw(part, 12) > room) part = `${part.slice(0, -2).trimEnd()}…`
-    const pw = mw(part, 12)
+    sy = c + 36,
+    rows = 1
+  for (const { src, n, ms } of srcs) {
+    const name = LABEL[src],
+      count = `×${n}`,
+      time = ms ? fmtDur(ms) : '',
+      nw = mw(name, 12, 600),
+      cw = mw(count, 12, 600),
+      pw = 12 + 10 + nw + 6 + cw + (time ? 8 + mw(time, 12) : 0) + 12
     if (sx > left && sx + pw > left + room) {
       sx = left
-      sy += 18
-      lines++
+      sy += CHIP + 4
+      rows++
     }
-    text(part, sx, sy, { size: 12, color: srcInk(src), nb: 1 })
-    sx += pw + 24
+    rect(sx, sy, pw, CHIP, srcInk(src), { r: CHIP / 2, opacity: 0.13 })
+    disc(sx + 12, sy + CHIP / 2, 3, srcInk(src))
+    let tx = sx + 22
+    text(name, tx, sy + CHIP / 2, { size: 12, weight: 600, color: srcInk(src), nb: 1 })
+    tx += nw + 6
+    text(count, tx, sy + CHIP / 2, { size: 12, weight: 600, color: srcInk(src), nb: 1 })
+    if (time) text(time, tx + cw + 8, sy + CHIP / 2, { size: 12, color: '#8c8a84', nb: 1 })
+    sx += pw + 8
   }
-  return 62 + lines * 18
+  let h = 36 + rows * (CHIP + 4)
+  let names = srcs
+    .filter((q) => q.model)
+    .map((q) => `${LABEL[q.src]} ${q.model}`)
+    .join('   ·   ')
+  if (names) {
+    while (names.length > 4 && mw(names, 11.5) > room) names = `${names.slice(0, -2).trimEnd()}…`
+    text(names, left, c + h + 4, { size: 11.5, color: '#7d7b75', nb: 1 })
+    h += 20
+  }
+  return h + 2
 }
 
 /** How a reply stands, at the right of its header: a spinner while it works, then a small square (red when a step failed, green when all went well). */
