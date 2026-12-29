@@ -14,13 +14,13 @@ const NOTICE = {
 }
 
 const TONE = { danger: 'error', warning: 'warning', success: 'success', info: 'info' }
-/** Feedback is a notification: a result or a problem stays in the bell, an acknowledgement ("done", "now doing this…") goes by itself in a minute. False when there is no server to keep it. */
+/** What was done is also a notification: a result or a problem stays in the bell, an acknowledgement ("done", "now doing this…") goes by itself in a minute. False when there is no server to keep it. */
 function notify(msg, kind) {
   if (!LIVE?.noteOp) return false
   const title = String(msg || '')
     .trim()
     .slice(0, 160)
-  const ephemeral = kind === 'success' || title.endsWith('…')
+  const ephemeral = title.endsWith('…') // only "now doing this…" goes by itself; what was done stays in the bell
   if (title) LIVE.noteOp('add', { item: { title, tone: TONE[kind] || 'info', ephemeral } }).catch(() => {})
   return true
 }
@@ -47,8 +47,8 @@ const sentence = (t) =>
 /** Zod reports what happens as an agent would: one running account of the work, a step for each thing done, in the chat that is open (or in
  *  Activity when none is). Steps that follow one another join one message; a step ending in "…" is running until the next one comes.
  *  Returns 'chat' when it was said where the person is looking. */
-export function say(text0, _key, scroll = true, kind = 'info') {
-  if (notify(text0, kind)) return 'bell' // feedback is a notification, not a message in the chat the person is in
+export function say(text0, _key, scroll = true, kind = 'info', chips = null) {
+  notify(text0, kind) // what was done is a notification (the bell) AND a line in the chat the person is in: never a banner over the screen. `chips`: buttons under the line (Undo)
   const here = st.view === 'chat' && conv(st.sel),
     id = here ? st.sel : activityChat().id,
     msgs = msgsOf(id),
@@ -58,7 +58,7 @@ export function say(text0, _key, scroll = true, kind = 'info') {
     // the picture being set, when the words are about the wallpaper
     img = /wallpaper/i.test(text) ? wall.setting?.url || wall.url || null : null,
     step = { text, kind, run: kind === 'info' && text.endsWith('…'), img },
-    follow = NOTICE[kind]?.[1] || null
+    follow = chips || NOTICE[kind]?.[1] || null
   let act = last?.act && now - last.actAt < 120000 ? ACTS.get(last.act) : null
   // a new piece of work (it starts running) after the last one finished is a card of its own, with its own picture
   if (act && step.run && !act.steps.some((o) => o.run)) act = null

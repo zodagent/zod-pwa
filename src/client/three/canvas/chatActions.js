@@ -11,7 +11,6 @@ import {
 import { conv, dirty, folderNow, folderProject, msgsOf, projOfConv, select, st } from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
-import { recentAnchor } from './drawPrimitives.js'
 import { forBell } from './feedback.js'
 import { DATA } from './hitRegions.js'
 import { hydrateLive } from './hydrate.js'
@@ -54,22 +53,10 @@ const fbKind = (m) =>
         ? 'success'
         : 'info'
 
-/** No banners: a notice is a notification (the bell) or a line in the chat, whatever its kind, and nothing is drawn over the screen for it. The one thing still shown is a message with a button (Undo): the button has nowhere else to live. */
-export function toast(msg, act, kind, opts = {}) {
+/** No banners at all: what was done is a notification (the bell) AND a line in the chat that is open (chatSay.js). A message with a button (Undo) gets the button under its line in the chat. */
+export function toast(msg, act, kind, _opts = {}) {
   const k = kind || fbKind(msg)
-  G.say?.(msg, `toast:${msg}`, true, k) // every notice is a notification now (chatSay.js); a toast with a button still shows
-  if (!act) return // filed in the bell or the chat by say(); no banner over the screen
-  st.toast = null
-  st.toastAct = null
-  st.fb = {
-    msg,
-    act: act || null,
-    kind: k,
-    dur: opts.dur || 0,
-    t0: performance.now(),
-    an: recentAnchor(V.W / 2, V.H, 1e9, 4000) || [V.W / 2 - 14, V.H - 96, 28, 12],
-  }
-  dirty()
+  G.say?.(msg, `toast:${msg}`, true, k, act ? [{ label: 'Undo', key: `undo:${msg}`, run: act }] : null)
 }
 
 export function openMenu(x, y, items, card, anchor0) {
