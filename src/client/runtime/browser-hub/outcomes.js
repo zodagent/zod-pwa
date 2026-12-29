@@ -110,3 +110,27 @@ export function episodesOf(rows) {
     run: e.run,
   }))
 }
+
+/**
+ * How much of the harness's step-level control System 3 had, from the notes (the measure behind "System 3 should run the harness"): of the cycles that carry a run key, how many
+ * were decided by System 3 (it took over: ended the run, handed the step on, retried, waited, switched, escalated), by System 2 (the chat model was consulted for the step) and by
+ * System 1 (the decision model's choice stood). Also what a run costs in model requests. Only step-level decisions are counted: the words and tool arguments the chat model writes, and
+ * the gate (code and the person), are not harness control and are not in the denominator.
+ * @param {Record<string, any>[]} rows
+ */
+export function coverageOf(rows) {
+  const cycles = rows.filter((r) => r.k === 'cycle' && r.rn !== undefined)
+  const by = { system3: 0, system2: 0, system1: 0 }
+  for (const c of cycles) by[(c.ctl ?? 0) > 0 ? 'system3' : c.op === 4 ? 'system2' : 'system1']++
+  const runs = rows.filter((r) => r.k === 'run' && r.dep === 0)
+  const per = (key) => (runs.length ? runs.reduce((s, r) => s + (r[key] || 0), 0) / runs.length : null)
+  return {
+    decisions: cycles.length,
+    ...by,
+    system3Share: cycles.length ? by.system3 / cycles.length : null,
+    runs: runs.length,
+    modelRequestsPerRun: per('model'),
+    stepsPerRun: per('steps'),
+    toolCallsPerRun: per('calls'),
+  }
+}

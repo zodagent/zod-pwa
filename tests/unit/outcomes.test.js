@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
-import { episodesOf, finish, turn } from '../../src/client/runtime/browser-hub/outcomes.js'
+import { coverageOf, episodesOf, finish, turn } from '../../src/client/runtime/browser-hub/outcomes.js'
 import { createStateStore } from '../../src/client/runtime/browser-hub/state-store.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
 
@@ -170,4 +170,29 @@ test('through the hub: a turn leaves cycle, outcome and run notes that join into
 test('with decision notes off, no outcome or run note is kept either', async () => {
   const hub = await turnThroughHub({ traces: false })
   expect(await hub.files.read('traces/rows.json')).toBeNull()
+})
+
+test('coverage: who decided the steps, and what a run costs', () => {
+  const k = { rn: 1, rl: 0, rs: 5 }
+  const rows = [
+    { k: 'cycle', op: 0, ...k },
+    { k: 'cycle', op: 0, ctl: 3, ...k }, // System 3 ordered a retry
+    { k: 'cycle', op: 4, ...k }, // the chat model was consulted for the step
+    { k: 'cycle', op: 1, ctl: 2, ...k }, // System 3 handed the step on
+    { k: 'cycle', op: 1 }, // an old note with no run key: not counted
+    { k: 'run', dep: 0, model: 6, steps: 4, calls: 2, ...k },
+    { k: 'run', dep: 1, model: 99, steps: 9, calls: 9, ...k }, // a part of a plan: not a run of its own
+  ]
+  expect(coverageOf(rows)).toMatchObject({
+    decisions: 4,
+    system3: 2,
+    system2: 1,
+    system1: 1,
+    system3Share: 0.5,
+    runs: 1,
+    modelRequestsPerRun: 6,
+    stepsPerRun: 4,
+    toolCallsPerRun: 2,
+  })
+  expect(coverageOf([])).toMatchObject({ decisions: 0, system3Share: null, runs: 0, modelRequestsPerRun: null })
 })
