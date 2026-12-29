@@ -1,9 +1,7 @@
 // Zod's own decisions in the tool panel, told apart from the calls the model makes by a quiet text colour on the label (System 1, the decision model: violet; System 2, the chat model: amber; System 3, the small network on this device: teal),
 // and an open row that says WHO decided, WHAT it chose, with what odds, and how long it took.
 
-import { decisionHead, parseDecision, sourceOf } from './decisionParse.js'
-
-export { decisionHead }
+import { parseDecision, sourceOf } from './decisionParse.js'
 
 import { mw } from './drawPrimitives.js'
 import { V } from './shared.js'

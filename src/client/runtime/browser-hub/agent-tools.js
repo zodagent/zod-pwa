@@ -34,6 +34,7 @@ const LOOKING_OPS = {
   wallpaper_manage: { def: 'list', safe: ['list'] },
   notifications_manage: { def: 'list', safe: ['list'] },
   update_manage: { def: 'status', safe: ['status', 'check'] },
+  connectors_manage: { def: 'list', safe: ['list'] },
 }
 
 /** 'safe' (looks only) or 'change' (acts, saves, runs, deletes). Looking at history and bookmarks is safe; changing them is not. */
@@ -141,10 +142,25 @@ ROUTINE_TOOLS.push(
 
 export const isRoutineTool = (name) => name.startsWith('routine_')
 
+const OWN_OPS = /^(zod_settings|chat_manage|notifications_manage|update_manage|connectors_manage|library_manage)$/
+
 /** How a call reads when asking permission: "shell_run: ls -la" in the person's words. */
 export function describeCall(name, args = {}) {
   const pick = args.command || args.url || args.path || args.query || args.text || args.code || args.id || args.op || ''
-  const shown = typeof pick === 'string' ? pick : JSON.stringify(pick)
+  let shown = typeof pick === 'string' ? pick : JSON.stringify(pick)
+  // Zod's own tools say what they change, not just the verb: "set appearance dark", "clear all", "move ~/Downloads" (never a connector's env: it holds tokens)
+  if (OWN_OPS.test(name) && args.op) {
+    const parts = [
+      args.op === 'clear' ? 'clear all' : args.op,
+      args.key,
+      args.value,
+      args.title,
+      args.folder,
+      args.name,
+      args.id,
+    ]
+    shown = parts.filter((x) => typeof x === 'string' || typeof x === 'number').join(' ')
+  }
   return `${name.replace(/_/g, ' ')}${shown ? `: ${shown.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`
 }
 

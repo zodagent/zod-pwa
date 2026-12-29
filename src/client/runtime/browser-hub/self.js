@@ -5,6 +5,74 @@ import { checkSetting, defaultOf, loosens, SETTING_KEYS } from '../../../shared/
 import { isGap } from './arg-gaps.js'
 import { previewOf } from './wallpapers.js'
 
+const HOME_DIRS = {
+  downloads: 'Downloads',
+  documents: 'Documents',
+  desktop: 'Desktop',
+  pictures: 'Pictures',
+  music: 'Music',
+  videos: 'Videos',
+  home: '',
+}
+
+/** A folder as the person says it ("downloads", "my Downloads folder", "the system downloads") becomes its place under home (~/Downloads); a path stays as it is. */
+export function placeOf(given) {
+  const g = String(given ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+  if (!g || isGap(g)) return ''
+  const k = g
+    .toLowerCase()
+    .replace(/^(my|the|system'?s?|this computer'?s?)\s+/g, '')
+    .replace(/^(my|the|system'?s?)\s+/g, '')
+    .replace(/\s+folder$/, '')
+    .replace(/^~\/?/, '')
+  return k in HOME_DIRS && !/[\\/]/.test(k) ? `~/${HOME_DIRS[k]}`.replace(/\/$/, '') : g
+}
+
+const words = (v) =>
+  Array.isArray(v)
+    ? v.map(String)
+    : String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+
+/** What is connected and what is on offer, as one text. */
+async function listConnectors(connectors) {
+  const [have, cat] = await Promise.all([connectors.list(), connectors.catalog()])
+  const mine = have.servers.map((c) => `${c.id || c.name} (${c.status || 'known'})`)
+  const offer = cat.mcp.map((c) => `${c.id}${c.name && c.name !== c.id ? ` = ${c.name}` : ''}`)
+  return [
+    have.ok,
+    `Connected: ${mine.join(', ') || 'none'}.\nOn offer (use the id to connect): ${offer.join(', ') || 'none listed'}.`,
+  ]
+}
+
+/** The body of a connect: only a new, custom connector has one (name, the command that starts it, its arguments and secrets). */
+function connectBody({ name, command, args, env }, key) {
+  if (!command) return {}
+  return {
+    name: String(name || key),
+    command: String(command),
+    args: words(args),
+    ...(env && typeof env === 'object' ? { env } : {}),
+  }
+}
+
+/** What the daemon said, in words: a secret that is missing is the person's to enter on the Connectors page, never in the chat. */
+function connectorReply(r, key, op) {
+  if (r.ok)
+    return [true, `${key} ${op === 'connect' ? 'connected: its tools are offered from the next step' : 'disconnected'}`]
+  const why = String(r.error || r.reason || 'the daemon did not accept it')
+  const secret = /token|key|credential|auth|env/i.test(why)
+  return [
+    false,
+    secret
+      ? `${why}. It needs a secret only the person has: ask them to enter it on the Connectors page (Settings), never to paste it in the chat.`
+      : why,
+  ]
+}
+
 const THIS_CHAT = /^(this|current|here|this chat|the current chat)$/i
 const LAST_CHAT = /^(that|last|new|newest|latest|that chat|the new chat|the new one)$/i
 
@@ -19,6 +87,7 @@ export function createSelf({
   wallpapers,
   notes,
   updater,
+  connectors,
 }) {
   let madeChat = '' // the chat made last, kept for the page's lifetime
   const say = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
@@ -69,7 +138,7 @@ export function createSelf({
   async function chat_manage({ op = 'list', id, title, folder, task, open }, ctx) {
     if (op === 'list') return [true, say((await chats.list()).slice(0, 40))]
     if (op === 'new') {
-      const where = isGap(folder) ? (getSettings().workFolder ?? '') : (folder ?? getSettings().workFolder ?? '')
+      const where = isGap(folder) ? (getSettings().workFolder ?? '') : placeOf(folder ?? getSettings().workFolder ?? '')
       const made = await chats.create({
         title: (!isGap(title) && title) || (task ? String(task).slice(0, 60) : 'New chat'),
         folder: where,
@@ -94,7 +163,7 @@ export function createSelf({
         : op === 'delete'
           ? await chats.remove(id)
           : op === 'move'
-            ? await moveChat(id, isGap(folder) ? '' : folder || '', ctx)
+            ? await moveChat(id, placeOf(folder), ctx)
             : op === 'compact'
               ? await chats.compact(id)
               : { ok: false, error: 'op is list, new, rename, move, compact or delete' }
@@ -214,6 +283,22 @@ export function createSelf({
     return [true, said[op] || `${op} done for ${id}`]
   }
 
+  /** The connectors (other MCP servers the daemon runs): what is connected and on offer, connecting one (from the catalog, or a custom command) and disconnecting it. */
+  async function connectors_manage(a) {
+    if (!connectors) return [false, 'connectors are not available here']
+    const op = a.op || 'list'
+    if (op === 'list') return listConnectors(connectors)
+    if (op !== 'connect' && op !== 'disconnect') return [false, 'op is list, connect or disconnect']
+    const key = String(a.id || a.name || '').trim()
+    if (!key || isGap(key))
+      return [
+        false,
+        'which connector? give its id from list (or, for a new one, a name and the command that starts it)',
+      ]
+    const r = await connectors.op(key, op, op === 'connect' ? connectBody(a, key) : {})
+    return connectorReply(r, key, op)
+  }
+
   /** Where updating stands, a check for a newer version, and (only when the person allows it) installing it, which reloads the page. */
   async function update_manage({ op = 'status' }, ctx) {
     if (!updater) return [false, 'updates are not available here']
@@ -243,5 +328,6 @@ export function createSelf({
     wallpaper_manage,
     notifications_manage,
     update_manage,
+    connectors_manage,
   }
 }

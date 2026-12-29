@@ -19,15 +19,18 @@ const brief = (t) => {
   return lines.join(' · ') || String(t || '')
 }
 
+/** Answer a pending approval: from its buttons, or from words typed in the box. */
+export function answerApproval(a, ok, choice) {
+  if (a?.state !== 'pending') return
+  a.state = choice ? 'chosen' : ok ? 'allowed' : 'denied'
+  a.choice = choice
+  LIVE?.answer(a.id, ok, choice || '').catch(() => toast('Zod could not send your answer', null, 'danger'))
+}
+
 export function approvalCard(m, X, c) {
   const a = m?.approval
   if (!a) return c
-  const answer = (ok, choice) => {
-    if (a.state !== 'pending') return
-    a.state = choice ? 'chosen' : ok ? 'allowed' : 'denied'
-    a.choice = choice
-    LIVE?.answer(a.id, ok, choice || '').catch(() => toast('Zod could not send your answer', null, 'danger'))
-  }
+  const answer = (ok, choice) => answerApproval(a, ok, choice)
   if (a.state !== 'pending') {
     const said =
       a.state === 'allowed'

@@ -71,6 +71,8 @@ export function createGate({ approve, show, note }) {
       const ok = await approve(st.runId, st.mid, `Allow ${describeCall(call.name, args)}?${warn ? ` (${warn})` : ''}`)
       keep(ok ? VERDICT.approved : VERDICT.refused)
       if (!ok) return st.signal.aborted ? 'the run was stopped' : 'the person did not allow it'
+      st.approved ||= new Set()
+      st.approved.add(call.id) // said yes to this very call: the tool does not ask again
       return ''
     }
     keep(VERDICT.ran)

@@ -5,13 +5,15 @@
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
-import { decisionBody, decisionHead, verbColor } from './decisionRow.js'
+import { decisionBody, verbColor } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { codeSegs } from './markdownParser.js'
 import { MONO } from './renderCore.js'
 import { G, V } from './shared.js'
 import { drawKv, kvLayout } from './toolKv.js'
+import { foldSteps, mergeDecisions } from './toolSteps.js'
+import { callCount, toolSummary, toolVerb } from './toolWords.js'
 import { cutColumns } from './wideText.js'
 
 export const fmtDur = (ms) => {
@@ -22,11 +24,6 @@ export const fmtDur = (ms) => {
   return `${Math.floor(n / 60000)}m ${Math.round((n % 60000) / 1000)}s`
 }
 
-const toolTitle = (r) => {
-  const t = String(r.doing || r.name || 'Working').replace(/_/g, ' ')
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
-
 export const toolFailed = (r) =>
   r.status === 'error' || (unfinished(r) && !RUNNING.has(st.sel) && r.status === 'running')
 
@@ -34,78 +31,10 @@ export const toolFailed = (r) =>
 const unfinished = (r) => r.status === 'running' || (!r.status && r.result == null)
 export const toolRunning = (r) => unfinished(r) && RUNNING.has(st.sel)
 
-/** What a plan is called in the list: its first comment (the model says what it is for there), else its first line. */
-const planTitle = (code) => {
-  const lines = String(code || '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-  const c = lines.find((l) => l.startsWith('//'))
-  return (c ? c.replace(/^\/\/\s*/, '') : lines[0] || 'plan').slice(0, 120)
-}
-
-const isPlan = (r) => {
-  const n = String(r.args?.tool || r.name || '').toLowerCase()
-  return n === 'routine_run' || (typeof r.args?.code === 'string' && /\bzod\./.test(r.args.code))
-}
-
-function toolVerb(r) {
-  const n = String(r.args?.tool || r.name || '').toLowerCase(),
-    a = r.args && typeof r.args === 'object' ? r.args : {},
-    one = (v) => String(v == null ? '' : v).split('\n')[0]
-  if (n === 'decision') return { ...decisionHead(a), mono: false, kind: 'decision' } // a step of Zod's own, not a tool call
-  if (isPlan(r)) return { verb: 'Plan', subj: planTitle(a.code), mono: false, kind: 'plan' }
-  if (/(^|_)(terminal|run_command|bash|shell|exec)/.test(n) || a.command || a.cmd)
-    return { verb: 'Ran', subj: one(a.command || a.cmd || a.script || toolTitle(r)), mono: true, kind: 'command' }
-  if (/(^|_)(read|view|cat)(_|$)/.test(n) && (a.path || a.file))
-    return {
-      verb: 'Read',
-      subj: String(a.path || a.file)
-        .split('/')
-        .pop(),
-      mono: true,
-      kind: 'file',
-    }
-  if (/(write|edit|patch|replace|append)/.test(n) && (a.path || a.file))
-    return {
-      verb: 'Edited',
-      subj: String(a.path || a.file)
-        .split('/')
-        .pop(),
-      mono: true,
-      kind: 'edit',
-    }
-  if (/search/.test(n) && (a.query || a.q))
-    return { verb: 'Searched', subj: one(a.query || a.q), mono: false, kind: 'search' }
-  if (/(fetch|browser|navigate|open_url)/.test(n) && (a.url || a.href))
-    return { verb: 'Fetched', subj: one(a.url || a.href), mono: true, kind: 'page' }
-  return { verb: 'Used', subj: toolTitle(r), mono: false, kind: 'tool' }
-}
-
-const KIND_WORD = {
-  decision: ['made a decision', 'made {n} decisions'],
-  plan: ['ran a plan', 'ran {n} plans'],
-  command: ['ran a command', 'ran {n} commands'],
-  file: ['read a file', 'read {n} files'],
-  edit: ['edited a file', 'edited {n} files'],
-  search: ['searched the web', 'searched the web {n} times'],
-  page: ['fetched a page', 'fetched {n} pages'],
-  tool: ['used a tool', 'used {n} tools'],
-}
-
-/** "Ran a command, read 2 files" */
-export function toolSummary(list) {
-  const by = new Map()
-  for (const r of list) by.set(toolVerb(r).kind, (by.get(toolVerb(r).kind) || 0) + 1)
-  const parts = [...by].map(([k, n]) => (n === 1 ? KIND_WORD[k][0] : KIND_WORD[k][1].replace('{n}', n)))
-  const t = parts.join(', ')
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
-
 /** A reply with a great many calls: one quiet line that shows or hides their panels (always drawn, so an open list can be closed again). Returns the y below it. */
 export function manyToolsLine(m, X, c, key, open) {
   const anyRun = m.tools.some(toolRunning),
-    nT = m.tools.length,
+    nT = callCount(m.tools),
     tl = `${anyRun ? 'Working: ' : ''}${toolSummary(m.tools)}  ·  ${nT} calls  ·  ${open ? 'Hide' : 'Show'}`
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#a3a19b', 1.6)
   text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#a3a19b' })
@@ -290,14 +219,49 @@ function planResult(raw, bad, run, w, lim) {
 }
 
 /** The tool calls of one reply as one panel. `c` is its top; returns where the next thing starts. `idp` keys the hit areas. */
-export function toolPanel(list, X, W, c, idp) {
+export function toolPanel(list, X0, W0, c, idp) {
   const RH = 36,
-    iw = W - 52,
-    maxMs = Math.max(1, ...list.map((r) => Number(r.durationMs) || 0)),
-    anyOpen = st.settings.expandSections !== false, // the setting opens every call, not only a script, command or diff
-    rows = list.map((r) => {
+    iwAll = W0 - 52,
+    anyOpen = st.settings.expandSections === true, // folded unless the setting says to open them: a call, a group of calls, a decision
+    // the calls folded into steps: each call with the decisions that led to it, and the same call again and again as one line with a count
+    entries = []
+  for (const f of foldSteps(list, toolVerb)) {
+    if (f.type === 'row') {
+      entries.push({ i: f.index, indent: 0 })
+      continue
+    }
+    const key = `${st.sel}|${idp}g${f.start}`,
+      open = st.toolOpen[key] != null ? !!st.toolOpen[key] : anyOpen
+    entries.push({ head: f, key, open, indent: 0 })
+    if (open)
+      for (const m of mergeDecisions(f.members, (i) => toolVerb(list[i])))
+        entries.push({ i: m.i, indent: 16, count: m.count, also: m.also })
+  }
+  const shownRows = entries.flatMap((e) => (e.head ? e.head.members : [e.i])).map((i) => list[i]),
+    maxMs = Math.max(1, ...shownRows.map((r) => Number(r.durationMs) || 0)),
+    rows = entries.map((e) => {
+      if (e.head) {
+        const ms = e.head.members.map((i) => list[i])
+        const r = { name: 'group', durationMs: ms.reduce((t, x) => t + (Number(x.durationMs) || 0), 0) }
+        return {
+          r,
+          head: true,
+          count: e.head.kind === 'decision' ? 0 : e.head.count,
+          tv: { verb: e.head.verb, subj: e.head.subj, mono: false, kind: 'group' },
+          open: e.open,
+          bad: ms.some(toolFailed),
+          run: ms.some(toolRunning),
+          okey: e.key,
+          hid: `${idp}g${e.head.start}`,
+          indent: 0,
+          h: RH,
+        }
+      }
+      const r = list[e.i],
+        iw = iwAll - e.indent,
+        W = W0 - e.indent
       const tv = toolVerb(r),
-        okey = `${st.sel}|${idp}${list.indexOf(r)}`,
+        okey = `${st.sel}|${idp}${e.i}`,
         open = st.toolOpen[okey] != null ? !!st.toolOpen[okey] : anyOpen, // folded by default; a click opens one, the setting opens them all
         bad = toolFailed(r),
         run = toolRunning(r),
@@ -354,6 +318,9 @@ export function toolPanel(list, X, W, c, idp) {
       return {
         r,
         tv,
+        count: e.count || 1,
+        hid: `${idp}${e.i}`,
+        indent: e.indent,
         open,
         bad,
         run,
@@ -378,10 +345,12 @@ export function toolPanel(list, X, W, c, idp) {
     }),
     H = rows.reduce((t, q) => t + q.h, 0)
   let y = c
-  rows.forEach((q, i) => {
+  rows.forEach((q) => {
     const { r, tv, open, bad, run } = q,
+      X = X0 + q.indent,
+      W = W0 - q.indent,
       cy = y + RH / 2,
-      id = `${idp}${i}`,
+      id = q.hid,
       hv = H_(id)
     // the mark: a spinner while it runs, then a small square, green when it worked and red when it did not
     if (bad) rect(X + 17, cy - 3.5, 7, 7, '#e5534b')
@@ -394,8 +363,14 @@ export function toolPanel(list, X, W, c, idp) {
       })
     else rect(X + 17, cy - 3.5, 7, 7, '#3fb97a', { opacity: 0.8 })
     const vw = text(tv.verb, X + 38, cy, { size: 13.5, color: verbColor(tv) })
-    const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0)),
-      right = X + W - 34 - (dur ? mw(dur, 12) + 64 : 0) - (r.image?.url ? 40 : 0)
+    const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
+    let right = X + W - 34 - (dur ? mw(dur, 12) + 64 : 0) - (r.image?.url ? 40 : 0)
+    if (q.count > 1) {
+      // the same call again and again, as one line: how many times
+      const chip = `×${q.count}`
+      text(chip, right, cy, { size: 12, weight: 600, color: '#a3a19b', align: 'r' })
+      right -= mw(chip, 12, 600) + 12
+    }
     let subj = tv.subj
     while (subj.length > 4 && mw(subj, 13.5, 500, tv.mono ? MONO : undefined) > right - (X + 38 + vw + 10))
       subj = subj.slice(0, -2)
@@ -421,7 +396,7 @@ export function toolPanel(list, X, W, c, idp) {
     // a screenshot or picture the tool returned: a small preview at the end of the row (a press opens it full size)
     if (r.image?.url) drawThumb(r.image, right + 4, cy - 12, 34, 24, `${id}t`, 6)
     if (run) dirty()
-    if (open) {
+    if (open && !q.head) {
       const bx = X + 12,
         bw2 = W - 24,
         by = y + RH + 2

@@ -20,6 +20,7 @@ export const SUB_BLOCKED = new Set([
   'wallpaper_manage',
   'notifications_manage',
   'update_manage',
+  'connectors_manage',
   'memory_remember',
   'memory_forget',
 ])

@@ -282,3 +282,47 @@ test('moving the chat it is in asks first and widens the folder for the rest of 
   ).toBe(true)
   expect(st.settings.workFolder).toBe('~/Downloads')
 })
+
+test('a folder said in words ("downloads", "my Downloads folder") is its place under home', async () => {
+  const { placeOf } = await import('../../src/client/runtime/browser-hub/self.js')
+  for (const s of ['downloads', 'Downloads', 'my Downloads folder', 'the system downloads', '~/Downloads'])
+    expect(placeOf(s)).toBe('~/Downloads')
+  expect(placeOf('home')).toBe('~')
+  expect(placeOf('/home/rana/Downloads')).toBe('/home/rana/Downloads')
+  expect(placeOf('~/projects/zod')).toBe('~/projects/zod')
+  expect(placeOf('null')).toBe('')
+  const w = world()
+  const made = await w.call('chat_manage', { op: 'new', folder: 'downloads', task: 'list it' })
+  expect(made[1]).toContain('in ~/Downloads')
+  expect(w.started[0][2]).toEqual({ folder: '~/Downloads' })
+})
+
+test('connectors: list what is on offer, connect from the catalog, never ask for a secret in the chat', async () => {
+  const calls = []
+  const connectors = {
+    list: async () => ({ ok: true, servers: [{ id: 'fs', status: 'connected' }] }),
+    catalog: async () => ({ ok: true, mcp: [{ id: 'github', name: 'GitHub' }] }),
+    op: async (id, act, body) => {
+      calls.push([id, act, body])
+      return id === 'github' ? { ok: false, error: 'GITHUB_TOKEN is missing' } : { ok: true }
+    },
+  }
+  const w = world({}, { connectors })
+  const listed = await w.call('connectors_manage', { op: 'list' })
+  expect(listed[1]).toContain('fs (connected)')
+  expect(listed[1]).toContain('github = GitHub')
+  const bad = await w.call('connectors_manage', { op: 'connect', id: 'github' })
+  expect(bad[0]).toBe(false)
+  expect(bad[1]).toContain('never to paste it in the chat')
+  const custom = await w.call('connectors_manage', {
+    op: 'connect',
+    name: 'tools',
+    command: 'npx',
+    args: '-y some-server',
+  })
+  expect(custom[0]).toBe(true)
+  expect(calls.at(-1)).toEqual(['tools', 'connect', { name: 'tools', command: 'npx', args: ['-y', 'some-server'] }])
+  expect((await w.call('connectors_manage', { op: 'connect', id: null }))[0]).toBe(false)
+  expect(riskOf('connectors_manage', { op: 'list' })).toBe('safe')
+  expect(riskOf('connectors_manage', { op: 'connect' })).toBe('change')
+})

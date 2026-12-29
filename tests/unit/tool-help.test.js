@@ -43,3 +43,21 @@ test('the agent is told to work on its own: no menus, no asking for what it can 
   expect(chatPrompt({ harness: true, paired: true })).toContain('menu of ways')
   expect(chatPrompt({ harness: false, paired: true })).toContain('another route')
 })
+
+test('an approval says what it changes, and never shows a connector secret', async () => {
+  const { describeCall } = await import('../../src/client/runtime/browser-hub/agent-tools.js')
+  expect(describeCall('notifications_manage', { op: 'clear' })).toBe('notifications manage: clear all')
+  expect(describeCall('zod_settings', { op: 'set', key: 'appearance', value: 'dark' })).toBe(
+    'zod settings: set appearance dark',
+  )
+  expect(describeCall('chat_manage', { op: 'move', folder: '~/Downloads' })).toBe('chat manage: move ~/Downloads')
+  const c = describeCall('connectors_manage', {
+    op: 'connect',
+    name: 'github',
+    command: 'npx',
+    env: { TOKEN: 'ghp_secretsecretsecret1234' },
+  })
+  expect(c).toBe('connectors manage: connect github')
+  expect(c).not.toContain('secret')
+  expect(describeCall('shell_run', { command: 'ls -la' })).toBe('shell run: ls -la')
+})

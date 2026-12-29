@@ -8,6 +8,7 @@ import { newChat } from './newChat.js'
 import { ago, goPage } from './pageWidgets.js'
 import { DS, LINE, MONO, setClip, T } from './renderCore.js'
 import { G, V } from './shared.js'
+import { drawRecent } from './sidebarRecent.js'
 import { CHAT_CAP, drawUpdateRow, FOLDER_CAP, sideLayout } from './sidebarRows.js'
 import { newInChat, newLabel, openItem, toggleList } from './sideLists.js'
 import { clamp } from './uiControls.js'
@@ -241,6 +242,8 @@ export function drawSide() {
         icon('dots', 393 + Rr, y, 18, hd ? '#ffffff' : '#a3a19b', 1.4, true)
         hit(382 + Rr, y - 13, 26, 26, `pm${pj.id}`, () => projMenu(pj, Math.min(215, V.SBW - 205), y + 14))
       }
+    } else if (r.k === 'recent') {
+      drawRecent(r, y, Rr, RWd)
     } else {
       const c = r.c,
         sel = c.id === st.sel && st.view === 'chat',

@@ -1,3 +1,5 @@
+import { yesNo } from '../../../shared/yes-no.js'
+import { answerApproval } from './approvalCard.js'
 import { conv, dirty, msgsOf, select, st } from './appState.js'
 import { LIVE, liveSend, pickReply, setRight, setSidebar, stopStream, toast, toggleTheme } from './chatActions.js'
 import { openFolderPicker } from './folderInline.js'
@@ -127,6 +129,19 @@ export function send(t, attOverride) {
       zodSay(
         '**A short tour**\n\n1. **Home** is where you start, in your own words.\n2. **Routines** are what Zod does by itself.\n3. **Connectors** link your apps.\n\nPress **Ctrl+/** any time for every shortcut.',
       )
+      return
+    }
+  }
+  // a question is waiting for an answer (Allow / Deny): "yes" or "no" typed here is that answer; anything else means the person went on, so it is a no
+  const asking = msgsOf(id).at(-1)?.approval
+  if (st.busy && t && asking?.state === 'pending' && !asking.choices) {
+    const said = yesNo(t)
+    answerApproval(asking, said === true)
+    if (said !== null) {
+      st.input = ''
+      V.persist()
+      toast(said ? 'Allowed' : 'Denied')
+      dirty()
       return
     }
   }

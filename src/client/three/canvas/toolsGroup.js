@@ -4,14 +4,15 @@ import { dirty, H_, st } from './appState.js'
 import { mw, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { V } from './shared.js'
-import { toolPanel, toolRunning, toolSummary } from './toolPanel.js'
+import { toolPanel, toolRunning } from './toolPanel.js'
+import { callCount, toolSummary } from './toolWords.js'
 
 /** A group of calls as one line (or their panel when open). `key` is where its open/shut is remembered, `idp` keys the rows inside. Returns the y below it. */
 function toolsGroupLine(group, X, c, key, idp) {
   const anyRun = group.some(toolRunning),
-    nT = group.length,
-    open = st.toolOpen[key] != null ? !!st.toolOpen[key] : st.settings.expandSections !== false,
-    tl = `${anyRun ? 'Working: ' : ''}${toolSummary(group)}  ·  ${nT} ${nT === 1 ? 'call' : 'calls'}`
+    nT = callCount(group),
+    open = st.toolOpen[key] != null ? !!st.toolOpen[key] : st.settings.expandSections === true,
+    tl = `${anyRun ? 'Working: ' : ''}${toolSummary(group)}  ·  ${nT ? `${nT} ${nT === 1 ? 'call' : 'calls'}` : `${group.length} decisions`}`
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
   text(tl, X + 20, c, { size: 12.5, color: H_(key) ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, mw(tl, 12.5) + 30, 22, key, () => {

@@ -1,11 +1,11 @@
 // What the Zod tools may reach while one tool call runs: the chat's own state, the agents and skills, the window, and the self tools (self.js).
-export function zodHooks({ ctx, runId, mid, agent, agents, library, llmWrite, approve, emit }) {
+export function zodHooks({ ctx, runId, mid, agent, agents, library, llmWrite, approve, emit, approved = false }) {
   return {
     st: ctx,
     tools: ctx.tools,
     self: agent?.self?.(),
     chatId: runId,
-    confirm: (text) => approve(runId, mid, text),
+    confirm: (text) => (approved ? Promise.resolve(true) : approve(runId, mid, text)), // the person already said yes to this call in the gate: one question, not two
     ui: (action, params) => emit(runId, { kind: 'ui_command', runId, action, params }),
     write: ({ style }) => llmWrite(ctx, style),
     spawn: ({ task }) => agents.spawn({ task }, ctx.settings),

@@ -97,6 +97,19 @@ export const ZOD_TOOLS = [
     ['op'],
   ),
   fn(
+    'connectors_manage',
+    'Connectors (other MCP servers such as GitHub, run by the daemon): op list (what is connected and what is on offer, with ids), connect (an id from the catalog, or a new one with name, command, args) or disconnect. A token is a secret: if a server needs one, ask the person to enter it on the Connectors page, never to paste it in the chat, and never write it into env yourself unless they gave it.',
+    {
+      op: { type: 'string', enum: ['list', 'connect', 'disconnect'] },
+      id: { type: 'string', description: 'The connector id from list.' },
+      name: { type: 'string', description: 'For a new one: its name.' },
+      command: { type: 'string', description: 'For a new one: the command that starts the server, such as npx.' },
+      args: { type: 'string', description: 'For a new one: its arguments, space separated.' },
+      env: { type: 'object', description: 'For a new one: environment values it needs (secrets).' },
+    },
+    ['op'],
+  ),
+  fn(
     'update_manage',
     'Updates to Zod itself: op status (the version running and whether a newer one is out), check (ask again) or apply (install it: the person is asked first, and the page reloads).',
     { op: { type: 'string', enum: ['status', 'check', 'apply'] } },
@@ -273,6 +286,7 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     wallpaper_manage: viaSelf('wallpaper_manage'),
     notifications_manage: viaSelf('notifications_manage'),
     update_manage: viaSelf('update_manage'),
+    connectors_manage: viaSelf('connectors_manage'),
     theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),

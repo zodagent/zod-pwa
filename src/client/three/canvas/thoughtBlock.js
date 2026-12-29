@@ -45,7 +45,7 @@ export function thoughtTail(m, X, y, fam) {
 export function thoughtLine(m, X, c, fam) {
   if (!m?.thought) return c
   const id = `th${m.mid || m.ts}`,
-    open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.expandSections !== false // the setting opens it; a click still flips it
+    open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.expandSections === true // the setting opens it; a click still flips it
   icon(open ? 'chevD' : 'chevR', X + 8, c, 11, H_(id) ? '#d3d1cb' : '#8c8a84', 1.6)
   text('Thought', X + 24, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, 110, 22, id, () => {

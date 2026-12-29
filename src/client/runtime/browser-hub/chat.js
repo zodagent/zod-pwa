@@ -76,7 +76,7 @@ export function createChatRunner({
       .slice(-6)
       .map((l) => ({ gist: l.slice(20) }))
   const active = new Map() // runId -> AbortController
-  const pending = new Map() // confirmation id -> { resolve, runId }
+  const pending = new Map() // confirmation id -> { resolve, runId, timer }
 
   async function load(runId, prompt) {
     const text = await files.read(`chats/${runId}.md`)
@@ -132,12 +132,20 @@ export function createChatRunner({
         sessionId: runId,
       })
       .catch(() => {})
-    return new Promise((resolve) => pending.set(id, { resolve, runId }))
+    // nobody answered: it counts as a no after two minutes (the card says so), or the run would wait for ever and every message after it would queue behind it
+    return new Promise((resolve) =>
+      pending.set(id, {
+        resolve,
+        runId,
+        timer: setTimeout(() => answer(id, false), globalThis.__zodApprovalMs ?? 120000),
+      }),
+    )
   }
   function answer(id, ok, choice = '') {
     const p = pending.get(id)
     if (!p) return false
     pending.delete(id)
+    clearTimeout(p.timer)
     emit(p.runId, { kind: 'confirm_resolved', runId: p.runId, id, ok: !!ok, choice })
     notes?.op({ op: 'dismiss', id: `ask-${id}` }).catch(() => {})
     p.resolve(!!ok)
@@ -158,7 +166,11 @@ export function createChatRunner({
       args = JSON.parse(call.args || '{}') || {}
     } catch {}
     const id = call.id || rid('t')
-    const row = { id, name: call.name, status: 'running', args, startedAt: Date.now(), at: ctx.text.length }
+    const shown =
+      args.env && typeof args.env === 'object'
+        ? { ...args, env: Object.fromEntries(Object.keys(args.env).map((k) => [k, '•••'])) }
+        : args // a connector's secrets are never shown or kept
+    const row = { id, name: call.name, status: 'running', args: shown, startedAt: Date.now(), at: ctx.text.length }
     ctx.start()
     emit(runId, { kind: 'tool_start', runId, mid, run: { ...row } })
     const end = (ok, said, extra = {}) => {
@@ -170,10 +182,10 @@ export function createChatRunner({
         ...extra,
       }
       emit(runId, { kind: 'tool_end', runId, mid, rid: id, patch })
-      ctx.toolRuns.push({ id, name: call.name, status: patch.status, args, result: patch.result, at: row.at })
+      ctx.toolRuns.push({ id, name: call.name, status: patch.status, args: shown, result: patch.result, at: row.at })
       void journal(
         runId,
-        `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(args), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,
+        `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(shown), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,
       )
       return ok ? clip(said, RESULT_KEEP) : `Error: ${clip(said, RESULT_KEEP)}`
     }
@@ -184,7 +196,18 @@ export function createChatRunner({
         const [ok, words] = await zodTool(
           call.name,
           args,
-          zodHooks({ ctx, runId, mid, agent, agents, library, llmWrite, approve, emit }),
+          zodHooks({
+            ctx,
+            runId,
+            mid,
+            agent,
+            agents,
+            library,
+            llmWrite,
+            approve,
+            emit,
+            approved: !!ctx.approved?.has(id),
+          }),
         )
         return end(ok, words)
       }

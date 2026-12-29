@@ -2,7 +2,7 @@ import { paceStep, STREAM_CPS } from '../../../shared/reading-pace.js'
 import { settled } from '../../../shared/stream-md.js'
 import { AGENT_T, BLK } from './agentBlocks.js'
 import { approvalCard } from './approvalCard.js'
-import { dirty, H_, msgsOf, st } from './appState.js'
+import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
 import { rtlX } from './bidi.js'
 import { copyText, setTab, toast } from './chatActions.js'
 import { chatBlocks, dropWaiting } from './chatBlocks.js'
@@ -13,16 +13,18 @@ import { bsHas, drawMd, startEdit } from './composerAndMarkdown.js'
 import { justCopied } from './copyFeedback.js'
 import { disc, mw, rect, text, USER_INK } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
-import { fmtTime } from './markdownParser.js'
 import { actionsWidth, msgNotch } from './msgNotch.js'
 import { payloadOf } from './payloads.js'
-import { anim, COL, DS, MONO, SANS, setClip } from './renderCore.js'
+import { anim, COL, DS, SANS, setClip } from './renderCore.js'
 import { reply, send } from './sendAndReply.js'
 import { G, V } from './shared.js'
+import { shortModel, stampOf } from './stamp.js'
+import { liveLine } from './statusLive.js'
 import { thoughtLine, thoughtTail } from './thoughtBlock.js'
-import { fmtDur, manyToolsLine, toolFailed, toolPanel, toolRunning, toolSummary } from './toolPanel.js'
+import { fmtDur, manyToolsLine, toolFailed, toolPanel, toolRunning } from './toolPanel.js'
 import { replyStatus, runSummary } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
+import { toolSummary } from './toolWords.js'
 import { lastUser, mx, paraLine, reflow, wrap } from './uiControls.js'
 
 function flow(blocks, c) {
@@ -31,9 +33,8 @@ function flow(blocks, c) {
     CWc = V.TW + 20
   let bottom = c,
     g0 = null
-  const AG = AGENT_T
-  let gOrd = 0
-  let tail = 0 // room under the last message for its notch, so the last message can be scrolled fully into view
+  let gOrd = 0,
+    tail = 0 // room under the last message for its notch, so the last message can be scrolled fully into view
   let notch = null // the actions of the message that ends this group: drawn on the group's lower edge once the group is closed
   const closeG = () => {
     if (g0 !== null && !V.dry) {
@@ -42,6 +43,7 @@ function flow(blocks, c) {
       const bm = rect(X - 16, g0, V.TW + 32, gh2, '#1d1c1b', { r: 10 })
       if (bm) bm.renderOrder = gOrd - 0.5
       if (notch) msgNotch(X, g0 + gh - 2, notch.items, { near: !!st.hover?.startsWith(notch.gid), inside: true })
+      if (notch?.ts) text(stampOf(notch.ts), X + V.TW - 4, g0 + gh + 12, { size: 11.5, color: '#8c8a84', align: 'r' }) // when it was written, at the right of the foot
     }
     if (g0 !== null && notch) tail = 66 // the card's lower edge (14) and the notch that hangs from it (26), with a little air (counted in the measuring pass too)
     notch = null
@@ -53,7 +55,7 @@ function flow(blocks, c) {
       continue
     }
     if (b.when && !bsHas(b.when)) continue
-    if (AG.includes(b.t)) {
+    if (AGENT_T.includes(b.t)) {
       if (g0 === null) {
         g0 = c - 20
         gOrd = V.order
@@ -108,7 +110,7 @@ function flow(blocks, c) {
       files.forEach((f) => {
         w = Math.max(w, mw(f, 13) + 30)
       })
-      const stamp = b.waiting ? 'Waiting' : b.ts ? fmtTime(b.ts) : '',
+      const stamp = b.waiting ? 'Waiting' : stampOf(b.ts),
         notchW = actionsWidth(
           b.idx != null ? ['copy', 'pencil', 'layers'] : b.waiting ? ['copy', 'x', 'layers'] : ['copy', 'layers'],
         ),
@@ -196,21 +198,15 @@ function flow(blocks, c) {
         gid = `a:${b.idx == null ? `s${Math.round(c)}` : b.idx}:`
       G.logoMark(X + 9, c, 17)
       const nw = text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
-      text((m?.model || st.model) + (b.ts ? `  ·  ${fmtTime(b.ts)}` : ''), X + 27 + nw + 10, c, {
+      text(shortModel(m?.model || st.model), X + 27 + nw + 10, c, {
         size: 12,
         color: '#8c8a84',
       })
       if (m) replyStatus(m, X + V.TW, c) // how it stands, at the right of the header
       c += 30
       if (m?.thinking && !m.tools?.length) {
-        text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], X + 2, c, {
-          size: 16,
-          fam: MONO,
-          color: '#e8b84a',
-        })
-        text('Thinking', X + 24, c, { size: 15, color: COL.mute })
-        dirty()
-        const used = thoughtTail(m, X, c + 24, fam)
+        const lh = liveLine(m, X, c, V.TW) // the status teller: the loader, what it is doing, how long, and a chevron for the details
+        const used = lh + thoughtTail(m, X, c + 24 + lh, fam)
         bottom = c + 11 + used
         c += 46 + used
         if (m.approval) {
@@ -251,7 +247,7 @@ function flow(blocks, c) {
           // open or shut is remembered here, not on the message: the message objects are rebuilt whenever the chat is read again,
           // and a panel that was opened used to close again a few seconds later
           mine = st.stepOpen?.[skey],
-          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : st.settings.expandSections !== false, // the tools are folded by default (a click opens them); the setting opens them straight away
+          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : st.settings.expandSections === true, // the tools are folded by default (a click opens them); the setting opens them straight away
           sid = `${sgid}st`
         icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
         const nT = tl0.length || m.steps.length,
@@ -310,7 +306,7 @@ function flow(blocks, c) {
       // sums the calls; a click opens the whole list (remembered like the other opened panels).
       const many = inline && m.tools.length > 24,
         bigKey = `${sgid0}many`,
-        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : st.settings.expandSections !== false) // the summary line opens the whole list when the setting says so; a click still flips it
+        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : st.settings.expandSections === true) // the summary line opens the whole list when the setting says so; a click still flips it
       let res
       if (inline) {
         const part = full_.slice(0, shown)
@@ -336,6 +332,11 @@ function flow(blocks, c) {
       } else res = draw(full_.slice(0, shown), c)
       bottom = res.bottom
       c = res.c
+      if (m && !done && b.last && RUNNING.has(st.sel)) {
+        const lh = liveLine(m, X, c + 6, V.TW) // a reply still working says what it is doing, under what it has so far
+        bottom = c + 22 + lh
+        c += 30 + lh
+      }
       if (m && done) {
         const act = (ic) => ({
           ic: ic === 'copy' && justCopied(gid + ic) ? 'check' : ic,
@@ -363,6 +364,7 @@ function flow(blocks, c) {
           },
         })
         notch = { gid, items: ['copy', 'up', 'down', 'retry', 'layers', ...(payloadOf(m) ? ['list'] : [])].map(act) }
+        notch.ts = b.ts || m.ts
         bottom = res.bottom + 4
         c = bottom + 56 // the card carries its actions: it reaches 58px below `bottom`, then a small gap (8px) to the next message
         if (b.last && m.follow?.length) {
@@ -592,7 +594,6 @@ function skeletonRows(x, y, w, n = 6, h = 58) {
   st.dirty = true
   return n * h
 }
-
 /* The Ask bar: the main composer's look (dark, animated mark, a round send button, an aura while you type) for every place that talks to Zod. */
 
 Object.assign(G, { skeletonRows })

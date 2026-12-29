@@ -1,11 +1,13 @@
 import { updateView } from '../zodLive.js'
-import { conv, dirty, H_, projectsAll, projOfConv, RUNNING, st } from './appState.js'
+import { conv, dirty, H_, projectsAll, projOfConv, RUNNING, select, st } from './appState.js'
 import { LIVE, toast } from './chatActions.js'
 import { text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { every, MONO } from './renderCore.js'
 import { G, V } from './shared.js'
+import { recentNow } from './sidebarRecent.js'
 import { listItems, SIDE_LISTS } from './sideLists.js'
+import { drawStatus, statusNow } from './statusLive.js'
 
 /** A folder shows its 7 newest chats, then a Load more row; the sidebar shows 7 folders, then its Load more row. */
 export const CHAT_CAP = 7
@@ -144,6 +146,18 @@ export function sideLayout() {
     }
     y = iy - 34 + 52
   }
+  // the latest chats, each with its folder and an × to take it off this list
+  const recent = LIVE ? recentNow() : []
+  if (recent.length) {
+    rows.push({ k: 'grp', label: 'Recent', gi: -4, y })
+    let iy = y + 34
+    if (!st.gfold[-4])
+      recent.forEach(({ c, folder }) => {
+        rows.push({ k: 'recent', c, folder, y: iy })
+        iy += 34
+      })
+    y = iy - 34 + 52
+  }
   const projRows = () => {
     if (!LIVE) return
     const all = projectsAll()
@@ -268,6 +282,13 @@ export function drawUpdateRow(Rr) {
       error: '#e5534b',
       unknown: '#a3a19b',
     }[v.kind]
+  // anything Zod is doing (a chat being answered, a routine, the update) is told here in one line with its own loader; idle, the row says where updates stand
+  const live = statusNow(v.kind === 'busy' ? v.label : '')
+  if (live) {
+    drawStatus(live, 16, 1105, { size: 13.5, maxW: 385 + Rr, time: false, color: up ? '#ffffff' : '#c9c7c1' })
+    hit(8, 1090, 403 + Rr, 32, 'upd', () => (live.id ? select(live.id) : G.chatPanel('update'))) // a click goes to the chat that is working
+    return
+  }
   // plain words: a small square in the colour of how it stands, then what it says (gold when there is something to install)
   if (v.kind === 'busy')
     text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], 24, 1105, {

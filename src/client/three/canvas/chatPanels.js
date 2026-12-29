@@ -13,6 +13,7 @@ import { openFolderPicker } from './folderInline.js'
 import { shortModel } from './hitRegions.js'
 import { inlineField } from './inlineField.js'
 import { liveContext, liveWorkspace } from './mainLayout.js'
+import { menuIntro } from './menuAbout.js'
 import { setSchema } from './settingsSchema.js'
 import { G, V } from './shared.js'
 import { liveUpdate } from './sidebarRows.js'
@@ -36,10 +37,13 @@ function chatMenu(items, intro) {
   if (MENUS.size > 40) MENUS.delete(MENUS.keys().next().value)
   const title = items.find((i) => i.hd)?.hd
   PANELS.menu = {
-    ask: title ? title.toLowerCase().replace(/^./, (c) => c.toUpperCase()) : 'Options',
+    ask: title
+      ? title.toLowerCase().replace(/^./, (c) => c.toUpperCase())
+      : items.about
+        ? `Options for ${items.about.short}`
+        : 'Options',
     follow: [],
-    md: () =>
-      `${intro || 'Here is what you can do here. Press one and I will do it and tell you when it is done.'}\n\n\`\`\`zod-menu\n${JSON.stringify({ id })}\n\`\`\``,
+    md: () => `${intro || menuIntro(items.about)}\n\n\`\`\`zod-menu\n${JSON.stringify({ id })}\n\`\`\``,
   }
   chatPanel('menu')
 }

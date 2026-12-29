@@ -16,6 +16,8 @@ import { AN, anim, MONO, SANS, store, T } from './renderCore.js'
 import { send } from './sendAndReply.js'
 import { settingsBlock } from './settingsBlock.js'
 import { G, V } from './shared.js'
+import { drawStatus, statusFor } from './statusLive.js'
+import { sentence } from './statusWords.js'
 import { drawScrollTable } from './tableStack.js'
 import { wrapSpans } from './textOps.js'
 export function codeLine(line, x, y) {
@@ -447,7 +449,14 @@ export function drawComposer() {
       hit(cl + 8, yy, cw2 - 16, 30, id, () => takeSugg(it))
     })
   }
-  if (!st.busy) G.logoMark(cl + 26, bottom - 24, 17) // while the agent works the braille spinner takes the logo's place
+  const live = st.busy ? statusFor(st.sel) : null,
+    calm = live?.phase === 'wait' // waiting for the person's OK: nothing spins, the mark breathes slowly
+  if (calm) V.GA = ga0 * (0.55 + 0.45 * Math.sin(performance.now() / 650))
+  if (!st.busy || calm) G.logoMark(cl + 26, bottom - 24, 17) // while the agent works the braille spinner takes the logo's place
+  if (calm) {
+    V.GA = ga0 * G.clamp((sk - 0.45) * 2.2, 0, 1)
+    dirty()
+  }
   // the paperclip opens the browser's own file chooser straight away (no menu first)
   const attachMenu = () => {
     if (LIVE) pickRealFiles()
@@ -461,11 +470,14 @@ export function drawComposer() {
   if (hasT) {
     drawInputLines(wrapSp(st.input, g.maxIn), cl + 50, top + 24, foc, g.n, g.maxIn)
   } else {
-    text(composerHint(), cl + 50 + caretSlot(foc), top + 24, {
-      size: 15,
-      color: st.busy ? '#d9b25a' : '#a3a19b',
-      nofade: 1,
-    }) // (after the cursor, never under it)
+    // while Zod works the box says what it is doing, with a loader for that kind of work; waiting for your OK it is calm and amber (after the cursor, never under it)
+    if (live)
+      drawStatus({ ...live, text: sentence(live) }, cl + 50 + caretSlot(foc), top + 24, {
+        size: 15,
+        maxW: cw2 - 150,
+        color: calm ? '#e8b84a' : '#d9b25a',
+      })
+    else text(composerHint(), cl + 50 + caretSlot(foc), top + 24, { size: 15, color: '#a3a19b', nofade: 1 })
     if (foc) shapeshifter(cl + 51, top + 24, 20, '', 15)
   }
   const by = bottom - 24,
@@ -482,7 +494,7 @@ export function drawComposer() {
   const sy = bottom - 24
   V.GA = ga0
   G.spinner.position.set(cl + 26, -sy, 0)
-  G.spinner.visible = st.busy && !st.modal && !G.FULLONLY()
+  G.spinner.visible = st.busy && !calm && !st.modal && !G.FULLONLY()
 }
 
 /* =====================================================================
