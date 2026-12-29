@@ -48,6 +48,7 @@
     "check:size": "bun run buildScripts/check-size.mjs",
     "check:safety": "bun run buildScripts/check-safety.mjs",
     "check:types": "bun run buildScripts/check-types.mjs",
+    "check:boot": "bun run buildScripts/check-boot.mjs",
     "knip": "knip --include files,dependencies",
     "prepare": "husky",
     "wallpapers": "bun run buildScripts/wallpaper-library.mjs"
