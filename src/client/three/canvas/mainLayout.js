@@ -247,7 +247,7 @@ export function drawHeader() {
   }
   if (V.W >= 600 && !onPage) {
     // the arrows step through the Recent chats of the sidebar: back to the next older one, forward to the next newer one
-    const ids = recentNow().map((r) => r.c.id)
+    const ids = (LIVE ? recentNow(Number.POSITIVE_INFINITY) : []).map((r) => r.c.id) // all of them, as the sidebar lists them (it pages them with Load more)
     const older = recentStep(ids, st.sel, 'back')
     const newer = recentStep(ids, st.sel, 'fwd')
     btn('bk', 'back', x0 + 32, 20, 16, () => older && select(older), false, older ? '#a9a7a1' : '#55534e')
