@@ -1,5 +1,7 @@
 // The decision harness: the loop in which a decision model chooses each step and the chat model only writes words (and the arguments a decision model cannot
 // read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
+
+import { ARG_RULE, unsaid } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
@@ -160,14 +162,17 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function writeArgs(st, provider, messages, tool, known = {}, missing = []) {
     try {
       const name = tool.function.name
-      const note = `These arguments are already set, keep them: ${JSON.stringify(known)}.${missing.length ? ` Give the missing ones: ${missing.join(', ')}.` : ''}`
-      const ask = Object.keys(known).length ? [...messages, { role: 'system', content: note }] : messages
+      const set = Object.keys(known).length
+        ? `These arguments are already set, keep them: ${JSON.stringify(known)}.${missing.length ? ` Give the missing ones: ${missing.join(', ')}.` : ''} `
+        : ''
+      const ask = [...messages, { role: 'system', content: set + ARG_RULE }]
       const { calls } = await askChat(st, provider, ask, [tool], {
         forced: { type: 'function', function: { name } },
         label: `Writing the arguments of ${name}`,
         silent: true,
       })
-      return JSON.parse(calls.find((c) => c.name === name)?.args || '{}') || {}
+      const args = JSON.parse(calls.find((c) => c.name === name)?.args || '{}') || {}
+      return unsaid(args).length ? null : args // something the person never gave: not a call, a question
     } catch (e) {
       if (st.signal.aborted) throw e
       return null

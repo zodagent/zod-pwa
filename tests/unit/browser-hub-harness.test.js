@@ -193,8 +193,12 @@ describe('the harness in a run', () => {
         bodies.push(b)
         const text = chat ? chat(b, bodies.length) : 'ok'
         const delta =
-          typeof text === 'object' // { tool: name } : the chat model asks for a tool
-            ? { tool_calls: [{ index: 0, id: 'c1', function: { name: text.tool, arguments: '{}' } }] }
+          typeof text === 'object' // { tool: name, args? } : the chat model asks for a tool
+            ? {
+                tool_calls: [
+                  { index: 0, id: 'c1', function: { name: text.tool, arguments: JSON.stringify(text.args ?? {}) } },
+                ],
+              }
             : { content: text }
         return new Response(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`, { status: 200 })
       },
@@ -351,6 +355,18 @@ describe('the harness in a run', () => {
     expect(last.messages.some((m) => m.role === 'tool' || m.tool_calls)).toBe(false)
     expect(last.messages.some((m) => String(m.content).includes('[a tool returned]'))).toBe(true)
   })
+  for (const [what, title, asks] of [
+    ['a value never given is asked for, not invented', null, true],
+    ['a value given goes through', 'Project plan', false],
+  ])
+    test(`a tool whose arguments the chat model writes: ${what}`, async () => {
+      const go = { ...calm, next: { type: 'choice', choice: 'chat_manage', probabilities: { chat_manage: 0.9 } } }
+      const chat = (b) => (b.tool_choice ? { tool: 'chat_manage', args: { op: 'rename', id: 'x', title } } : 'ok')
+      const r = run({ decide: (_, i) => (i === 1 ? go : { ...finish, done: yes, more_to_do: no }), chat })
+      await r.start('rename this chat')
+      const said = JSON.stringify(r.bodies.at(-1).messages)
+      expect(said.includes('could not form the arguments for chat_manage')).toBe(asks)
+    })
   // a change the decision model doubts: asks the person when changes are allowed without a prompt (Ask mode, permission "allow"), never in Auto ("runs on its own")
   for (const [mode, settings, asks] of [
     ['when changes are allowed by Settings it still asks the person', { permAsk: 'allow' }, true],
