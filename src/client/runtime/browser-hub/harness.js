@@ -9,6 +9,7 @@ import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { sameRun } from './policy-state.js'
+import { steerStep } from './steer.js'
 import { readTurn } from './stream.js'
 import { thinking } from './thought-keep.js'
 
@@ -554,6 +555,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const d = plans.policy.cycle(run, step, first, looked, (t, ms) =>
       showDecision(run.st, t, true, ms, { local: true }),
     ) // the host may end the run when the model is in charge
+    if (d.op === 'wait' || d.op === 'switch') return steerStep(run, d, showDecision) // System 3 ordered it (steer.js), when modelRunsSteps is on
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op === 'call' && (await plans.policy.reuse(run, d, step, showDecision))) return {} // the small model reused the earlier result (off unless switched on)

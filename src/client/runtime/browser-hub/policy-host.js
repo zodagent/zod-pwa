@@ -21,6 +21,7 @@ import {
 } from './policy-state.js'
 import { recordFields } from './records.js'
 import { createStateStore } from './state-store.js'
+import { steerOf } from './steer.js'
 import { cycleRow } from './traces.js'
 
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
@@ -48,7 +49,7 @@ const VERSION = Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16)
 const REUSE_VERSION = Number.parseInt(REUSE_PACK.v.slice(0, 8), 16)
 
 /** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
-function takeOver(d, r, mayEnd) {
+function takeOver(d, r, mayEnd, steer = null) {
   if (d.op !== 'call' || r.margin < TAKE_OVER_MARGIN) return null
   const act = STEP_ACTIONS[r.best]
   if (mayEnd && ENDS.has(act))
@@ -58,15 +59,13 @@ function takeOver(d, r, mayEnd) {
     }
   if (act === 'defer')
     return { ctl: 2, out: { op: 'defer', why: 'the model was not sure of this step', candidates: [] } }
-  return null
+  return steer ? steer(act) : null // retry, wait, switch, escalate: only with modelRunsSteps (steer.js checks each in code)
 }
 
 /** The row the chat shows for the local network: its choice and its margin, and whether it only watched or acted. `ms` is how long it took to answer. */
 function localLine(r, took, ms) {
   const act = took
-    ? took.ctl === 1
-      ? 'took over: ended the run'
-      : 'took over: handed this step to the chat model'
+    ? (took.said ?? (took.ctl === 1 ? 'took over: ended the run' : 'took over: handed this step to the chat model'))
     : 'watching: the decision model decides'
   return `System 3: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
 }
@@ -187,7 +186,8 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
         row[`s${i}`] = v
       })
       Object.assign(row, { net: r.best, netMargin: r.margin, ver: VERSION, map: MAPPING_VERSION })
-      const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true) : null
+      const steer = getSettings().modelRunsSteps === true ? (act) => steerOf(run, act) : null
+      const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true, steer) : null
       if (charge) say?.(localLine(r, t, ms), ms) // the person sees the local model at work, in its own style
       if (!t) return d
       row.ctl = t.ctl

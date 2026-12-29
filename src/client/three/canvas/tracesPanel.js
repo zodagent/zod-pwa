@@ -51,6 +51,11 @@ export async function removeBlindModel() {
 /** The rows of the section: the switch and the two buttons. `tg` is the schema's toggle row maker. */
 export const blindRows = (tg) => [
   tg(
+    'Also let the model steer',
+    'Needs the model-in-charge switch: retry, wait, switch, escalate. Off.',
+    'modelRunsSteps',
+  ),
+  tg(
     'Run the blind controller beside the agent',
     'Off. A small model (931 weights, trained in a simulator with no teacher) watches each decision and records what it would have ordered, as numbers, in the decision notes. It never acts. Switching it on downloads it from github.com/zodagent/zod-blind-controller.',
     'blindShadow',

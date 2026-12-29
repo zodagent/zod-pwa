@@ -26,7 +26,12 @@ const TASKS = [
   { say: 'remember that I like green tea', expect: ['memory_remember'] },
   { say: 'say hello in one short sentence', expect: [] },
 ]
-const CONFIGS = { before: { runSteps: 12, decisionExtract: false }, now: {} }
+const CONFIGS = {
+  before: { runSteps: 12, decisionExtract: false },
+  now: {},
+  // Zod System 3 in charge of the step choices it can make (end, hand to the chat model, retry, wait, switch, escalate); the gate, approvals and budget stay as they are
+  system3: { modelInCharge: true, modelCanEnd: true, modelRunsSteps: true },
+}
 
 // a provider that answers every request in one fixed way, for --selftest
 const scripted = async (url) => {
@@ -90,12 +95,18 @@ async function once(task, settings) {
     .filter((e) => e.kind === 'token')
     .map((e) => e.text)
     .join('')
+  const rows = events
+    .filter((e) => e.kind === 'tool_start' && e.run.name === 'decision')
+    .map((e) => String(e.run.doing))
+  const s3 = rows.filter((t) => t.includes('System 3:'))
   const rightTools = task.expect.every((n) => ran.includes(n)) && (task.expect.length || !ran.length)
   return {
     done: !!text.trim() && !/rate limited|did not answer/.test(text),
     rightTools,
     failed,
     tools: ran.length,
+    s3seen: s3.length,
+    s3acted: s3.filter((t) => t.includes('took over')).length,
     ...m,
     tokensEst: Math.round(m.chars / 4),
     seconds: +(ms / 1000).toFixed(1),
@@ -126,6 +137,8 @@ console.table(
         completed: sum(l, 'done'),
         rightTool: sum(l, 'rightTools'),
         failedSteps: sum(l, 'failed'),
+        s3seen: sum(l, 's3seen'),
+        s3acted: sum(l, 's3acted'),
         decisionCalls: sum(l, 'decisions'),
         chatCalls: sum(l, 'chat'),
         chatArgCalls: sum(l, 'forced'),

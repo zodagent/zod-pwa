@@ -48,6 +48,12 @@ export const SETTING_KEYS = {
     about:
       'With "model in charge" on, also let the model end a run it judges finished or hopeless (off: it may only hand a step to the chat model).',
   },
+  modelRunsSteps: {
+    def: false,
+    type: 'bool',
+    about:
+      'With "model in charge" on, let the small model also order a retry of a failed looking-only step, a short wait when the provider slows down, a switch to the fallback model, and a call to a stronger model. Each is checked in code first; permissions, approvals and the budget still apply. Experimental.',
+  },
   modelCanReuse: {
     def: false,
     type: 'bool',
