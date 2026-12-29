@@ -148,6 +148,7 @@ test('through the hub: a turn leaves cycle, outcome and run notes that join into
   expect(kinds.filter((k) => k === 'cycle')).toHaveLength(2)
   expect(kinds.filter((k) => k === 'outcome')).toHaveLength(2)
   expect(kinds.filter((k) => k === 'run')).toHaveLength(1)
+  expect(kinds.filter((k) => k === 'gate')).toHaveLength(1) // the one tool call passed the gate
   for (const row of rows)
     for (const [k, v] of Object.entries(row)) expect(k === 'k' || typeof v === 'number').toBe(true)
   expect(JSON.stringify(rows)).not.toContain('hunter2')
@@ -161,6 +162,9 @@ test('through the hub: a turn leaves cycle, outcome and run notes that join into
   expect(ep.steps[1].cycle.op).toBe(1)
   expect(ep.steps[1].outcome).toMatchObject({ ran: 0, ok: -1, nxt: -1 }) // the answer ended the run
   expect(ep.run).toMatchObject({ steps: 2, calls: 1, fails: 0, budget: 0, dep: 0 })
+  expect(ep.steps[0].gates).toHaveLength(1) // Auto mode, a tool that only looks: allowed without a check
+  expect(ep.steps[0].gates[0]).toMatchObject({ risk: 0, verdict: 0, cause: 1 })
+  expect(ep.steps[1].gates).toEqual([])
 })
 
 test('with decision notes off, no outcome or run note is kept either', async () => {

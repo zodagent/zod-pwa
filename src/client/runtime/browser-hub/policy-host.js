@@ -11,7 +11,7 @@ import { createShadowTap } from '../micro/strategy/shadow.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
 import { fromOutside } from './decide.js'
-import { finish, turn } from './outcomes.js'
+import { finish, runKey, turn } from './outcomes.js'
 import {
   MAPPING_VERSION,
   noteExtras,
@@ -251,6 +251,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       return true
     },
     cycle(run, step, first, d, say) {
+      if (run.st) run.st.run = run // so a note written from inside a tool call (a gate verdict) can name its run and step
       const charge = getSettings().modelInCharge === true
       const row = traces ? cycleRow(run, step, first, d) : {}
       const out = getSettings().traces !== false || charge ? glance(run, step, d, row, charge, say) : d
@@ -272,6 +273,14 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       traces.record('cycle', row)
       settle(run, step, row, traces)
       return out
+    },
+    /** A gate verdict (gate.js), noted as numbers beside the run's other notes; nothing is kept for a chat run with no decision loop. Never throws. */
+    gated(st, row) {
+      const run = st.run
+      if (!traces || !run) return
+      try {
+        traces.record('gate', { ...runKey(run), step: run.step ?? 0, ...row })
+      } catch {}
     },
     /** The loop is over: the last decision's outcome, and how the run went. Never throws, never changes the run. */
     ended(run) {

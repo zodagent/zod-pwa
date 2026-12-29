@@ -4,11 +4,12 @@
 // and anything that changes something asks first, as Settings > You and the agent say.
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
-import { describeCall, isRoutineTool, openAiTools, permissionFor, ROUTINE_TOOLS, riskOf } from './agent-tools.js'
+import { isRoutineTool, openAiTools, ROUTINE_TOOLS } from './agent-tools.js'
 import { createAgents } from './agents.js'
 import { budgetOf } from './budget.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
-import { createDecider, ruleFlag } from './decide.js'
+import { createDecider } from './decide.js'
+import { createGate } from './gate.js'
 import { createHarness, secs } from './harness.js'
 import { createLibrary } from './library.js'
 import { finishedNote, headline } from './notifications.js'
@@ -143,52 +144,11 @@ export function createChatRunner({
     return true
   }
 
-  /** Why the decision model doubts a change ('' when it is clearly fine): used in Auto mode, where nobody else looks at it. */
-  async function doubt(st, call, args) {
-    const t0 = Date.now()
-    const g = await st.decider.gate(
-      { name: call.name, args },
-      st.gateState || { objective: '', history: [] },
-      st.signal,
-    )
-    const ms = Date.now() - t0
-    st.times.push({ kind: 'decision', ms })
-    const said = g.verdict === 'ask' ? `asks you (${g.why})` : 'fine to run without asking'
-    harness.showDecision(st, [`${call.name}: ${said}`, g.scores, secs(ms)].filter(Boolean).join(' · '), true, ms, {
-      verb: 'Checked',
-    })
-    return g.verdict === 'ask' ? g.why : ''
-  }
-
-  /**
-   * Whether a call may go ahead: '' to go on, or the reason it may not (blocked in Settings, or the person said no). A call that touches secrets or can destroy
-   * data always asks (rules, before any model). In Auto mode the decision model judges each change first and sends a doubtful one to the person.
-   */
-  async function gate(st, call, args) {
-    const [perm, warn] = await permission(st, call, args)
-    if (perm === 'deny') return warn || 'this kind of action is blocked in Settings > Chat and agent'
-    if (
-      perm === 'ask' &&
-      !(await approve(st.runId, st.mid, `Allow ${describeCall(call.name, args)}?${warn ? ` (${warn})` : ''}`))
-    )
-      return st.signal.aborted ? 'the run was stopped' : 'the person did not allow it'
-    return ''
-  }
-
-  /** [allow | ask | deny, what to warn the person about]. */
-  async function permission(st, call, args) {
-    const flagged = ruleFlag(call.name, args)
-    let risk = call.name === 'routine_list' ? 'safe' : isRoutineTool(call.name) ? 'change' : riskOf(call.name, args)
-    if (flagged && risk === 'safe') risk = 'change'
-    if (st.settings.subAgent && risk === 'change')
-      return ['deny', 'a background agent only looks: say what you would change instead']
-    const perm = permissionFor(risk, st.settings)
-    if (perm !== 'allow') return [perm, flagged]
-    if (st.settings.yolo) return ['allow', ''] // runs on its own: no rule and no second check asks (they ask in Ask mode)
-    if (flagged) return ['ask', flagged]
-    const warn = risk === 'change' && st.decider ? await doubt(st, call, args) : ''
-    return warn ? ['ask', warn] : ['allow', '']
-  }
+  const { gate } = createGate({
+    approve,
+    show: (...a) => harness.showDecision(...a),
+    note: (st, row) => plans.policy.gated(st, row),
+  })
 
   /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
   async function useTool(ctx, call) {
@@ -557,6 +517,7 @@ export function createChatRunner({
     emit(runId, { kind: 'done', runId })
   }
 
+  const plans = createPlans({ files, getSettings, models })
   const requestTurn = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
   const harness = createHarness({
     requestTurn,
@@ -565,7 +526,7 @@ export function createChatRunner({
     journalOf,
     emit,
     rid,
-    plans: createPlans({ files, getSettings, models }),
+    plans,
   })
   const { converseDecided } = harness
 

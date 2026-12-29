@@ -83,10 +83,10 @@ export function finish(run, now = Date.now()) {
   return rows
 }
 
-const KINDS = new Set(['cycle', 'outcome', 'run'])
+const KINDS = new Set(['cycle', 'outcome', 'run', 'gate'])
 
 /**
- * The rows of the notes joined into episodes, for a lab: [{ key, steps: [{ cycle, outcome }], run }], one per run, steps in order. A cycle with no outcome row (the page was closed
+ * The rows of the notes joined into episodes, for a lab: [{ key, steps: [{ cycle, outcome, gates }], run }], one per run, steps in order. A cycle with no outcome row (the page was closed
  * mid-run, or the run was stopped by the person) has `outcome: null`; a run with no `run` row has `run: null`. Rows from before outcomes existed have no run key and are skipped.
  */
 export function episodesOf(rows) {
@@ -94,9 +94,11 @@ export function episodesOf(rows) {
   for (const r of rows) {
     if (!KINDS.has(r.k) || r.rn === undefined) continue
     const key = `${r.rn}:${r.rl}:${r.rs}`
-    const e = by.get(key) || { key, cycles: [], outcomes: new Map(), run: null }
+    const e = by.get(key) || { key, cycles: [], outcomes: new Map(), gates: new Map(), run: null }
     if (r.k === 'cycle') e.cycles.push(r)
     else if (r.k === 'outcome') e.outcomes.set(r.step, r)
+    else if (r.k === 'gate')
+      e.gates.set(r.step, [...(e.gates.get(r.step) ?? []), r]) // a step may call several tools
     else e.run = r
     by.set(key, e)
   }
@@ -104,7 +106,7 @@ export function episodesOf(rows) {
     key: e.key,
     steps: e.cycles
       .sort((a, b) => a.step - b.step)
-      .map((cycle) => ({ cycle, outcome: e.outcomes.get(cycle.step) ?? null })),
+      .map((cycle) => ({ cycle, outcome: e.outcomes.get(cycle.step) ?? null, gates: e.gates.get(cycle.step) ?? [] })),
     run: e.run,
   }))
 }
