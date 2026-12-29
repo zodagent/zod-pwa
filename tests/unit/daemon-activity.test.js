@@ -116,6 +116,14 @@ describe('activity feed', () => {
     expect(feedView(r.feed.state, r.clock.t).status).toBe('ok')
   })
 
+  test('an old daemon whose 404 the hub turns into 409 is also shown as absent, not as an error', async () => {
+    const r = rig({ status: 409 })
+    await r.feed.poll()
+    expect(r.feed.state.unsupported).toBe(true)
+    expect(r.feed.state.error).toBe('')
+    expect(feedView(r.feed.state, r.clock.t).status).toBe('absent')
+  })
+
   test('an answer that fails keeps what was shown, says so, and waits 10 s', async () => {
     const r = rig()
     r.add('shell_run')

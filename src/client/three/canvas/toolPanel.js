@@ -3,7 +3,8 @@
 
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
-import { verbColor } from './decisionRow.js'
+import { sourceOf } from './decisionParse.js'
+import { LABEL, verbColor } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { MONO } from './renderCore.js'
@@ -112,6 +113,7 @@ export function toolPanel(list, X0, W0, c, idp) {
             : null
         return {
           r: { name: 'decided', durationMs: ds.reduce((t, x) => t + (Number(x.durationMs) || 0), 0) },
+          tag: [...new Set(ds.map((d) => LABEL[sourceOf(d.args || {})]).filter(Boolean))].join(' · '), // who decided, before it is opened
           tv: { verb: f.verb, subj: '', mono: false, kind: 'group' },
           open,
           bad: ds.some(toolFailed),
@@ -217,7 +219,7 @@ export function toolPanel(list, X0, W0, c, idp) {
     }
     if (dur) {
       // a small bar says how long it took next to the slowest call
-      const bw = Math.max(4, Math.round(((Number(r.durationMs) || 0) / maxMs) * 40))
+      const bw = Math.min(40, Math.max(4, Math.round(((Number(r.durationMs) || 0) / maxMs) * 40))) // never longer than its 40 px track (a row slower than the slowest call listed drew through its own time)
       text(dur, X + W - 34, cy, { size: 12, color: '#a3a19b', align: 'r' })
       rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, 40, 3, '#262625')
       rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, bw, 3, bad ? '#e5534b' : '#3fb97a', { opacity: 0.8 })

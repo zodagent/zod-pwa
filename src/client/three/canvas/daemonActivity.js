@@ -105,7 +105,9 @@ export function createFeed({ fetchImpl, now = Date.now, onChange = () => {}, onF
   /** One question and what its answer means: { changed, wait }. Throws when the daemon answers badly. */
   async function read() {
     const r = await fetchImpl(`/api/daemon/activity?since=${s.seq}&limit=100`)
-    if (r.status === 404) {
+    // an older daemon answers an unknown route with a 404 that carries no CORS headers: the browser cannot read it and the hub reports the daemon as not answering (409). The feed is
+    // only asked while the daemon is running and paired, so both mean the same: this daemon has no activity feed yet.
+    if (r.status === 404 || r.status === 409) {
       const changed = !s.unsupported || !!s.error
       s.unsupported = true
       s.error = ''
