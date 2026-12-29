@@ -8,6 +8,7 @@ import { disc, mw, rect, text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
+import { drawPlanSticky } from './planCard.js'
 import { AN, anim, every, setClip, withFx } from './renderCore.js'
 import { daemonBadge } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
@@ -101,6 +102,7 @@ export function drawMain() {
     setClip(CT, V.VB, 14)
     drawChat(CT + 29 - st.chatSc)
     setClip(0, V.H)
+    drawPlanSticky(CT) // the plan of the reply being worked on, pinned at the top of the chat
     // no message navigator on a phone (the same V.W < 700 the layout calls phone): the chat needs the width
     const navOn = V.W >= 700 && st.navItems.length >= 2 && st.chatMax > 40,
       showNav = navOn && st.gut > 0

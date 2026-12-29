@@ -455,8 +455,8 @@ export function createChatRunner({
     model,
     ...(st.toolRuns.length ? { toolRuns: st.toolRuns } : {}),
     ...(st.thought ? { thought: st.thought } : {}),
+    ...(st.planList ? { plan: st.planList } : {}), // the checklist of the reply stays with it
   })
-
   /** Ask, stream the answer, run the tools it asks for, and go round again until it answers in words (at most MAX_STEPS times). Returns the tools still on offer. */
   async function converse(st, provider, messages, tools, why = NO_DECIDER, budget = budgetOf(st.settings), from = 0) {
     let offer = tools

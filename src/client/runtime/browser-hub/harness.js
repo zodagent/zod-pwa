@@ -1,6 +1,7 @@
 // The decision harness: the loop in which a decision model chooses each step and the chat model only writes words (and the arguments a decision model cannot
 // read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
 
+import { planNote, publishNodes } from '../../../shared/plan-list.js'
 import { ARG_RULE, unsaid } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
@@ -450,6 +451,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
         nodes,
         (node) => runPart(st, provider, messages, tools, decider, ctx, nodes, node, nodes.indexOf(node)),
         {
+          onChange: (ns) => publishNodes(emit, st, ns),
           apart: async (wave) => {
             const chosen = await together(decider, wave, st.signal)
             showDecision(
@@ -538,6 +540,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       mode: run.mode,
       recalled: run.recalled,
       canPlan,
+      checklist: planNote(st.planList),
     }
     const replayed = await plans.policy.replay?.(run, step) // System 3 replays a habit's next call: no decision-model request, no arguments to write (levers.js)
     if (replayed) return callStep(run, replayed, step)

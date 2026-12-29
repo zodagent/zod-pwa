@@ -54,10 +54,11 @@ export const boardOf = (nodes, except) =>
  * call runs the retries and the parts a recovery round added. Returns the nodes.
  * @param {any[]} nodes
  * @param {(node: any, i: number) => Promise<{ ok: boolean, text: string }>} run
- * @param {{ limit?: number, apart?: (wave: any[]) => Promise<any[]>, onCycle?: (node: any) => void }} [options]
+ * @param {{ limit?: number, apart?: (wave: any[]) => Promise<any[]>, onCycle?: (node: any) => void, onChange?: (nodes: any[]) => void }} [options]
  */
-export async function schedule(nodes, run, { limit = LIMITS.together, apart, onCycle } = {}) {
+export async function schedule(nodes, run, { limit = LIMITS.together, apart, onCycle, onChange } = {}) {
   for (const n of nodes) n.state ||= 'pending'
+  onChange?.(nodes) // the window shows the parts as a checklist: told at the start, and whenever a part starts or ends
   const finished = (n) => n.state === 'done' || n.state === 'failed' || n.state === 'skipped'
   while (nodes.some((n) => n.state === 'pending')) {
     let ready = nodes.filter((n) => n.state === 'pending' && n.after.every((j) => finished(nodes[j])))
@@ -71,6 +72,7 @@ export async function schedule(nodes, run, { limit = LIMITS.together, apart, onC
       wave = chosen.length ? chosen : wave.slice(0, 1)
     }
     for (const n of wave) n.state = n.after.some((j) => nodes[j].state !== 'done') ? 'skipped' : 'running'
+    onChange?.(nodes)
     await Promise.all(
       wave
         .filter((n) => n.state === 'running')
@@ -78,6 +80,7 @@ export async function schedule(nodes, run, { limit = LIMITS.together, apart, onC
           n.attempts = (n.attempts || 0) + 1
           n.result = await run(n, nodes.indexOf(n))
           n.state = n.result.ok ? 'done' : 'failed'
+          onChange?.(nodes)
         }),
     )
     for (const n of wave)

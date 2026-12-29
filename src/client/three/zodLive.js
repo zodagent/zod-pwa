@@ -117,6 +117,11 @@ const HANDLERS = {
     m.thinking = false
     return true
   },
+  plan(_l, _v, e, _m, m) {
+    if (!m || !e.plan?.steps) return false
+    m.plan = e.plan // the checklist of the reply: the window pins it while the reply works
+    return true
+  },
   tool_start: (_l, _v, e, _m, m) => (m ? onTool(m, e) : false),
   decision: (_l, _v, e, _m, m) => (m ? onTool(m, { ...e, kind: 'tool_start' }) : false), // a decision of the decision model is a row among the steps
   tool_end: (_l, _v, e, _m, m) => (m ? onTool(m, e) : false),

@@ -29,6 +29,7 @@ const fromStored = (m, at, model) => {
     tools: tools.map((x) => ({ ...x })),
   }
   if (m.error) msg.error = friendlyError(m.error.message || m.error)
+  if (Array.isArray(m.plan?.steps)) msg.plan = m.plan // the checklist the reply kept
   return msg
 }
 

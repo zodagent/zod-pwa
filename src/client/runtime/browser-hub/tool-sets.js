@@ -21,6 +21,7 @@ export const SUB_BLOCKED = new Set([
   'notifications_manage',
   'update_manage',
   'connectors_manage',
+  'plan_update',
   'memory_remember',
   'memory_forget',
 ])

@@ -394,6 +394,7 @@ export function createDecider(cfg) {
           last: state.last,
           mode: state.mode,
           ...(state.screen ? { screen: clip(state.screen, 1500) } : {}), // the cards the person sees in the chat, with what each lists
+          ...(state.checklist ? { plan: clip(state.checklist, 700) } : {}), // the steps the agent set itself: it follows them
         }),
         questions: questionsFor(offered, {
           screen: !!state.screen,

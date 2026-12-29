@@ -27,6 +27,7 @@ const SAFE = new Set([
   'agent_list',
   'agent_result',
   'chats_search',
+  'plan_update', // a list the person watches: it changes nothing else
 ])
 
 /** The operations of Zod's own tools that only look: the one used when none is given, and the ones that change nothing. */

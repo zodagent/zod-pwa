@@ -204,6 +204,7 @@ function flow(blocks, c) {
       })
       if (m) replyStatus(m, X + V.TW, c) // how it stands, at the right of the header
       c += 30
+      if (m?.plan) c = G.planInline(m, X, c) // the checklist of the reply (pinned over the chat while it works: planCard.js)
       if (m?.thinking && !m.tools?.length) {
         const lh = liveLine(m, X, c, V.TW) // the status teller: the loader, what it is doing, how long, and a chevron for the details
         const used = lh + thoughtTail(m, X, c + 24 + lh, fam)
@@ -595,5 +596,4 @@ function skeletonRows(x, y, w, n = 6, h = 58) {
   return n * h
 }
 /* The Ask bar: the main composer's look (dark, animated mark, a round send button, an aura while you type) for every place that talks to Zod. */
-
 Object.assign(G, { skeletonRows })

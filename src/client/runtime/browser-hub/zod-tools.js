@@ -13,6 +13,7 @@ const fn = (name, description, properties, required = []) => ({
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
 })
 
+import { planTool } from '../../../shared/plan-list.js'
 import { SETTING_KEYS } from '../../../shared/settings-keys.js'
 import { searchTools } from './decide.js'
 import { STATUS_PARTS } from './status.js'
@@ -106,6 +107,17 @@ export const ZOD_TOOLS = [
       command: { type: 'string', description: 'For a new one: the command that starts the server, such as npx.' },
       args: { type: 'string', description: 'For a new one: its arguments, space separated.' },
       env: { type: 'object', description: 'For a new one: environment values it needs (secrets).' },
+    },
+    ['op'],
+  ),
+  fn(
+    'plan_update',
+    'The checklist of this job, shown to the person while you work and kept in the reply: op set (steps: the whole list, one short sentence each; the first becomes the one in progress), done (step: its number from 1; the next one starts), add (text) or skip (step). Use it for any job of three or more steps: set it first, mark each step done before the next, and keep it true.',
+    {
+      op: { type: 'string', enum: ['set', 'done', 'add', 'skip'] },
+      steps: { type: 'string', description: 'For set: the steps, one per line.' },
+      step: { type: 'number', description: 'For done and skip: the number of the step, from 1.' },
+      text: { type: 'string', description: 'For add: the new step.' },
     },
     ['op'],
   ),
@@ -287,6 +299,7 @@ export function createZodTools({ files, status = async (_part) => ({}) }) {
     notifications_manage: viaSelf('notifications_manage'),
     update_manage: viaSelf('update_manage'),
     connectors_manage: viaSelf('connectors_manage'),
+    plan_update: async (a, ctx) => planTool(a, ctx),
     theme_make: makeTheme,
     llm_write: need('writing', 'write'),
     agent_spawn: need('background agents', 'spawn'),

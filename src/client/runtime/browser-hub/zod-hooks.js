@@ -6,6 +6,7 @@ export function zodHooks({ ctx, runId, mid, agent, agents, library, llmWrite, ap
     self: agent?.self?.(),
     chatId: runId,
     confirm: (text) => (approved ? Promise.resolve(true) : approve(runId, mid, text)), // the person already said yes to this call in the gate: one question, not two
+    plan: (plan) => emit(runId, { kind: 'plan', runId, mid, plan }), // the checklist of the reply, for the window
     ui: (action, params) => emit(runId, { kind: 'ui_command', runId, action, params }),
     write: ({ style }) => llmWrite(ctx, style),
     spawn: ({ task }) => agents.spawn({ task }, ctx.settings),
