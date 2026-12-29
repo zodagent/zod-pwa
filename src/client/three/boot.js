@@ -8,6 +8,7 @@ import { maybeInstallBrowserHub } from '../runtime/browser-hub/install.js'
 import { initChatClient } from '../runtime/chat-client.js'
 import { installHubFetch } from '../runtime/hub.js'
 import { installRemoteLogger } from '../runtime/remote-logger.js'
+import { startSplashGate } from './splashGate.js'
 
 // An installable app: a page served over http(s) (the desktop window is views:// and has no service worker) registers the worker that lets it
 // open its shell with no server. A failed registration changes nothing.
@@ -16,6 +17,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
 
 // no Zod server to talk to (GitHub Pages, a plain static server): the page answers its own requests from the browser
 await maybeInstallBrowserHub()
+startSplashGate() // the splash looks for the daemon and does the setup itself while something is missing; with all in place it does nothing
 installRemoteLogger()
 installHubFetch()
 await initApiClient()

@@ -5,7 +5,6 @@ import { dirty } from './appState.js'
 import { toast } from './chatActions.js'
 import { openDownload } from './daemonNeeded.js'
 import { setupSteps } from './daemonSetup.js'
-import { G } from './shared.js'
 
 // What the daemon is doing now, asked of the hub every few seconds while this section is open: { running, paired, version, port, paused, extension }.
 const D = { v: null, t: 0 }
@@ -18,17 +17,7 @@ async function load(force, every = 4000) {
   } catch {
     D.v = { running: false, paired: false, unreachable: true }
   }
-  firstRun()
   dirty()
-}
-
-/** The first time this browser sees no daemon, open the setup card by itself, once: nothing else works without it. */
-function firstRun() {
-  try {
-    if (D.v?.running || localStorage.getItem('zod:setupShown')) return
-    localStorage.setItem('zod:setupShown', '1')
-    G.chatPanel?.('daemon')
-  } catch {}
 }
 
 async function ask(method, action) {

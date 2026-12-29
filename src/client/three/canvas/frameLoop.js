@@ -24,6 +24,7 @@ function splashStep(now) {
       !want || !!st.vid || !!wall.err || (wall.url === want && !wall.loading && !wall.setting && wall.mix >= 1),
     ready = wallDone && !window.__zwait
   if (ready && !FS.ready) FS.ready = now
+  if (window.__zgate) return // the splash is doing the setup (splashGate.js): it stays until the daemon is found and connected, or the person skips
   if (!(FS.ready && now - FS.ready >= SPLASH_HOLD) && performance.now() < SPLASH_MAX) return
   FS.out = 1
   const bz = document.getElementById('zboot')

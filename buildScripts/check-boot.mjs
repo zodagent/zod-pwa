@@ -106,12 +106,29 @@ const sid = a.sessionId
 await send('Runtime.enable', {}, sid)
 await send('Log.enable', {}, sid)
 await send('Page.enable', {}, sid)
-await send('Page.navigate', { url: `http://127.0.0.1:${server.port}/` }, sid)
-
+const BASE = `http://127.0.0.1:${server.port}/`
 const evalJs = async (expression) => {
   const r = await send('Runtime.evaluate', { expression, returnByValue: true }, sid)
   return r.result?.result?.value
 }
+
+// 1. Without a paired daemon the splash does the setup itself: it must show its panel and hold the page, not throw or clear. (A daemon running on this
+// computer counts as "not paired" here: the headless profile has no pairing.)
+await send('Page.navigate', { url: BASE }, sid)
+let panel = false
+for (let i = 0; i < 25 && !panel; i++) {
+  await Bun.sleep(1000)
+  panel = !!(await evalJs(`!!document.getElementById('zsetup') && window.__zgate === 1`))
+}
+if (!panel) {
+  const seen = await evalJs(
+    `JSON.stringify({splash: !!document.getElementById('zboot'), hub: !!window.__zodBrowserHub, gate: window.__zgate})`,
+  )
+  done(1, `boot check FAILED: with no paired daemon the splash showed no setup panel (${seen})`)
+}
+
+// 2. Then the real boot, with the gate off.
+await send('Page.navigate', { url: `${BASE}?gate=off` }, sid)
 const drain = () => {
   for (const ev of events.splice(0)) {
     const p = ev.params || {}
