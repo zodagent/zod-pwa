@@ -280,3 +280,4 @@ function usage(_b, X, c, width) {
 }
 
 Object.assign(G.viewBlocks, { 'zod-usage': usage })
+G.usageGather = gather // chatUiNotes.js tells the model these numbers

@@ -5,7 +5,6 @@
 import { contextParts, updateView } from '../zodLive.js'
 import { conv, msgsOf, st } from './appState.js'
 import { actSteps } from './chatSay.js'
-import { gather } from './chatUsage.js'
 import { folderLabel } from './composerPicks.js'
 import { CX } from './mainLayout.js'
 import { setSchema } from './settingsSchema.js'
@@ -73,7 +72,9 @@ const dayName = (k) => {
 
 /** The Usage card's numbers: totals, the busiest days, each weekday and the chats that took most. */
 function usageData() {
-  const { chats, perDay, perWeekday, perChat, all, sent } = gather()
+  const g = G.usageGather?.() // chatUsage.js sets it: importing that file here would load it before the app's view table exists
+  if (!g) return ''
+  const { chats, perDay, perWeekday, perChat, all, sent } = g
   const days = [...perDay.entries()].sort((a, b) => b[1].n - a[1].n)
   const top = [...chats].sort((a, b) => (perChat.get(b.id) || 0) - (perChat.get(a.id) || 0))
   return `${all} messages (${sent} written by the person) on ${perDay.size} days in ${chats.length} chats. Busiest days: ${list(days, ([k, d]) => `${dayName(k)} = ${d.n}`, 5)}. By weekday: ${WEEKDAY.map((n, i) => `${n} ${perWeekday[i]}`).join(', ')}. Most active chats: ${list(top, (c) => `${c.title} (${perChat.get(c.id) || 0})`, 5)}`
