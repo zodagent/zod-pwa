@@ -27,8 +27,9 @@ export function connectWorker({ url, init, onSecret, onApplyUpdate, onNotify, ti
       worker,
       sockets,
       handle: (method, path, search, body) => call({ t: 'req', method, path, search, body }),
-      link: { pair: (code, daemon) => call({ t: 'pair', code, daemon }) },
+      link: { pair: (code, daemon, remote) => call({ t: 'pair', code, daemon, remote }) },
       visible: (visible) => worker.postMessage({ t: 'visible', visible }),
+      daemonEvent: (name, data) => worker.postMessage({ t: 'daemon', name, data }),
       stop: () => {
         worker.postMessage({ t: 'stop' })
         worker.terminate()

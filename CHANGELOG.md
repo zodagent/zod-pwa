@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The page is only the daemon's front end and keeps nothing. On first meeting, what this browser already holds (chats, settings, memory, routines, model keys) is sent to the daemon, checked file by file by hash, and only then removed from the browser; after that the daemon is the one copy, the page works from memory filled from it, and changes made elsewhere arrive live
+- The splash is the setup, in the website's design: install the daemon (the line for your system), log in, set a password if there is none, add the extension. It ticks each step by itself, and comes back over the app if the daemon goes away
+- A daemon on another computer: address and password on the splash (https only)
+- What MCP clients (Claude Code, Cursor, any) do through the daemon is kept and shown as a chat; the daemon spares them tokens (compact answers, an unchanged file not sent again, repeated web requests replayed), counted in bytes
+- Daemon side (zod-daemon): password (PBKDF2), one revocable token per paired browser instead of the admin token, limits on guessing, `zod-daemon password|pairings|sessions`
+
 ## [3.3.17] — 2026-12-22
 
 - The decisions Zod's decision model makes now show in the chat as steps ("Decided: use zod_setting · 92%"), with the reason and the time when you open one

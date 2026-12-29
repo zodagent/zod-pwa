@@ -12,7 +12,8 @@ export function runState({ LIVE, LIVE_OPEN, liveNext, liveHydrate }) {
     const r = await LIVE.state().catch(() => null)
     if (!r?.data) return
     const { convs, msgs } = chatsFromState(r.data, st.settings.llmModel || '')
-    for (const id of Object.keys(msgs)) if (!(id in st.msgs)) st.msgs[id] = msgs[id]
+    // an MCP session is the daemon's record, read-only: what it holds now replaces what was shown (a chat being answered is never replaced)
+    for (const id of Object.keys(msgs)) if (!(id in st.msgs) || id.startsWith('mcp-')) st.msgs[id] = msgs[id]
     const local = G.localChats(convs) // the window's own chats (a new one nothing was sent to yet, a panel's) are not the server's to drop
     V.convs.length = 0
     V.convs.push(...convs)

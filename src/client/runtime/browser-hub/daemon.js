@@ -4,12 +4,38 @@
 
 const PORTS = [8780, 8781, 8782, 8783, 8784, 8785, 8786, 8787, 8788, 8789]
 const base = (port) => `http://127.0.0.1:${port}`
+/** Where a connection points: a daemon on another computer (url) or on this one (port). */
+export const baseOf = (c) => (c?.url ? c.url : base(c?.port))
+
+/**
+ * An address typed for a daemon on another computer, as { ok, url } (origin only) or { ok: false, error }. It must be https: the page is served over https and a browser
+ * will not let it call a plain http address on a network. A loopback address (a tunnel to this computer) may be http.
+ */
+export function remoteAddress(text) {
+  let u
+  try {
+    u = new URL(/^[a-z]+:\/\//i.test(String(text).trim()) ? String(text).trim() : `https://${String(text).trim()}`)
+  } catch {
+    return {
+      ok: false,
+      error: 'That is not an address. Write it like https://my-computer.example.com or https://100.64.0.5:8780',
+    }
+  }
+  const loop = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(u.hostname)
+  if (u.protocol !== 'https:' && !(loop && u.protocol === 'http:'))
+    return {
+      ok: false,
+      error:
+        'A daemon on another computer must be reached over https (put a reverse proxy or a tunnel in front of it): a browser blocks the page from calling plain http.',
+    }
+  return { ok: true, url: u.origin }
+}
 
 export function createDaemonLink({ store, fetchImpl = (url, init = undefined) => fetch(url, init), ports = PORTS }) {
   const read = () => {
     try {
       const c = JSON.parse(store.get('daemon') || 'null')
-      return c?.port && c?.token ? c : null
+      return (c?.port || c?.url) && c?.token ? c : null
     } catch {
       return null
     }
@@ -19,7 +45,9 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
 
   async function hello(port) {
     try {
-      const r = await fetchImpl(`${base(port)}/api/browser/hello`, { signal: AbortSignal.timeout(1500) })
+      const r = await fetchImpl(`${typeof port === 'string' ? port : base(port)}/api/browser/hello`, {
+        signal: AbortSignal.timeout(typeof port === 'string' ? 6000 : 1500),
+      })
       const j = await r.json()
       return j?.daemon ? j : null
     } catch {
@@ -46,46 +74,69 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     store.set('daemon', '')
   }
 
-  async function pair(code, portHint) {
-    const found = await discover(Number(portHint) || undefined)
-    if (!found)
-      return {
-        ok: false,
-        error:
-          'No daemon answers on this computer. Install it from the download page, or start it with: zod-daemon start',
-      }
+  /** Pairs with the daemon on this computer (code or password; portHint says which port) or, with remote { url, password }, on another computer. */
+  async function pair(code, portHint, remote = undefined) {
+    let target
+    if (remote?.url) {
+      const a = remoteAddress(remote.url)
+      if (!a.ok) return { ok: false, error: a.error }
+      if (!(await hello(a.url)))
+        return {
+          ok: false,
+          error: `No Zod daemon answers at ${a.url}. Is it running there, and does the address reach it?`,
+        }
+      target = { url: a.url, base: a.url }
+    } else {
+      const found = await discover(Number(portHint) || undefined)
+      if (!found)
+        return {
+          ok: false,
+          error:
+            'No daemon answers on this computer. Install it from the download page, or start it with: zod-daemon start',
+        }
+      target = { port: found.port, base: base(found.port) }
+    }
     let j
     try {
-      const r = await fetchImpl(`${base(found.port)}/api/pair`, {
+      const r = await fetchImpl(`${target.base}/api/pair`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: String(code || '').trim() }),
+        body: JSON.stringify({
+          code: String(code || remote?.password || '').trim(),
+          ...(remote?.password ? { password: remote.password } : {}),
+        }),
       })
       j = await r.json()
     } catch {
       return { ok: false, error: 'The daemon did not answer the pairing.' }
     }
     if (!j?.ok || !j.token)
-      return { ok: false, error: j?.error || 'That code did not work: run zod-daemon pair for a new one.' }
-    conn = { port: found.port, token: j.token }
+      return { ok: false, error: j?.error || 'That code or password did not work: run zod-daemon pair for a new code.' }
+    conn = target.url ? { url: target.url, token: j.token } : { port: target.port, token: j.token }
     store.set('daemon', JSON.stringify(conn))
     toolCache = null
-    return { ok: true, port: found.port }
+    return { ok: true, port: target.port, url: target.url }
   }
 
   async function api(method, path, body, withStatus = false) {
     if (!conn) throw new Error('not paired with the daemon')
-    const send = (port) =>
-      fetchImpl(`${base(port)}${path}`, {
+    const send = () =>
+      fetchImpl(`${baseOf(conn)}${path}`, {
         method,
         headers: { authorization: `Bearer ${conn.token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       })
-    const gone = () => new Error('the daemon is not answering (is it running? zod-daemon start)')
+    const gone = () =>
+      new Error(
+        conn?.url
+          ? `the daemon at ${conn.url} is not answering`
+          : 'the daemon is not answering (is it running? zod-daemon start)',
+      )
     let r
     try {
-      r = await send(conn.port)
+      r = await send()
     } catch {
+      if (conn.url) throw gone() // a daemon on another computer has no other port to look on
       // Nothing answers on the port this browser remembers: the daemon may have started on another one (a restart, another copy holding the port).
       // Look for it, keep the port it is on, and ask once more. A daemon with another token still says 401 below, and the person pairs again.
       const found = await discover(null)
@@ -94,7 +145,7 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
       store.set('daemon', JSON.stringify(conn))
       toolCache = null
       try {
-        r = await send(conn.port)
+        r = await send()
       } catch {
         throw gone()
       }
@@ -117,6 +168,7 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
   return {
     paired: () => !!conn,
     port: () => conn?.port || 0,
+    remote: () => conn?.url || '',
     discover,
     pair,
     unlink: forget,
@@ -127,14 +179,25 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     api,
     /** What this browser knows about the daemon: { running, paired, ... } (never throws). */
     async status() {
-      const found = await discover()
-      if (!found) return { running: false, paired: !!conn }
-      if (!conn) return { running: true, paired: false, version: found.hello.version, port: found.port }
+      // paired with a daemon on another computer: that is the one to ask, never this computer's ports
+      const found = conn?.url ? ((h) => (h ? { port: 0, hello: h } : null))(await hello(conn.url)) : await discover()
+      const remote = conn?.url || ''
+      if (!found) return { running: false, paired: !!conn, remote }
+      const who = {
+        remote,
+        version: found.hello.version,
+        port: found.port,
+        apiLevel: found.hello.apiLevel,
+        password: found.hello.password,
+        os: found.hello.os,
+        arch: found.hello.arch,
+      }
+      if (!conn) return { running: true, paired: false, ...who }
       try {
         const s = await api('GET', '/api/daemon/status')
-        return { ...s, running: true, paired: true }
+        return { ...s, running: true, paired: true, remote }
       } catch {
-        return { running: true, paired: !!conn, version: found.hello.version, port: found.port }
+        return { running: true, paired: !!conn, ...who }
       }
     },
     /** The daemon's tools as the MCP list ([{ name, description, inputSchema }]), kept for a minute. */

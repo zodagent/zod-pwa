@@ -8,6 +8,7 @@ import { createChats } from './chats.js'
 import { windowFor } from './compress.js'
 import { createConnectors } from './connectors.js'
 import { createDaemonLink } from './daemon.js'
+import { createSessionChats, sessionIdOf } from './daemon-sessions.js'
 import { createFolders } from './folders.js'
 import { createI18n } from './i18n.js'
 import { createLibrary as createSkills } from './library.js'
@@ -29,11 +30,18 @@ const NOT_HERE = {
     'This needs the Zod daemon on your computer. Install it from https://www.zodagent.com/resources/download, then pair it in Settings.',
 }
 const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
+// what a page may ask of the daemon besides pairing: calls with no body, and calls whose body is picked field by field (nothing else is passed on)
+const DAEMON_PLAIN = new Set(['pause', 'resume', 'restart', 'quit', 'extension/install', 'sessions/clear'])
+const DAEMON_WITH_BODY = {
+  'sessions/remove': (b) => ({ id: String(b?.id || '') }),
+  password: (b) => ({ password: String(b?.password || ''), current: String(b?.current || '') }),
+}
 
 export function createBrowserHub({
   files = createFileStore(memoryAdapter()),
   secrets = /** @type {any} */ ({}),
   fetchImpl = (url, init = undefined) => fetch(url, init),
+  syncStatus = () => null, // how the daemon-backed storage stands (daemon-backed.js)
   version = '0.0.0',
   build = '',
   origin = '',
@@ -83,6 +91,7 @@ export function createBrowserHub({
   let settingsCache = {}
   const refresh = async () => (settingsCache = await readSettings())
   const link = createDaemonLink({ store: secretStore, fetchImpl })
+  const sessionChats = createSessionChats({ link })
   const routines = createRoutines({ files, link })
   /** The chat changes a setting (zod_set): kept in the settings file, and the open page is told so it takes it in. */
   const setSettings = async (patch) => {
@@ -224,10 +233,10 @@ export function createBrowserHub({
 
   const daemonStatus = async () => {
     const st = await link.status()
-    return json({ ok: true, installed: st.running || st.paired, ...st })
+    return json({ ok: true, installed: st.running || st.paired, ...st, sync: syncStatus() })
   }
   const daemonPair = async (body) => {
-    const r = await link.pair(body.code, body.port)
+    const r = await link.pair(body.code, body.port, body.url ? { url: body.url, password: body.password } : undefined)
     if (r.ok) void routines.pullRuns()
     return json(r, r.ok ? 200 : 400)
   }
@@ -244,9 +253,9 @@ export function createBrowserHub({
       },
       409,
     )
-  const daemonControl = async (sub) => {
+  const daemonControl = async (sub, body = undefined) => {
     try {
-      return json(await link.api('POST', `/api/daemon/${sub}`))
+      return json(await link.api('POST', `/api/daemon/${sub}`, body))
     } catch (e) {
       return json({ ok: false, error: e.message }, 409)
     }
@@ -271,7 +280,8 @@ export function createBrowserHub({
     if (sub === 'pair') return daemonPair(body)
     if (sub === 'unlink') return daemonUnlink()
     if (sub === 'start') return daemonStart()
-    return ['pause', 'resume', 'restart', 'quit'].includes(sub) ? daemonControl(sub) : null
+    if (sub in DAEMON_WITH_BODY) return daemonControl(sub, DAEMON_WITH_BODY[sub](body))
+    return DAEMON_PLAIN.has(sub) ? daemonControl(sub) : null
   }
 
   /** One request: returns { status, json } or { status, text }. */
@@ -290,11 +300,17 @@ export function createBrowserHub({
     // the one files API
     if (pathname.startsWith('/api/files/') || path === '/api/files') {
       const rel = pathname.slice('/api/files'.length).split('/').filter(Boolean).map(decodeURIComponent).join('/')
-      if (method === 'GET' && pathname.endsWith('/')) return json({ ok: true, entries: await files.list(rel) })
+      const mcpId = sessionIdOf(rel) // what an MCP client did through the daemon: a read-only chat, read from the daemon (daemon-sessions.js)
+      if (method === 'GET' && pathname.endsWith('/')) {
+        const entries = await files.list(rel)
+        return json({ ok: true, entries: rel === 'chats' ? [...entries, ...(await sessionChats.entries())] : entries })
+      }
       if (method === 'GET') {
-        const t = await files.read(rel)
+        const t = mcpId ? await sessionChats.read(mcpId) : await files.read(rel)
         return t === null ? { status: 404, text: '' } : { status: 200, text: t }
       }
+      if (mcpId && method === 'DELETE') return json(await sessionChats.remove(mcpId))
+      if (mcpId) return json({ ok: true }) // a session is the daemon's record: the window cannot write it
       if (method === 'PUT') {
         await files.write(rel, bodyText)
         if (rel === 'workspace/settings.json') await refresh()
@@ -378,6 +394,8 @@ export function createBrowserHub({
         }
         return json({ ok: true })
       case '/flow/zod/chats':
+        if (method === 'POST' && body?.op === 'delete' && sessionIdOf(`chats/${body.id}.md`))
+          return json(await sessionChats.remove(String(body.id)))
         return json(method === 'POST' ? await chats.op(body) : { ok: true, chats: await chats.list() })
       case '/flow/zod/ui':
         if (method === 'POST') windowState = body || {}

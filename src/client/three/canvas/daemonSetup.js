@@ -2,6 +2,41 @@
 
 const RELEASES = 'https://github.com/zodagent/zod-daemon/releases/latest/download'
 
+/**
+ * What this page can tell about the machine and the browser it runs in, so the setup says the right thing for it:
+ * { os: 'windows' | 'mac' | 'linux' | 'android' | 'ios' | 'other', osName, mobile, chromium, browser }.
+ * `chromium` is whether the Zod browser extension can be loaded here (Chrome, Edge, Brave, Opera, Vivaldi, Arc...).
+ */
+export function detectEnv(
+  nav = typeof navigator === 'undefined' ? /** @type {any} */ ({}) : /** @type {any} */ (navigator),
+) {
+  const ua = String(nav.userAgent || '')
+  const plat = String(nav.userAgentData?.platform || nav.platform || '')
+  let os = 'other'
+  if (/android/i.test(ua)) os = 'android'
+  else if (/iphone|ipad|ipod/i.test(ua)) os = 'ios'
+  else if (/win/i.test(plat) && !/darwin/i.test(plat)) os = 'windows'
+  else if (/mac/i.test(plat)) os = 'mac'
+  else if (/linux|x11|cros/i.test(`${plat} ${ua}`)) os = 'linux'
+  const mobile = os === 'android' || os === 'ios' || nav.userAgentData?.mobile === true
+  const brands = (nav.userAgentData?.brands || []).map((b) => String(b.brand))
+  let browser = 'other'
+  if (/firefox\//i.test(ua)) browser = 'Firefox'
+  else if (/edg\//i.test(ua)) browser = 'Edge'
+  else if (/opr\//i.test(ua)) browser = 'Opera'
+  else if (/chrome\/|crios\/|chromium/i.test(ua) || brands.includes('Chromium')) browser = 'Chrome'
+  else if (/safari\//i.test(ua)) browser = 'Safari'
+  const chromium =
+    !mobile && (browser === 'Chrome' || browser === 'Edge' || browser === 'Opera' || brands.includes('Chromium'))
+  const osName =
+    { windows: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', ios: 'iOS' }[os] || 'this computer'
+  return { os, osName, mobile, chromium, browser }
+}
+
+/** The operating system as the daemon names it (Go's GOOS) in words. */
+export const OS_WORDS = { windows: 'Windows', darwin: 'macOS', linux: 'Linux' }
+export const ARCH_WORDS = { amd64: 'x86-64', arm64: 'ARM64' }
+
 /** The one line that installs the daemon on this computer: PowerShell on Windows, a shell line elsewhere. */
 export function installCommand(
   platform = typeof navigator === 'undefined'
@@ -47,9 +82,12 @@ export function setupSteps(j, command = installCommand()) {
       done: false,
       optional: true,
       detail: 'The install registers it with Claude Code when it is there. Anywhere else, add this as a stdio server.',
-      cmd: 'claude mcp add --scope user zod-browser -- zod-daemon mcp',
+      cmd: MCP_ADD,
     },
   ]
   const first = steps.findIndex((s) => !s.done && !s.optional)
   return steps.map((s, i) => ({ ...s, current: i === first }))
 }
+
+/** The line that registers the daemon with an MCP client that is not Claude Code (a stdio server named by its command). */
+export const MCP_ADD = 'claude mcp add --scope user zod-browser -- zod-daemon mcp'

@@ -1,5 +1,7 @@
 // The page side of the browser hub: plain fetch('/api/...') and the chat WebSocket are answered from the hub. The hub runs in a worker (worker.js: a hidden tab
 // does not slow it) and, where a worker cannot start, in the page itself.
+
+import { createDaemonBacked } from './daemon-backed.js'
 import { createBrowserHub } from './index.js'
 import { connectWorker } from './remote.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
@@ -95,23 +97,26 @@ async function workerHub(win, v, versionUrl) {
 
 /** The hub in the page: the same hub, with the update check and the routine runs the worker does for itself. */
 async function pageHub(win, real, v, versionUrl, stop) {
-  const secrets = readSecrets(win)
-  const adapter = (() => {
+  let hubRef = null
+  const legacy = (() => {
     try {
       return win.indexedDB ? idbAdapter() : memoryAdapter()
     } catch {
       return memoryAdapter()
     }
   })()
+  // the daemon holds the files and the model keys; the browser's own store is only emptied into it (daemon-backed.js)
+  const backed = createDaemonBacked({
+    legacy,
+    initial: readSecrets(win),
+    persistSecret: (k, val) => keepSecret(win, k, val),
+    getApi: () => (hubRef?.link.paired() ? (method, path, body) => hubRef.link.api(method, path, body, true) : null),
+    emit: (e) => hubRef?.emit('', e),
+  })
   const hub = createBrowserHub({
-    files: createFileStore(adapter),
-    secrets: {
-      get: (k) => secrets[k] || '',
-      set: (k, val) => {
-        secrets[k] = val
-        keepSecret(win, k, val)
-      },
-    },
+    files: createFileStore(backed.adapter),
+    secrets: backed.secrets,
+    syncStatus: backed.status,
     fetchImpl: real,
     libraryUrl: new URL('wallpapers/library.json', win.document.baseURI).href,
     version: v.version || '0.0.0',
@@ -121,6 +126,9 @@ async function pageHub(win, real, v, versionUrl, stop) {
     applyUpdate: () => reload(win),
     raise: (title, body) => notify(win, title, body),
   })
+  hubRef = hub
+  await backed.start()
+  hub.daemonEvent = (name, data) => void backed.onEvent(name, data)
   await hub.refresh()
   const look = async () => {
     await hub.updater.check()

@@ -1,26 +1,34 @@
-// The splash does the setup work. While the page loads it looks for the Zod daemon on this computer; when the daemon is running and this browser is
-// paired with it, the splash goes away as it always did and nothing here shows. When something is missing, the splash stays and does the work itself:
-// it shows the one line to install the daemon for this computer with a Copy button, notices by itself when the daemon starts, connects this browser
-// to it (a pairing another tab of this browser already made is taken in, or the person types the code), and then lets the page in.
+// The splash does the setup work, and the app opens only when it is done. The page is the daemon's front end: with no daemon there is nothing to show, so while the page loads
+// the splash looks for the Zod daemon on this computer and, until three things are true, stays up and walks the person through them, in the order the machine needs:
+//   1. the daemon runs (the one install line for this operating system, with a Copy button),
+//   2. this browser is paired with it (automatic: the installer opens the app already connected; a typed code works too),
+//   3. the Zod extension is connected to it (one button: the daemon downloads it, opens the browser at its extensions page and copies the folder to load).
+// It ticks each step by itself. A fourth step (use it from Claude Code, Cursor or any MCP client) is shown and ticks when one connects, but never holds the page.
 //
-// The daemon owns the work and the storage; this is only the front end telling the person what is missing. "Skip for now" is a transitional exit
-// for as long as the browser hub is still the fallback; remove it with the hub.
-import { installCommand } from './canvas/daemonSetup.js'
+// After the page is open the gate keeps watching, so the screen follows the daemon: when the daemon stops or this browser is no longer paired, the same panel comes back over the
+// app (and goes away by itself when the daemon is back). A dropped extension is only reported (the `zod:daemon` event): it must not lock the person out of the app for a browser restart.
+//
+// Not a safety feature: ?gate=off, ?hub=browser and ?hub=server open the page without the gate (developer tools and the checks use them). The one escape for a person is "Continue
+// without the extension", offered at once where the extension cannot work (not a Chromium browser) and after a while where it can: the daemon is the part Zod cannot work without.
 
-export const ALLOW_SKIP = true
-const SKIP_KEY = 'zod:gateSkip' // sessionStorage: skipped in this tab, so a reload does not ask again
+import { watchDaemon } from '../runtime/daemon-events.js'
+import { detectEnv } from './canvas/daemonSetup.js'
+import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
+import { gateView } from './gateView.js'
+
+const NOEXT_KEY = 'zod:gateNoExt' // localStorage: this browser chose to go on without the extension
 const ADOPT_KEY = 'zod:gateAdopt' // sessionStorage: one reload to take in a pairing another tab made, never a loop
 const SECRETS_KEY = 'zod-browser:secrets'
+const LOST_AFTER = 2 // answers in a row that say the daemon is gone before the panel comes back over the app
+const NEXT_MS = 4000 // the next look while the app is open (15 s with the tab hidden; the daemon's stream tells of changes at once)
 
 /**
- * Whether the splash waits for the daemon at all. Not on a page that is asked for the browser hub or a Zod server, with ?gate=off, with no browser hub
- * to ask, or after "Skip for now" in this tab.
+ * Whether the splash waits for the daemon at all. Not on a page that is asked for the browser hub or a Zod server, with ?gate=off, or with no browser hub to ask.
  */
 export function shouldGate(win) {
   try {
     if (/[?&](gate=off|hub=(browser|server))\b/.test(win.location.search)) return false
-    if (!win.__zodBrowserHub) return false
-    return !win.sessionStorage.getItem(SKIP_KEY)
+    return !!win.__zodBrowserHub
   } catch {
     return false
   }
@@ -36,133 +44,7 @@ export function adoptable(j, secretsJson) {
   }
 }
 
-/**
- * What the splash shows for what the daemon says (the answer of /api/daemon, or null while it is not known).
- * { phase: 'checking' | 'install' | 'connect' | 'ready', headline, steps: [{ title, detail, state: 'done' | 'now' | 'wait', cmd? }] }
- */
-export function gateView(j, command = installCommand()) {
-  if (!j) return { phase: 'checking', headline: 'Looking for the daemon…', steps: [] }
-  const running = !!j.running
-  if (running && j.paired) return { phase: 'ready', headline: 'Connected.', steps: [] }
-  return {
-    phase: running ? 'connect' : 'install',
-    headline: running ? 'Found the daemon. Connecting this app to it.' : 'Zod needs its daemon on this computer.',
-    steps: [
-      {
-        title: 'Install the daemon',
-        detail: running
-          ? `It is running${j.version ? ` (version ${j.version})` : ''}.`
-          : 'Paste this in a terminal. It installs, starts at login and opens this app already connected.',
-        state: running ? 'done' : 'now',
-        ...(running ? {} : { cmd: command }),
-      },
-      {
-        title: 'Connect this app',
-        detail: running
-          ? 'Run zod-daemon open to open this app already connected, or type the code that zod-daemon pair prints.'
-          : 'Automatic once the daemon is running.',
-        state: running ? 'now' : 'wait',
-      },
-    ].filter((x) => x.state !== 'wait'),
-  }
-}
-
-const CSS = `
-#zboot.zsu-on .zg,#zboot.zsu-on .zbb,#zboot.zsu-on .zs{display:none}
-#zsetup{width:100%;max-width:400px;font:400 13px/1.45 Inter,"Segoe UI",Arial,sans-serif;color:var(--zi,var(--ink))}
-#zsetup h2{margin:0 0 14px;font:600 15px/1.35 Inter,"Segoe UI",Arial,sans-serif}
-#zsetup ol{list-style:none;margin:0;padding:0}
-#zsetup li{display:grid;grid-template-columns:16px 1fr;gap:1px 6px;margin:0 0 12px}
-#zsetup .zk{grid-row:1/3;font-size:12px;line-height:1.7;color:var(--za,var(--ac))}
-#zsetup li.now .zk{animation:zsup 1.4s ease-in-out infinite}
-#zsetup b{font-weight:500}
-#zsetup .zd{color:var(--mut,rgba(244,242,236,.55));font-size:12px}
-#zsetup .zc{display:flex;gap:6px;align-items:center;margin-top:6px}
-#zsetup li .zc{grid-column:2}
-#zsetup [hidden]{display:none}
-#zsetup code{flex:1;min-width:0;padding:6px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--zi,var(--ink)) 14%,transparent);background:color-mix(in srgb,var(--zi,var(--ink)) 5%,transparent);font:400 11.5px/1.4 "JetBrains Mono","DejaVu Sans Mono",Consolas,monospace;word-break:break-all;user-select:all}
-#zsetup button,#zsetup input{font:inherit;color:inherit}
-#zsetup button{cursor:pointer;height:30px;border:1px solid color-mix(in srgb,var(--zi,var(--ink)) 20%,transparent);background:transparent;border-radius:8px;padding:0 12px;font-size:12px}
-#zsetup button:hover,#zsetup button:focus-visible{border-color:var(--za,var(--ac))}
-#zsetup input{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--zi,var(--ink)) 20%,transparent);background:transparent;font-size:12px}
-#zsetup .zm2{margin:8px 0 0;min-height:1.4em;font-size:12px;color:var(--mut,rgba(244,242,236,.55))}
-#zsetup .zskip{height:auto;margin-top:6px;border:0;padding:2px 0;font-size:12px;color:var(--mut,rgba(244,242,236,.55));text-decoration:underline}
-@keyframes zsup{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){#zsetup li.now .zk{animation:none}}
-`
-
-const SYMBOL = { done: '✓', now: '●', wait: '○' }
-
-/** @returns {any} */
-const el = (doc, tag, props = {}, ...kids) => {
-  const n = Object.assign(doc.createElement(tag), props)
-  n.append(...kids)
-  return n
-}
-
-/** A command in a box with a Copy button next to it. */
-function commandRow(win, cmd) {
-  const doc = win.document
-  const copy = el(doc, 'button', { type: 'button', textContent: 'Copy' })
-  copy.onclick = async () => {
-    try {
-      await win.navigator.clipboard.writeText(cmd)
-      copy.textContent = 'Copied'
-    } catch {
-      copy.textContent = 'Select and copy'
-    }
-  }
-  return el(doc, 'div', { className: 'zc' }, el(doc, 'code', { textContent: cmd }), copy)
-}
-
-function stepItem(win, s) {
-  const doc = win.document
-  const li = el(
-    doc,
-    'li',
-    { className: s.state },
-    el(doc, 'span', { className: 'zk', textContent: SYMBOL[s.state] }),
-    el(doc, 'span', {}, el(doc, 'b', { textContent: s.title })),
-    el(doc, 'span', { className: 'zd', textContent: s.detail }),
-  )
-  if (s.cmd) li.append(commandRow(win, s.cmd))
-  return li
-}
-
-/** The panel inside the splash: the steps, the pairing-code row, a status line and the way out. `on` says what the buttons do. */
-function buildPanel(win, on) {
-  const doc = win.document
-  const list = el(doc, 'div')
-  const status = el(doc, 'p', { className: 'zm2' })
-  status.setAttribute('aria-live', 'polite')
-  const input = el(doc, 'input', { placeholder: 'Pairing code', autocomplete: 'off', spellcheck: false })
-  input.setAttribute('aria-label', 'Pairing code')
-  const go = el(doc, 'button', { type: 'button', textContent: 'Connect' })
-  const submit = () => input.value.trim() && on.pair(input.value.trim())
-  go.onclick = submit
-  input.onkeydown = (e) => e.key === 'Enter' && submit()
-  const codeRow = el(doc, 'div', { className: 'zc', hidden: true }, input, go)
-  const panel = el(doc, 'section', { id: 'zsetup' }, list, codeRow, status)
-  panel.setAttribute('aria-label', 'Set up Zod')
-  if (ALLOW_SKIP)
-    panel.append(
-      el(doc, 'button', { type: 'button', className: 'zskip', textContent: 'Skip for now', onclick: on.skip }),
-    )
-  return {
-    panel,
-    say: (text) => {
-      status.textContent = text
-    },
-    said: () => status.textContent,
-    show(v) {
-      list.replaceChildren(
-        el(doc, 'h2', { textContent: v.headline }),
-        el(doc, 'ol', {}, ...v.steps.map((s) => stepItem(win, s))),
-      )
-      codeRow.hidden = v.phase !== 'connect'
-    },
-  }
-}
+export { gateView, MIN_API } from './gateView.js'
 
 /** The answer of /api/daemon, or { running: false } when it does not come in time. */
 async function askDaemon(win) {
@@ -177,93 +59,262 @@ async function askDaemon(win) {
   }
 }
 
-/** Trades a typed pairing code for this browser's access through the hub; the words to show come back. */
-async function sendCode(win, code) {
+async function post(win, path, body) {
   try {
-    const r = await (
-      await win.fetch('/api/daemon/pair', {
+    return await (
+      await win.fetch(path, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify(body || {}),
       })
     ).json()
-    return r.ok ? 'Connected.' : r.error || 'That code did not work: run zod-daemon pair for a new one.'
   } catch {
-    return 'Could not reach the daemon to pair.'
+    return null
   }
 }
 
 const WAITING = {
   install: 'Waiting for the daemon. This page notices it by itself.',
-  connect: 'Found the daemon. Waiting for this app to connect.',
+  extension: 'Waiting for the extension. This page notices it by itself.',
 }
 
-/** Starts the gate on the page's splash. Returns a stop function, or null when the splash does not wait. Never throws. */
+/** Tells the app what changed in what the daemon reports (not the gate's business, the page's: the plug, the chat list). Remembers the last thing it said. */
+function createReporter(say) {
+  const heard = { ext: null, sessions: -1, paused: null }
+  return (j) => {
+    if (!j?.running || !j.paired) return
+    const ext = !!j.extension?.connected
+    if (heard.ext !== null && heard.ext !== ext) say(ext ? 'extension-up' : 'extension-down')
+    if (heard.paused !== null && heard.paused !== !!j.paused) say('paused', { paused: !!j.paused })
+    if (heard.sessions !== -1 && heard.sessions !== Number(j.sessions || 0)) say('sessions')
+    heard.ext = ext
+    heard.paused = !!j.paused
+    heard.sessions = Number(j.sessions || 0)
+  }
+}
+
+/** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
+function createActions(win, ui, look, setNoExt) {
+  return {
+    skipExt() {
+      setNoExt()
+      void look()
+    },
+    async extension(btn) {
+      if (btn) btn.disabled = true
+      ui()?.say('Preparing the extension…')
+      const r = await post(win, '/api/daemon/extension/install')
+      if (btn) btn.disabled = false
+      if (r?.ok)
+        ui()?.say(
+          `${r.opened ? 'Your browser is open at its extensions page. ' : 'Open chrome://extensions. '}Switch on Developer mode, press Load unpacked and ${r.copied ? 'paste' : 'choose'} ${r.path}. This page ticks when it connects.`,
+        )
+      else
+        ui()?.say(`${r?.error || 'This daemon cannot do that from here.'} In a terminal: zod-daemon extension install`)
+    },
+    async pair(code) {
+      ui()?.say('Logging in…')
+      const r = await post(win, '/api/daemon/pair', { code })
+      ui()?.say(r?.ok ? '' : r?.error || 'That did not work. Run zod-daemon pair for a new code.')
+      void look()
+    },
+    async setPassword(password, clear) {
+      ui()?.say('Saving…')
+      const r = await post(win, '/api/daemon/password', { password })
+      clear()
+      ui()?.say(r?.ok ? '' : r?.error || 'The password was not saved.')
+      void look()
+    },
+    async remote(url, password, clear) {
+      ui()?.say('Connecting…')
+      const r = await post(win, '/api/daemon/pair', { url, password })
+      clear()
+      ui()?.say(r?.ok ? 'Connected.' : r?.error || 'Could not connect to that daemon.')
+      void look()
+    },
+    async unlink() {
+      await post(win, '/api/daemon/unlink')
+      ui()?.say('Looking for a daemon on this computer…')
+      void look()
+    },
+  }
+}
+
+/** Where the panel is: in the splash (first load) or over the app (the daemon was lost later, the app underneath made inert). */
+function createMounter(win, splash, makePanel) {
+  const m = { ui: null, mounted: '', shown: '', overlay: null, hold: [], styled: false }
+  const style = () => {
+    if (m.styled) return
+    m.styled = true
+    win.document.head.append(el(win.document, 'style', { textContent: PANEL_CSS }))
+  }
+  m.unmount = () => {
+    m.ui?.panel.remove()
+    m.overlay?.remove()
+    m.overlay = null
+    for (const [n, was] of m.hold) n.inert = was
+    m.hold = []
+    splash.classList.remove('zsu-on')
+    m.mounted = ''
+    m.shown = ''
+  }
+  const asOverlay = () => {
+    m.overlay = el(win.document, 'div', { id: 'zgate' }, m.ui.panel)
+    m.overlay.addEventListener('keydown', (e) => e.stopPropagation()) // the app's shortcuts and composer listen on the window: typing here is not for them
+    m.overlay.setAttribute('role', 'dialog')
+    m.overlay.setAttribute('aria-label', 'Zod lost its daemon')
+    for (const n of Array.from(win.document.body.children))
+      if (n !== m.overlay && 'inert' in n) {
+        m.hold.push([n, n.inert])
+        n.inert = true
+      }
+    win.document.body.append(m.overlay)
+  }
+  m.mount = (where) => {
+    if (m.mounted === where) return
+    m.unmount()
+    style()
+    if (!m.ui) m.ui = makePanel()
+    if (where === 'splash') {
+      splash.querySelector('.zm')?.append(m.ui.panel)
+      splash.classList.add('zsu-on')
+    } else asOverlay()
+    m.mounted = where
+  }
+  return m
+}
+
+/** Milliseconds to the next look: quick while the panel is up (slower after a while), calm while the app is open, slower still with the tab hidden. */
+const delayOf = (waiting, tries, hidden) => (waiting ? (tries < 15 ? 2000 : 5000) : hidden ? 15000 : NEXT_MS)
+
+/**
+ * Starts the gate. Returns a stop function, or null when the page does not wait for the daemon. Never throws.
+ * While something is missing the panel is in the splash (first load) or over the app (the daemon was lost later); with all in place nothing shows.
+ */
 export function startSplashGate(win = window) {
   try {
     const splash = win.document.getElementById('zboot')
     if (!splash || !shouldGate(win)) return null
     win.__zgate = 1 // the frame loop keeps the splash up while this is set
+    const env = detectEnv()
+    let noExt = false
+    try {
+      noExt = win.localStorage.getItem(NOEXT_KEY) === '1'
+    } catch {}
     let stopped = false
     let timer = 0
     let tries = 0
-    let ui = null
-    let shown = ''
-
-    const release = () => {
-      if (stopped) return
-      stopped = true
-      clearTimeout(timer)
-      win.removeEventListener('storage', onStorage)
-      win.__zgate = 0
-      ui?.panel.remove()
-      splash.classList.remove('zsu-on')
-    }
-    const skip = () => {
+    let open = false // the app has been let in
+    let bad = 0 // answers in a row that say the daemon is gone
+    let lastGood = null
+    let extSince = 0
+    let stopStream = () => {}
+    const say = (kind, detail = {}) => {
       try {
-        win.sessionStorage.setItem(SKIP_KEY, '1')
+        win.dispatchEvent(new win.CustomEvent('zod:daemon', { detail: { kind, ...detail } }))
       } catch {}
-      release()
     }
-    const pair = async (code) => {
-      ui?.say('Connecting…')
-      ui?.say(await sendCode(win, code))
-      void look()
+    const report = createReporter(say)
+    const mounter = createMounter(win, splash, () => buildPanel(win, actions))
+    const actions = createActions(
+      win,
+      () => mounter.ui,
+      () => look(),
+      () => {
+        noExt = true
+        try {
+          win.localStorage.setItem(NOEXT_KEY, '1')
+        } catch {}
+      },
+    )
+
+    const letIn = () => {
+      if (!open) {
+        open = true
+        win.__zgate = 0
+        mounter.unmount()
+        say('ready')
+      } else if (mounter.mounted) {
+        mounter.unmount()
+        say('back')
+      }
     }
     const draw = (v, j) => {
-      if (!ui) {
-        win.document.head.append(el(win.document, 'style', { textContent: CSS }))
-        ui = buildPanel(win, { pair, skip })
-        splash.querySelector('.zm')?.append(ui.panel)
-      }
-      splash.classList.add('zsu-on')
-      const key = `${v.phase}|${j?.version || ''}`
-      if (key !== shown) {
-        shown = key
+      mounter.mount(open ? 'overlay' : 'splash')
+      const { ui } = mounter
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}`
+      if (key !== mounter.shown) {
+        mounter.shown = key
         ui.show(v)
       }
-      if (!ui.said() || /^(Looking|Waiting|Found)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
+      if (!ui.said() || /^(Looking|Waiting)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
     }
-    const look = async () => {
+    /** The answer is not "ready": take in another tab's pairing, or show the panel (once the app is open, only a lost daemon or pairing brings it back). */
+    function notReady(j, v, waited) {
+      if (adoptable(j, win.localStorage.getItem(SECRETS_KEY)) && !win.sessionStorage.getItem(ADOPT_KEY)) {
+        win.sessionStorage.setItem(ADOPT_KEY, '1')
+        win.location.reload() // another tab of this browser paired: a fresh start uses its access
+        return
+      }
+      extSince = v.phase === 'extension' ? extSince || Date.now() : 0
+      if (open && v.phase === 'extension') {
+        bad = 0 // a dropped extension is reported, not enforced
+        report(j)
+        letIn()
+      } else if (!open || ++bad >= LOST_AFTER) {
+        if (open) say('lost', { was: lastGood?.version || '' })
+        draw(gateView(j, { env, noExt, lost: open, waited }), j)
+      }
+    }
+    async function look() {
       if (stopped) return
       const j = await askDaemon(win)
       if (stopped) return
-      const v = gateView(j)
-      if (v.phase === 'ready') return release()
-      if (adoptable(j, win.localStorage.getItem(SECRETS_KEY)) && !win.sessionStorage.getItem(ADOPT_KEY)) {
-        win.sessionStorage.setItem(ADOPT_KEY, '1')
-        return win.location.reload() // another tab of this browser paired: a fresh start uses its access
-      }
-      draw(v, j)
+      const waited = extSince ? Date.now() - extSince : 0
+      const v = gateView(j, { env, noExt, lost: open, waited })
+      if (v.phase === 'ready') {
+        bad = 0
+        lastGood = j
+        report(j)
+        letIn()
+      } else notReady(j, v, waited)
       clearTimeout(timer)
-      timer = Number(setTimeout(look, ++tries < 15 ? 2000 : 5000))
+      timer = Number(setTimeout(look, delayOf(!open || !!mounter.mounted, ++tries, win.document.hidden)))
     }
     const onStorage = (e) => {
       if (e.key === SECRETS_KEY) void look()
     }
+    const onVisible = () => {
+      if (!win.document.hidden) void look()
+    }
     win.addEventListener('storage', onStorage)
+    win.document.addEventListener('visibilitychange', onVisible)
+    // once the app is open the daemon's own stream tells of a change as it happens; the slow look above is the safety net (and the only way where the stream cannot be read)
+    // the hub's storage follows the daemon's: what it says about a file, and "the stream is up" (read the index again), go to the hub (daemon-backed.js)
+    const toHub = (name, data) => win.__zodBrowserHub?.daemonEvent?.(name, data)
+    stopStream = watchDaemon(win, {
+      onOpen: () => toHub('open'),
+      onEvent: (name, data) => {
+        if (name === 'store') toHub('store', data)
+        if (!open) return
+        if (name === 'status') void look()
+        else if (name === 'activity') say('activity', { item: data })
+      },
+      onClose: () => {
+        if (open) void look()
+      },
+    })
     void look()
-    return release
+    return () => {
+      if (stopped) return
+      stopped = true
+      clearTimeout(timer)
+      stopStream()
+      win.removeEventListener('storage', onStorage)
+      win.document.removeEventListener('visibilitychange', onVisible)
+      win.__zgate = 0
+      mounter.unmount()
+    }
   } catch {
     return null
   }

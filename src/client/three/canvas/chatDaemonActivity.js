@@ -4,13 +4,14 @@
 import { copyText } from './chatActions.js'
 import { hintLine } from './chatMin.js'
 import { clipTo } from './daemonActivity.js'
+import { MCP_ADD } from './daemonSetup.js'
 import { disc, mw, text } from './drawPrimitives.js'
 
 const GREEN = '#4ec27a'
 const RED = '#e5534b'
 const DIM = '#6f6d68'
 const ROW = 24
-const ADD = 'claude mcp add --scope user zod-browser -- zod-daemon mcp'
+const ADD = MCP_ADD
 
 /** A small head over a section. Returns the height. */
 function head(x, y, label) {
