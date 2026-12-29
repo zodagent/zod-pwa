@@ -9,7 +9,7 @@ import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
 import { drawPlanSticky } from './planCard.js'
-import { AN, anim, every, setClip, withFx } from './renderCore.js'
+import { AN, anim, every, setClip } from './renderCore.js'
 import { daemonBadge, daemonPulse } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
@@ -234,15 +234,15 @@ function toggleSide() {
 }
 
 export function drawHeader() {
-  /* the logo is the sidebar's button, as in the old title bar: on hover the mark gives way to the panel icon, a click opens or closes the sidebar */
-  // the sidebar button and the chat back/forward arrows belong to chats: beside a page (split view) or on any page they do nothing, so they are not shown
+  /* the logo stays as it is; the sidebar button is the panel icon beside it, in the free space before the back and forward arrows (it used to replace the logo on hover) */
+  // the chat back/forward arrows belong to chats: beside a page (split view) or on any page they do nothing, so they are not shown
   const onPage = V.SPLIT || (st.view !== 'chat' && st.view !== 'Home')
-  const hv = anim('logoHv', H_('logo') && !V.SPLIT ? 1 : 0, 14)
-  logoWord(14, 20, 20, 1 - hv, 1 - 0.1 * hv)
-  if (hv > 0.01)
-    withFx({ a: hv, s: 0.85 + 0.15 * hv, px: 39, py: 20 }, () => icon('sidebar', 39, 20, 18, '#e8e6e1', 1.5))
-  if (!V.SPLIT) hit(10, 6, 58, 28, 'logo', toggleSide)
+  logoWord(14, 20, 20)
   const x0 = V.W >= 600 ? 90 : 82
+  if (!V.SPLIT) {
+    btn('sbtog', 'sidebar', x0, 20, 18, toggleSide, false, '#a9a7a1')
+    hit(10, 6, 58, 28, 'logo', toggleSide) // the logo still opens and closes it, as before
+  }
   if (V.W >= 600 && !onPage) {
     btn(
       'bk',
