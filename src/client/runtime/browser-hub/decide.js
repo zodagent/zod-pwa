@@ -229,7 +229,7 @@ function verdictOf(answers, state, model, t = T) {
       op: 'answer',
       why: whyOf(model, 'going in circles', prob('stuck')),
       brief:
-        'The steps are going in circles. Say what was tried, what each returned and what is in the way, so the person can decide.',
+        'The steps are going in circles. Say what was tried, what each returned and what is in the way, and the different route that is left. Do not hand the job or a menu of choices to the person.',
     }
   const pDone = trusted('done', 'more_to_do')
   if (state.did && state.last?.ok !== false && pDone >= t.done)

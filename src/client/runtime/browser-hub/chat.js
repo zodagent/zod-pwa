@@ -20,7 +20,7 @@ import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
 import { thinking } from './thought-keep.js'
-import { ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
+import { emptyHelp, ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
 import { zodHooks } from './zod-hooks.js'
 import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
 
@@ -194,7 +194,7 @@ export function createChatRunner({
       const r = await agent.link.call(call.name, scoped.args)
       return end(
         r.ok,
-        withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
+        emptyHelp(call.name, r) || withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
         r.image ? { image: r.image } : {},
       )
     } catch (e) {
@@ -387,6 +387,7 @@ export function createChatRunner({
       if (decider) await converseDecided(st, provider, messages, tools, decider)
       else await converse(st, provider, messages, tools)
       if (!st.text.trim() && !st.toolRuns.length) throw new Error('the model returned an empty answer')
+      if (!st.text.trim()) afterTools(st) // it worked but said nothing: say what the last step came to, not an empty reply
       st.start()
       emit(st.runId, { kind: 'msg_end', runId: st.runId, mid: st.mid })
       run.messages.push(replyOf(st, provider.model))
@@ -478,6 +479,15 @@ export function createChatRunner({
       },
       onThink: (t) => thinking(st, emit, t),
     })
+  }
+
+  /** A reply with steps but no words (the model stopped after its last tool): the last step's result, plainly. */
+  function afterTools(st) {
+    const last = st.toolRuns.at(-1)
+    const out = `${last.status === 'success' ? 'Done' : 'That did not work'}: ${String(last.result || last.name).slice(0, 300)}`
+    st.start()
+    st.text += out
+    emit(st.runId, { kind: 'token', runId: st.runId, mid: st.mid, text: out })
   }
 
   function stopped(st, what, offer) {

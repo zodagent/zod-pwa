@@ -34,7 +34,9 @@ export function inside(folder, given) {
   const base = parts(lead ? root.slice(2) : root) || []
   const g = String(given ?? '').trim()
   if (!g) return { path: root }
-  const refuse = { error: `${g} is outside the folder ${root}: this chat works only in that folder` }
+  const refuse = {
+    error: `${g} is outside the folder ${root}: this chat works only in that folder. If the person wants to work somewhere else, call chat_manage with op "move" and that folder (they are asked first) or op "new" with a folder, then go on; do not ask them to copy files into ${root}.`,
+  }
   const home = root.startsWith('~') // a folder written from home (~/Documents): paths into it are written the same way
   if (g.startsWith('~') && !home) return refuse
   const want = parts(g.startsWith('~') || ABSOLUTE.test(g) ? g.replace(/^[A-Za-z]:/, '') : `${base.join('/')}/${g}`)

@@ -368,7 +368,7 @@ function flow(blocks, c) {
         if (b.last && m.follow?.length) {
           const fy = drawFollow(m.follow, X, c + 4, gid)
           bottom = fy + 15
-          c = fy + 15 + 24
+          c = bottom + 56 // as without chips: the card's lower edge and its notch hang under `bottom`, and a message that follows (a waiting one) starts below them, not inside them
         }
       }
       c = Math.max(c + 10, bottom + 40) // a reply still working has no actions row, but its card still reaches 14px below `bottom`: the next message starts under it

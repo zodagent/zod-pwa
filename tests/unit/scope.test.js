@@ -52,3 +52,10 @@ test('a chat sent with a folder is saved with that folder and its project name',
   expect(run.folder).toBe('/home/rana/Documents')
   expect(run.project).toBe('Documents')
 })
+
+test('the refusal says how to go on: move the chat or start a new one there, not copy files', () => {
+  const e = inside(F, '/home/rana/Downloads').error
+  expect(e).toContain('chat_manage')
+  expect(e).toContain('"move"')
+  expect(e).toContain('do not ask them to copy')
+})

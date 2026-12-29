@@ -230,3 +230,55 @@ test('updates: status and check say where it stands; installing is asked first',
     expect.arrayContaining(['notifications_manage', 'update_manage']),
   )
 })
+
+test('chats: no id, "null" or "this" mean the chat the person is in; a missing title is asked for, not set to "null"', async () => {
+  const w = world()
+  const { id } = await w.chats.create({ title: 'hello' })
+  const titleOf = async () => (await w.chats.list()).find((c) => c.id === id).title
+  expect((await w.call('chat_manage', { op: 'rename', id: null, title: 'Specs' }, { chatId: id }))[0]).toBe(true)
+  expect(await titleOf()).toBe('Specs')
+  expect((await w.call('chat_manage', { op: 'rename', id: 'null', title: 'Processes' }, { chatId: id }))[0]).toBe(true)
+  expect(await titleOf()).toBe('Processes')
+  const bad = await w.call('chat_manage', { op: 'rename', id, title: 'null' }, { chatId: id })
+  expect(bad[0]).toBe(false)
+  expect(bad[1]).toContain('what should the chat be called')
+  expect(await titleOf()).toBe('Processes')
+  expect((await w.call('chat_manage', { op: 'delete', id: 'this' }, { chatId: id }))[0]).toBe(false) // never the chat it is in
+})
+
+test('a new chat opens in the window, and "open that chat" later finds it', async () => {
+  const w = world({ workFolder: '~/Documents' })
+  const made = await w.call('chat_manage', { op: 'new', folder: '/home/rana/Downloads', task: 'list its files' })
+  expect(made[0]).toBe(true)
+  const newId = made[1].match(/made chat (\S+)/)[1]
+  expect(made[1]).toContain('/home/rana/Downloads')
+  expect(w.started[0][2]).toEqual({ folder: '/home/rana/Downloads' })
+  w.events.length = 0
+  expect((await w.call('zod_open', { chat: null }))[0]).toBe(true) // a later run: nothing said, the chat just made
+  expect(w.events.at(-1)).toMatchObject({ action: 'open_run', params: { runId: newId } })
+  w.events.length = 0
+  await w.call('zod_open', { chat: 'null' })
+  expect(w.events.at(-1).params.runId).toBe(newId)
+})
+
+test('moving the chat it is in asks first and widens the folder for the rest of the run', async () => {
+  const w = world()
+  const { id } = await w.chats.create({ title: 'x', folder: '~/Documents' })
+  const st = { settings: { workFolder: '~/Documents' } }
+  const asked = []
+  const ctx = {
+    chatId: id,
+    st,
+    confirm: async (t) => {
+      asked.push(t)
+      return false
+    },
+  }
+  expect((await w.call('chat_manage', { op: 'move', folder: '~/Downloads' }, ctx))[0]).toBe(false)
+  expect(st.settings.workFolder).toBe('~/Documents')
+  expect(asked[0]).toContain('~/Downloads')
+  expect(
+    (await w.call('chat_manage', { op: 'move', folder: '~/Downloads' }, { ...ctx, confirm: async () => true }))[0],
+  ).toBe(true)
+  expect(st.settings.workFolder).toBe('~/Downloads')
+})

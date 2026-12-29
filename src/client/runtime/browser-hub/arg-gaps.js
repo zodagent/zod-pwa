@@ -6,8 +6,14 @@
 export const ARG_RULE =
   'Write only values the person gave or the results above show. A value the person did not give (a new name or title, a file, an address, a time) is missing: write null for it. Never repeat the request itself as a value and never guess one.'
 
+/** A word the model writes when it means "nothing": the text "null" is as much a gap as null itself (it was sent on as a chat id and refused). */
+export const isGap = (v) => v === null || (typeof v === 'string' && /^\s*(null|undefined)\s*$/i.test(v))
+
+/** Arguments a tool fills in itself when they are left out (the chat you are in), so leaving them out is not a gap to ask the person about. */
+const FILLED = { chat_manage: ['id'], zod_open: ['chat'] }
+
 /** The names of the arguments written as null (not given). */
-export const unsaid = (args) =>
+export const unsaid = (args, tool = '') =>
   Object.entries(args && typeof args === 'object' ? args : {})
-    .filter(([, v]) => v === null)
+    .filter(([k, v]) => isGap(v) && !FILLED[tool]?.includes(k))
     .map(([k]) => k)

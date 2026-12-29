@@ -11,7 +11,7 @@ import { hit, icon } from './hitRegions.js'
 import { codeSegs } from './markdownParser.js'
 import { MONO } from './renderCore.js'
 import { G, V } from './shared.js'
-import { kvLayout } from './toolKv.js'
+import { drawKv, kvLayout } from './toolKv.js'
 import { cutColumns } from './wideText.js'
 
 export const fmtDur = (ms) => {
@@ -496,14 +496,7 @@ export function toolPanel(list, X, W, c, idp) {
           text(ln, bx + 14, by + 18 + k * 18, { size: 12.5, fam: MONO, color: '#8fe08a' })
         })
       else {
-        let ry = by + 22
-        for (const row of q.inKv.rows) {
-          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: '#a3a19b' })
-          row.lines.forEach((ln, k) => {
-            text(ln, bx + 14 + q.inKv.kw, ry + k * 18, { size: 13, color: row.dim ? '#a3a19b' : '#e3e1db' })
-          })
-          ry += row.lines.length * 18 + 6
-        }
+        drawKv(q.inKv, bx + 14, by + 22, { key: '#a3a19b', val: (row) => ({ color: row.dim ? '#a3a19b' : '#e3e1db' }) })
       }
       const oy = by + q.codeH + 8
       if (q.plan) {
@@ -522,19 +515,16 @@ export function toolPanel(list, X, W, c, idp) {
       } else if (q.outKv) {
         // structured output: its own box, one labelled row per field; an error is tinted, with the reason first and brightest
         rect(bx, oy, bw2, q.outH, bad ? '#241d1c' : '#171716', { r: 4 })
-        let ry = oy + 22
-        for (const row of q.outKv.rows) {
-          const main = row.k === 'error' || row.k === 'message'
-          if (row.k) text(row.k, bx + 14, ry, { size: 12.5, color: bad ? '#b98a86' : '#a3a19b' })
-          row.lines.forEach((ln, k) => {
-            text(ln, bx + 14 + q.outKv.kw, ry + k * 18, {
-              size: 13,
+        drawKv(q.outKv, bx + 14, oy + 22, {
+          key: bad ? '#b98a86' : '#a3a19b',
+          val: (row) => {
+            const main = row.k === 'error' || row.k === 'message'
+            return {
               weight: bad && main ? 600 : 400,
               color: bad ? (main ? '#f4b4af' : '#c9a09c') : row.dim ? '#a3a19b' : '#e3e1db',
-            })
-          })
-          ry += row.lines.length * 18 + 6
-        }
+            }
+          },
+        })
       } else
         q.outLines.forEach((ln, k) => {
           text(ln, bx + 14, oy + 14 + k * 18, {

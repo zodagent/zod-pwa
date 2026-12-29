@@ -45,10 +45,11 @@ export const ZOD_TOOLS = [
     'Manage chats: list them, make a new one (with a task to start it on, and a folder), rename, move to a folder, compact (summarise the older part) or delete one by its id.',
     {
       op: { type: 'string', enum: ['list', 'new', 'rename', 'move', 'compact', 'delete'] },
-      id: { type: 'string', description: 'The chat id from list.' },
+      id: { type: 'string', description: 'The chat id from list. Leave it out for the chat you are in.' },
       title: { type: 'string' },
-      folder: { type: 'string', description: 'A folder path; empty for none.' },
+      folder: { type: 'string', description: 'A folder path (~/Downloads works); empty for none.' },
       task: { type: 'string', description: 'For new: what the new chat should start doing.' },
+      open: { type: 'boolean', description: 'For new: show the new chat in the window (on by default with a task).' },
     },
     ['op'],
   ),
@@ -103,7 +104,11 @@ export const ZOD_TOOLS = [
   fn(
     'zod_open',
     'Show the person a place in the window: a page (Settings, Routines, Connectors, Usage, Wallpaper), a search, or a chat by id.',
-    { page: { type: 'string' }, search: { type: 'string' }, chat: { type: 'string' } },
+    {
+      page: { type: 'string' },
+      search: { type: 'string' },
+      chat: { type: 'string', description: 'A chat id; the chat just made if left out.' },
+    },
   ),
   fn(
     'theme_make',

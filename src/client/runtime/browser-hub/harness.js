@@ -172,7 +172,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
         silent: true,
       })
       const args = JSON.parse(calls.find((c) => c.name === name)?.args || '{}') || {}
-      return unsaid(args).length ? null : args // something the person never gave: not a call, a question
+      return unsaid(args, name).length ? null : args // something the person never gave: not a call, a question
     } catch (e) {
       if (st.signal.aborted) throw e
       return null
@@ -194,7 +194,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       history.push({
         gist: `${c.name} ${clip(c.args, 80)} -> ${ok ? 'ok' : 'failed'}: ${clip(outs[i].replace(/\s+/g, ' '), 100)}`,
       })
-      last = { ok, text: clip(outs[i], 300), outside: fromOutside(c.name) }
+      last = { ok, text: clip(outs[i], 300), outside: ok && fromOutside(c.name) } // a failure is the tool's own words (often which of its tools to use instead), not a page's: only content that was read counts as outside
     })
     if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
     return last

@@ -13,3 +13,11 @@ test('the rule tells the model to write null and never to repeat the request as 
   expect(ARG_RULE).toContain('null')
   expect(ARG_RULE).toContain('Never repeat the request')
 })
+
+test('the text "null" is a gap too, and an id the tool fills in itself is not one', () => {
+  expect(unsaid({ op: 'rename', title: 'null' })).toEqual(['title'])
+  expect(unsaid({ op: 'rename', title: ' Undefined ' })).toEqual(['title'])
+  expect(unsaid({ op: 'rename', id: null, title: 'Specs' }, 'chat_manage')).toEqual([]) // the chat it is in
+  expect(unsaid({ chat: 'null' }, 'zod_open')).toEqual([])
+  expect(unsaid({ op: 'move', id: null, folder: null }, 'chat_manage')).toEqual(['folder'])
+})

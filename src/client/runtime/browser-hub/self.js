@@ -2,7 +2,11 @@
 // takes (args, ctx) and answers [ok, words]. ctx: { confirm(text) -> Promise<boolean>, chatId, ui(action, params) }.
 import { checkSetting, defaultOf, loosens, SETTING_KEYS } from '../../../shared/settings-keys.js'
 
+import { isGap } from './arg-gaps.js'
 import { previewOf } from './wallpapers.js'
+
+const THIS_CHAT = /^(this|current|here|this chat|the current chat)$/i
+const LAST_CHAT = /^(that|last|new|newest|latest|that chat|the new chat|the new one)$/i
 
 export function createSelf({
   getSettings,
@@ -16,6 +20,7 @@ export function createSelf({
   notes,
   updater,
 }) {
+  let madeChat = '' // the chat made last, kept for the page's lifetime
   const say = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
 
   async function zod_settings({ op = 'get', key, value }, ctx) {
@@ -53,18 +58,34 @@ export function createSelf({
     return [true, `${key} is now ${c.value} (it was ${now[key] ?? defaultOf(key)}: to undo, set it back to that)`]
   }
 
-  async function chat_manage({ op = 'list', id, title, folder, task }, ctx) {
+  /** The chat a call means: the id given, or (none, "null", "this") the chat the person is in, or (that, new) the one made a moment ago. */
+  function chatOf(given, ctx) {
+    const g = String(given ?? '').trim()
+    if (isGap(given) || !g || THIS_CHAT.test(g)) return ctx?.chatId || ''
+    if (LAST_CHAT.test(g)) return madeChat || ctx?.chatId || ''
+    return g
+  }
+
+  async function chat_manage({ op = 'list', id, title, folder, task, open }, ctx) {
     if (op === 'list') return [true, say((await chats.list()).slice(0, 40))]
     if (op === 'new') {
-      const where = folder ?? getSettings().workFolder ?? ''
+      const where = isGap(folder) ? (getSettings().workFolder ?? '') : (folder ?? getSettings().workFolder ?? '')
       const made = await chats.create({
-        title: title || (task ? String(task).slice(0, 60) : 'New chat'),
+        title: (!isGap(title) && title) || (task ? String(task).slice(0, 60) : 'New chat'),
         folder: where,
       })
+      madeChat = made.id // "open that chat", in this run or a later one, means this one
       if (task) runner().start(made.id, String(task), { folder: where })
-      return [true, `made chat ${made.id}${task ? ' and started it on the task' : ''}`]
+      if (open || task) emit('', { kind: 'ui_command', action: 'open_run', params: { runId: made.id } })
+      return [
+        true,
+        `made chat ${made.id}${where ? ` in ${where}` : ''}${task ? ' and started it on the task' : ''}${open || task ? '; it is open in the window now' : ''}`,
+      ]
     }
+    id = chatOf(id, ctx)
     if (!id) return [false, 'which chat? (the id from chat_manage list)']
+    if (op === 'rename' && (isGap(title) || !String(title ?? '').trim()))
+      return [false, 'what should the chat be called? Ask the person: no title was given']
     if (op === 'delete' && id === ctx.chatId)
       return [false, 'this is the chat you are in: ask the person to delete it, or delete another one']
     const r =
@@ -73,11 +94,22 @@ export function createSelf({
         : op === 'delete'
           ? await chats.remove(id)
           : op === 'move'
-            ? await chats.move(id, folder || '')
+            ? await moveChat(id, isGap(folder) ? '' : folder || '', ctx)
             : op === 'compact'
               ? await chats.compact(id)
               : { ok: false, error: 'op is list, new, rename, move, compact or delete' }
     return [r.ok, r.ok ? `${op} done` : r.error || r.reason]
+  }
+
+  /** Moving a chat into a folder; for the chat the person is in, that widens or changes what its file tools may reach, so they are asked, and the run goes on there. */
+  async function moveChat(id, folder, ctx) {
+    if (id === ctx?.chatId && folder && !getSettings().yolo) {
+      const ok = await ctx.confirm?.(`Let this chat work in ${folder}? Its file tools will then reach that folder.`)
+      if (!ok) return { ok: false, error: 'the person did not allow it' }
+    }
+    const r = await chats.move(id, folder)
+    if (r.ok && id === ctx?.chatId && ctx?.st?.settings) ctx.st.settings.workFolder = folder
+    return r
   }
 
   async function library_manage({ op = 'list', kind = 'skill', name, description, tools, body }) {
@@ -102,7 +134,13 @@ export function createSelf({
     return [false, 'op is list, get, save or remove']
   }
 
-  async function zod_open({ page, search, chat }) {
+  async function zod_open({ page, search, chat }, ctx) {
+    if (isGap(page)) page = undefined
+    if (isGap(search)) search = undefined
+    if (chat != null && !isGap(chat) && String(chat).trim()) chat = chatOf(chat, ctx)
+    else if (!page && search == null && madeChat)
+      chat = madeChat // nothing said: the chat just made
+    else chat = undefined
     if (page) emit('', { kind: 'ui_command', action: 'open_page', params: { page: String(page) } })
     else if (search != null) emit('', { kind: 'ui_command', action: 'open_search', params: { q: String(search) } })
     else if (chat) emit('', { kind: 'ui_command', action: 'open_run', params: { runId: String(chat) } })
