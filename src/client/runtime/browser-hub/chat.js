@@ -227,7 +227,7 @@ export function createChatRunner({
   /** What the page shows in this chat that is not in the history (settings, notifications, update cards and what was pressed): the person sees it, so questions about it are about it. */
   const screenNote = (ui) =>
     typeof ui === 'string' && ui.trim()
-      ? `\n\nOn the person's screen in this chat, besides the messages below, newest last (cards are drawn by Zod, not by you; "this", "it" and "the last version" may mean them; answer from them, and act with your own tools where it says you can; never ask which project when a card answers it):\n${ui.slice(0, 2500)}`
+      ? `\n\nOn the person's screen in this chat, besides the messages below, newest last (cards are drawn by Zod, not by you; "this", "it" and "the last version" may mean them; answer from them, and act with your own tools where it says you can; never ask which project when a card answers it):\n${ui.slice(0, 3000)}`
       : ''
   const historyOf = (run) =>
     run.messages

@@ -5,11 +5,16 @@
 import { updateView } from '../zodLive.js'
 import { msgsOf, st } from './appState.js'
 import { actSteps } from './chatSay.js'
-import { G } from './shared.js'
+import { folderLabel } from './composerPicks.js'
+import { CX } from './mainLayout.js'
+import { setSchema } from './settingsSchema.js'
+import { G, V } from './shared.js'
+import { SHORTCUTS } from './shortcuts.js'
 import { UPD } from './sidebarRows.js'
 
 const LAST = 8 // the most recent page-only messages of this chat that are described
 const CLIP = 420
+const TOTAL = 2800 // the hub keeps 3000 characters of the digest (chat.js)
 
 /** card -> what it shows, and what the model can do about it (only tools that exist: the person presses the card's own buttons for the rest). */
 const CARDS = {
@@ -54,11 +59,66 @@ const CARDS = {
   'zod-ui': ['A form or data view you made', 'the answers come back as the next message'],
 }
 
+const list = (a, f, n = 10) => {
+  const x = (a || []).slice(0, n).map(f)
+  return x.length ? x.join('; ') + ((a || []).length > n ? `; and ${(a || []).length - n} more` : '') : 'none'
+}
+
+/** What a card actually lists, in words: the model cannot see the drawing, so a question about a card is answered from this. */
+const DATA = {
+  'zod-shortcuts': () =>
+    `built in: ${list(SHORTCUTS, ([k, w]) => `${w} = ${k}`, 40)}. Of their own: ${list(st.shortcuts, (x) => `${x.label} = ${x.keys}`)}`,
+  'zod-notifications': () =>
+    `${(st.notes || []).length} in all, ${(st.notes || []).filter((n) => n.unread).length} unread. Newest: ${list(st.notes, (n) => `${n.unread ? '(unread) ' : ''}${String(n.title).slice(0, 80)}`, 8)}`,
+  'zod-routines': () =>
+    list(
+      st.routines,
+      (r) => `${r.name || r.title || r.id} (${r.on ? 'on' : 'off'}${r.status === 'error' ? ', failing' : ''})`,
+    ),
+  'zod-connectors': () => list(CX.servers, (c) => `${c.name || c.id} (${c.status})`),
+  'zod-search': () =>
+    `chats, newest first: ${list(
+      V.convs.filter((c) => !c.fresh && !c.panelKind),
+      (c) => c.title,
+      12,
+    )}`,
+  'zod-session': () => `folder ${folderLabel()}, model ${st.model}, mode ${st.mode}`,
+  'zod-model': () => `model now ${st.model}`,
+  'zod-folder': () => `folder now ${folderLabel()}`,
+  'zod-wallpapers': () => `wallpaper ${st.settings?.wallOn === false ? 'hidden' : 'showing'}`,
+}
+
+/** The values a group of settings shows (a toggle, a choice), as "name: value". */
+function settingRows(id) {
+  const g = setSchema().find((x) => x.id === id)
+  return list(
+    (g?.rows || []).filter((r) => ['toggle', 'seg', 'select'].includes(r.t) && (!r.show || r.show())),
+    (r) => `${r.l} = ${r.t === 'toggle' ? (r.get() ? 'on' : 'off') : r.get()}`,
+    30,
+  )
+}
+
+/** What the card holds, or '' when the card has no list (its description says it all). */
+function contents(lang, sec) {
+  try {
+    if (lang === 'zod-settings') return settingRows(sec)
+    if (lang === 'zod-tiles')
+      return list(
+        setSchema().filter((g) => g.rows?.length),
+        (g) => g.title,
+        12,
+      )
+    return DATA[lang]?.() || ''
+  } catch (_e) {
+    return ''
+  }
+}
+
 const FENCE = /```(zod-[a-z]+)\n([\s\S]*?)\n```/g
 
 /** The facts that change under the cards, in one line each. */
 function facts() {
-  const un = (st.notes || []).filter((n) => !n.read).length
+  const un = (st.notes || []).filter((n) => n.unread).length
   const rt = st.routines || []
   const v = updateView(UPD.s)
   return [
@@ -70,7 +130,7 @@ function facts() {
 }
 
 /** One page-only message as a line for the model. */
-function line(m) {
+function line(m, seen) {
   if (m.r === 'u') return `Person: ${String(m.t).slice(0, 200)}`
   const cards = []
   const said = String(m.t || '').replace(FENCE, (_s, lang, body) => {
@@ -80,7 +140,10 @@ function line(m) {
     try {
       sec = JSON.parse(body).section || ''
     } catch (_e) {}
-    if (c) cards.push(`[card: ${c[0]}${sec ? ` (${sec})` : ''}. You can: ${c[1]}]`)
+    const key = `${lang}:${sec}`
+    const has = seen.has(key) ? '' : contents(lang, sec) // the newest copy of a card carries its contents, older ones only say they were shown
+    seen.add(key)
+    if (c) cards.push(`[card: ${c[0]}${sec ? ` (${sec})` : ''}${has ? `. It shows: ${has}` : ''}. You can: ${c[1]}]`)
     return ''
   })
   const did = m.act ? (actSteps(m.act) || []).join('; ') : ''
@@ -94,7 +157,18 @@ export function uiNotes(id) {
     .filter((m) => m.local)
     .slice(-LAST)
   if (!shown.length) return ''
-  return `${shown.map(line).join('\n')}\nNow: ${facts()}.`
+  const seen = new Set(),
+    now = `Now: ${facts()}.`
+  let room = TOTAL - now.length
+  const lines = []
+  for (const m of shown.reverse()) {
+    // newest first, so a long old card is what gets dropped when the digest is full
+    const l = line(m, seen)
+    if (l.length > room && lines.length) break
+    room -= l.length + 1
+    lines.push(l.slice(0, Math.max(room + l.length, 400)))
+  }
+  return `${lines.reverse().join('\n')}\n${now}`
 }
 
 G.uiNotes = uiNotes
