@@ -77,6 +77,12 @@ export const PANELS = {
     md: () =>
       `${did("Reading your shortcuts and Zod's built-in ones")}\n\nHere are the keys. To make a new one, tell me the keys and what they should do, for example *when I press Ctrl Shift M, start a new chat*.\n\n${fence('zod-shortcuts')}`,
   },
+  daemon: {
+    ask: 'Is my computer connected?',
+    follow: ['Why is Chrome not connected?', 'How do I install the daemon?'],
+    md: () =>
+      `${did('Checking the daemon on this computer and the Chrome extension')}\n\nThe daemon is what lets me use your files, a terminal, routines and Chrome. This is how it stands and what to do next; I check again by myself every few seconds.\n\n${fence('zod-daemon')}`,
+  },
   update: {
     ask: 'Check for updates',
     follow: /** @type {(string | { label: string, key: string, run: () => unknown })[]} */ ([
@@ -133,6 +139,7 @@ export const TITLES = {
   wallpaper: 'Wallpaper',
   shortcuts: 'Keyboard shortcuts',
   update: 'Updates',
+  daemon: 'Computer and Chrome',
   usage: 'Usage',
   search: 'Search',
   session: 'Folder, model and mode',

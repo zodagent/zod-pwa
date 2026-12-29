@@ -13,7 +13,6 @@ import { daemonBadge } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
-import { openSettings } from './sidePanels.js'
 import { clamp } from './uiControls.js'
 import { wallOn } from './wallpaper.js'
 
@@ -327,12 +326,12 @@ export function drawHeaderRight() {
         y,
         18,
         () => {
-          // the answer is a notification (the bell): no banner. A problem stays there until it is read.
-          toast(b.title, null, b.kind)
+          // the answer is a card in the chat, like every other screen: how it stands, and the next step as buttons
           if (b.act === 'pair' && V.PANEL && window.parent !== window) {
             // in the browser extension's side panel: it arranges the pairing itself
             window.parent.postMessage({ type: 'zod-pair-again' }, '*')
-          } else if (!b.ok) openSettings('browser')
+          }
+          G.chatPanel('daemon')
         },
         false,
         b.color,

@@ -55,6 +55,10 @@ const CARDS = {
     'Settings group (look, sound, models, agent...)',
     'zod_settings op get / set / reset (set confirms what it was); theme_make for a colour',
   ],
+  'zod-daemon': [
+    'Computer and Chrome: the daemon on this computer and the Chrome extension, and what to do next',
+    'zod_status (daemon, extension); the person presses the buttons and types the pairing code',
+  ],
   'zod-themes': ['Colour themes', 'theme_make from words such as "sea green"'],
   'zod-tiles': ['Settings overview: one tile per group', 'zod_settings'],
   'zod-home': ['Home: a tile for each screen', 'zod_open to show a page'],
@@ -96,10 +100,11 @@ function contextData() {
 
 /** What a card actually lists, in words: the model cannot see the drawing, so a question about a card is answered from this. */
 const DATA = {
+  'zod-daemon': () => G.daemonSummary?.() || '',
   'zod-shortcuts': () =>
     `built in: ${list(SHORTCUTS, ([k, w]) => `${w} = ${k}`, 40)}. Of their own: ${list(st.shortcuts, (x) => `${x.label} = ${x.keys}`)}`,
   'zod-home': () =>
-    `Settings, Wallpaper, Notifications (${(st.notes || []).length}), Routines (${(st.routines || []).length}), Connectors (${(CX.servers || []).length}), Keyboard shortcuts, Context, Usage, Updates, Search`,
+    `Settings, Wallpaper, Notifications (${(st.notes || []).length}), Routines (${(st.routines || []).length}), Connectors (${(CX.servers || []).length}), Keyboard shortcuts, Context, Usage, Updates, Computer and Chrome, Search`,
   'zod-themes': () =>
     `appearance ${st.settings?.appearance || 'auto'}, colour theme ${st.settings?.colorTheme || 'default'}`,
   'zod-notifications': () =>
@@ -137,7 +142,7 @@ function settingRows(id) {
         : r.get()
   return list(
     (g?.rows || []).filter(
-      (r) => ['toggle', 'seg', 'select', 'input'].includes(r.t) && !r.secret && (!r.show || r.show()),
+      (r) => ['toggle', 'seg', 'select', 'input', 'info'].includes(r.t) && !r.secret && (!r.show || r.show()),
     ),
     (r) => `${r.l} = ${value(r)}`,
     40,

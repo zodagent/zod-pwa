@@ -72,6 +72,32 @@ export function daemonBadge() {
   return { color: GREEN, kind: 'success', title: 'Connected to the daemon and Chrome', act: 'settings', ok: true }
 }
 
+/**
+ * What the Computer and Chrome card shows: the headline, the status lines, the next steps as buttons, and whether it asks for a pairing code.
+ * { badge, rows: [{ l, value, valueColor, d }], acts: [{ label, fn, danger? }], needsCode, pair }
+ */
+export function daemonView() {
+  const badge = daemonBadge()
+  const j = D.v
+  const up = !!j?.running
+  const paired = !!j?.paired
+  /** @type {{ label: string, fn: () => unknown, danger?: boolean }[]} */
+  const acts = []
+  if (j && !up) acts.push({ label: 'Install the daemon', fn: openDownload })
+  if (paired && !j.extension?.connected) acts.push({ label: 'Install the Chrome extension', fn: openDownload })
+  if (paired) {
+    acts.push({
+      label: j.paused ? 'Turn tools on' : 'Pause tools',
+      fn: () => void ask('POST', j.paused ? 'resume' : 'pause'),
+    })
+    acts.push({ label: 'Restart the daemon', fn: () => void ask('POST', 'restart') })
+    acts.push({ label: 'Disconnect this browser', fn: () => void ask('POST', 'unlink'), danger: true })
+    acts.push({ label: 'Quit the daemon', fn: () => void ask('POST', 'quit'), danger: true })
+  }
+  acts.push({ label: 'Check again', fn: () => void load(true) })
+  return { badge, rows: statusRows(j), acts, needsCode: up && !paired, pair }
+}
+
 const row = (l, d, label, method, action) => ({ t: 'button', l, d, label, fn: () => void ask(method, action) })
 
 const GREEN = '#4ec27a'

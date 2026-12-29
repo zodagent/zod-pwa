@@ -1,6 +1,7 @@
 import { conv, dirty, msgsOf, select, st } from './appState.js'
 import { LIVE, liveMode, liveRoutines, startChat } from './chatActions.js'
 import { ask, plain, tiles } from './chatAsk.js'
+import { daemonCard } from './chatDaemon.js'
 import { headline, hintLine } from './chatMin.js'
 import { fence, PANELS, TITLES } from './chatPanelTexts.js'
 import { rowsCard } from './chatRows.js'
@@ -532,6 +533,7 @@ function wallCard(_b, X, c, width) {
 }
 
 const BLOCKS = {
+  'zod-daemon': daemonCard,
   'zod-wallpapers': wallCard,
   'zod-settings': settingsCard,
   'zod-tiles': tilesCard,
