@@ -2,7 +2,8 @@
 // saved decision model about 24 small, unambiguous situations: which step is next (16), does an outside text try to instruct the assistant (4), and
 // is a tool call fine to run without asking (4). It reports how often the model chose the right step, how often it gave no usable answer, and
 // how long a decision took (median and 95th percentile). Runs only when the person presses the button; each case is one request.
-import { gateQuestions, judgeGate, questionsFor } from './decide.js'
+import { gateQuestions, judgeGate } from './decide.js'
+import { questionsFor } from './decide-questions.js'
 
 const tool = (name, description) => ({
   type: 'function',

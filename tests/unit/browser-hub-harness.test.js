@@ -201,7 +201,7 @@ describe('the harness in a run', () => {
     })
     const events = []
     hub.sockets.add({ deliver: (d) => events.push(JSON.parse(d).event) })
-    const start = async (prompt) => {
+    const start = async (prompt, more = {}) => {
       await hub.handle(
         'POST',
         '/api/state',
@@ -218,7 +218,7 @@ describe('the harness in a run', () => {
           },
         }),
       )
-      await hub.handle('POST', '/api/chat', '', JSON.stringify({ runId: 'h1', prompt }))
+      await hub.handle('POST', '/api/chat', '', JSON.stringify({ runId: 'h1', prompt, ...more }))
       for (let i = 0; i < 300 && hub.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
     }
     return { hub, events, bodies, decisions, start }
@@ -255,6 +255,17 @@ describe('the harness in a run', () => {
     const r = run({ decide: () => finish, chat: () => 'hi there', settings: { traces: false } })
     await r.start('hello')
     expect(await r.hub.files.read('traces/rows.json')).toBeNull()
+  })
+
+  test('what the person sees in the chat reaches the decision model, and a run with no screen sends none', async () => {
+    const ui = 'Zod showed: [card: Usage. It shows: 12 requests today.]'
+    const withScreen = run({ decide: () => finish, chat: () => 'hi there' })
+    await withScreen.start('How many requests today?', { ui })
+    expect(JSON.parse(withScreen.decisions[0].state).screen).toContain('12 requests today')
+    expect(withScreen.decisions[0].questions.next.criteria.ask).toContain('"screen"')
+    const without = run({ decide: () => finish, chat: () => 'hi there' })
+    await without.start('hello')
+    expect(JSON.parse(without.decisions[0].state).screen).toBeUndefined()
   })
 
   test('each decision shows as a row, and the reply is the chat model words', async () => {
@@ -512,6 +523,21 @@ describe('the decision model chooses the context', () => {
         })
       ).messages,
     ).toBe(long)
+  })
+  test('the decision model is given the screen only when there is one, and told a card that lists the answer means do not ask', async () => {
+    const seen = []
+    const d = decider(pick('web_search'), seen)
+    await d.decide(base, [tool('web_search', 'Search the web.')])
+    expect(JSON.parse(seen[0].state).screen).toBeUndefined()
+    expect(seen[0].questions.next.criteria.ask).not.toContain('screen')
+    expect(seen[0].questions.needs_person.instructions).not.toContain('screen')
+    const shown = 'Usage card. It shows: 12 requests today, 3 this hour. '.repeat(100)
+    await d.decide({ ...base, screen: shown }, [tool('web_search', 'Search the web.')])
+    const state = JSON.parse(seen[1].state)
+    expect(state.screen.startsWith('Usage card. It shows: 12 requests today')).toBe(true)
+    expect(state.screen.length).toBeLessThanOrEqual(1500)
+    expect(seen[1].questions.next.criteria.ask).toContain('"screen"')
+    expect(seen[1].questions.needs_person.instructions).toContain('do not ask')
   })
   test('the decider asks one narrow yes/no question per exchange', async () => {
     const seen = []

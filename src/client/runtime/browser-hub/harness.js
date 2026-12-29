@@ -215,7 +215,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     for (let attempt = 0; attempt < 2 && !d; attempt++) {
       // one more try before the emergency path: a passing failure of the decision model should not cost it the loop
       try {
-        d = await decider.decide(state, tools, st.signal, readsOnly(tools))
+        d = await decider.decide({ ...state, screen: st.screen }, tools, st.signal, readsOnly(tools))
         st.times?.push({ kind: 'decision', ms: Date.now() - t0 })
         failure = d ? '' : 'no usable answer'
       } catch (e) {

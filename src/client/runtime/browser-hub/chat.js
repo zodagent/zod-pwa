@@ -274,6 +274,7 @@ export function createChatRunner({
     const st = newState(runId, ctl, settings)
     st.tools = tools
     st.provider = { base, model, key }
+    if (typeof extra?.ui === 'string' && extra.ui.trim()) st.screen = extra.ui // what the person sees in the chat: the decision model reads it too
     const talk = historyOf(run)
     if (mentioned.context && talk.at(-1)?.role === 'user')
       talk.at(-1).content = `${talk.at(-1).content}\n\n${mentioned.context}`
