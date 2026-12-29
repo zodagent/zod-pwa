@@ -6,7 +6,7 @@
 //
 // No separate web/extension/pairing platforms exist anymore.
 
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { build as bunBuild } from 'bun'
 import { envDefines } from './lib/env-defines.js'
@@ -83,9 +83,22 @@ async function main() {
 
   // version.json: the page compares it with the version it is running to offer "Update now" (runtime/browser-hub)
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
+  // the newest CHANGELOG section travels with it, so the chat can answer "What changed?" without asking a model
+  const log = existsSync(join(ROOT, 'CHANGELOG.md')) ? readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf-8') : ''
+  const head = log.split(/^## \[/m)[1] || ''
+  const notes = head
+    ? {
+        version: /^[^\]]+/.exec(head)?.[0] || '',
+        date: /\d{4}-\d{2}-\d{2}/.exec(head.split('\n')[0])?.[0] || '',
+        items: head
+          .split('\n')
+          .filter((l) => l.startsWith('- '))
+          .map((l) => l.slice(2).trim()),
+      }
+    : null
   writeFileSync(
     join(DIST, 'version.json'),
-    JSON.stringify({ version: pkg.version, build: new Date().toISOString(), worker }, null, 2),
+    JSON.stringify({ version: pkg.version, build: new Date().toISOString(), worker, notes }, null, 2),
   )
   // GitHub Pages serves 404.html for unknown paths and must not run Jekyll over the files
   writeFileSync(join(DIST, '.nojekyll'), '')

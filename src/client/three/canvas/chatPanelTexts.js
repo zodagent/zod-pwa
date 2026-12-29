@@ -76,9 +76,11 @@ export const PANELS = {
   },
   update: {
     ask: 'Check for updates',
-    follow: ['What changed in the last version?'],
+    follow: /** @type {(string | { label: string, key: string, run: () => unknown })[]} */ ([
+      'What changed in the last version?',
+    ]), // chatPanels.js swaps in the answer Zod gives itself, from the release notes
     md: () =>
-      `${did('Asking the update server for the newest version')}\n\nI am comparing the version you run with the newest one. An update installs by itself, keeps your chats and settings, and I will tell you here as soon as it is ready.\n\n${fence('zod-update')}\n\nIf there is a newer one, press the button and I will walk you through the restart.`,
+      `${did('Comparing the version you run with the newest one')}\n\nThis is the version you run and whether a newer one is out. Installing reloads the page and keeps your chats and settings.\n\n${fence('zod-update')}`,
   },
   usage: {
     ask: 'Show my usage',

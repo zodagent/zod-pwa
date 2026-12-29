@@ -98,6 +98,9 @@ export function say(text0, _key, scroll = true, kind = 'info') {
 }
 G.say = say
 
+/** The notices an act card holds, as plain lines. */
+export const actSteps = (aid) => ACTS.get(aid)?.steps.map((s) => s.text)
+
 /** Zod reports what it just did: a success, a problem, or something to know. */
 export const note = (kind, text) => say(text, `${kind}:${text}`, true, kind)
 

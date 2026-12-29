@@ -5,6 +5,7 @@ import { headline, hintLine } from './chatMin.js'
 import { fence, PANELS, TITLES } from './chatPanelTexts.js'
 import { rowsCard } from './chatRows.js'
 import { note } from './chatSay.js'
+import './chatUiNotes.js'
 import { folderLabel } from './composerPicks.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { openFolderPicker } from './folderInline.js'
@@ -115,6 +116,26 @@ function say1(t, follow, key = '') {
   st.chatSc = Infinity
   dirty()
 }
+
+/** "What changed in the last version?": answered from the release notes the build ships in version.json, never sent to a model (it has no changelog and would ask which project). */
+async function updateNotes() {
+  let n = null
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
+    n = r.ok ? (await r.json())?.notes : null
+  } catch (_e) {
+    n = null
+  }
+  const items = Array.isArray(n?.items) ? n.items : []
+  say1(
+    items.length
+      ? `These are the newest release notes I have, for **v${n.version}**${n.date ? ` (${n.date})` : ''}:\n\n${items.map((i) => `- ${i}`).join('\n')}`
+      : 'I have no release notes to show here. The page only knows its version number, which is on the update card above.',
+    [],
+    'update:notes',
+  )
+}
+PANELS.update.follow = [{ label: 'What changed in the last version?', key: 'update:notes', run: updateNotes }]
 
 const ICONS = {
   theme: 'sun',

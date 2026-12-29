@@ -33,6 +33,7 @@ if (V.PANEL) {
 }
 
 Object.assign(G, {
-  panelExtra: () => (V.PANEL && page ? { context: pageContext() } : {}),
+  // every message carries what the chat's screens show (chatUiNotes.js); in the side panel also the page it sits on
+  panelExtra: () => ({ ui: G.uiNotes?.(st.sel) || '', ...(V.PANEL && page ? { context: pageContext() } : {}) }),
   panelInfo: () => ({ panel: !!V.PANEL, sidebar: !!st.sidebar, right: !!st.right, page, context: pageContext() }),
 })

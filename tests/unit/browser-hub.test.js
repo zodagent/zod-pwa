@@ -142,6 +142,31 @@ describe('a chat run in the browser', () => {
     expect(calls[1][1].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
   })
 
+  test('tells the model what the page shows in the chat, without saving it in the chat', async () => {
+    const calls = []
+    const { hub } = setup(async (_url, init) => {
+      calls.push(JSON.parse(init.body))
+      return sse([delta('ok'), '[DONE]'])
+    })
+    await post(hub, '/api/state', {
+      settings: { llmBaseUrl: 'https://p.test/v1', llmModel: 'm1', llmApiKey: 'k-key-key-key-key' },
+    })
+    const ui =
+      'Person: Check for updates\nZod showed: [card: Updates: the version running. You can: zod_status]\nNow: update: Up to date (v9.9.9).'
+    await post(hub, '/api/chat', { runId: 'u1', prompt: 'What changed in the last version?', ui })
+    await settle(hub)
+    expect(calls[0].messages[0].role).toBe('system')
+    expect(calls[0].messages[0].content).toContain("On the person's screen in this chat")
+    expect(calls[0].messages[0].content).toContain('Check for updates')
+    expect(calls[0].messages.slice(1).map((m) => m.content)).toEqual(['What changed in the last version?'])
+    const saved = (await hub.handle('GET', '/api/files/chats/u1.md')).text
+    expect(saved).not.toContain('Check for updates')
+    // nothing on screen: the system text is unchanged
+    await post(hub, '/api/chat', { runId: 'u2', prompt: 'hi' })
+    await settle(hub)
+    expect(calls[1].messages[0].content).not.toContain('On the person')
+  })
+
   test('says plainly when no model is linked or the provider fails', async () => {
     const { hub, events } = setup(
       async () => new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 }),
