@@ -54,6 +54,18 @@ export const SETTING_KEYS = {
     about:
       'With "model in charge" on, let the small model also order a retry of a failed looking-only step, a short wait when the provider slows down, a switch to the fallback model, and a call to a stronger model. Each is checked in code first; permissions, approvals and the budget still apply. Experimental.',
   },
+  modelCanReplay: {
+    def: false,
+    type: 'bool',
+    about:
+      'With "model in charge" on, let the small model replay what worked for a request you made before: it repeats the same looking-only calls, with the arguments kept on this device, without asking the decision model or the chat model (off: every step is chosen afresh). Experimental.',
+  },
+  modelCanRender: {
+    def: false,
+    type: 'bool',
+    about:
+      'With "model in charge" on, let the small model put a reply together from the results of tools that only look (the app\'s own, never text from a page or a file) instead of asking the chat model to write it. Experimental.',
+  },
   modelCanReuse: {
     def: false,
     type: 'bool',

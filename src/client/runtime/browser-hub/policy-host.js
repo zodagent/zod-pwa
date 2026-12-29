@@ -11,7 +11,8 @@ import { createShadowTap } from '../micro/strategy/shadow.js'
 import { createRunner, decodeWeights, STEP_ACTIONS } from '../micro/unified-infer.js'
 import { UNIFIED_PACK } from '../micro/unified-pack.js'
 import { fromOutside } from './decide.js'
-import { createHabits, habitRow, sequenceOf } from './habits.js'
+import { callsOfMessages, createHabits, habitRow, sequenceOf } from './habits.js'
+import { nextReplay, renderOf } from './levers.js'
 import { finish, ledgerOf, runKey, turn } from './outcomes.js'
 import {
   MAPPING_VERSION,
@@ -50,13 +51,16 @@ const RULES = {
 const VERSION = Number.parseInt(UNIFIED_PACK.v.slice(0, 8), 16)
 const REUSE_VERSION = Number.parseInt(REUSE_PACK.v.slice(0, 8), 16)
 
+/** The action a runner chose: the shipped network gives an index into the eight; a lab's player may name its own (replay, render). */
+const actOf = (r) => r.act ?? STEP_ACTIONS[r.best]
+
 /** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
 function takeOver(d, r, mayEnd, steer = null) {
   // with steering on (modelRunsSteps) System 3 may also look at an ANSWER the decision model chose: have it checked by the chat model (defer) or retry the failed step first; a premature answer is
   // the commonest slip. It never turns an answer into a different answer, and never touches "ask the person" or a plan.
   const onAnswer = !!steer && d.op === 'answer'
   if ((d.op !== 'call' && !onAnswer) || r.margin < TAKE_OVER_MARGIN) return null
-  const act = STEP_ACTIONS[r.best]
+  const act = actOf(r)
   if (!onAnswer && mayEnd && ENDS.has(act))
     return {
       ctl: 1,
@@ -72,7 +76,7 @@ function localLine(r, took, ms) {
   const act = took
     ? (took.said ?? (took.ctl === 1 ? 'took over: ended the run' : 'took over: handed this step to the chat model'))
     : 'watching: the decision model decides'
-  return `System 3: ${STEP_ACTIONS[r.best]} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
+  return `System 3: ${actOf(r)} | margin ${r.margin.toFixed(2)} | ${act} | ${ms.toFixed(1)} ms`
 }
 
 /**
@@ -121,12 +125,12 @@ function lookUpHabit(habits, run, step, getSettings) {
 }
 
 /** At the end of a top-level run: what the nearest habit would have predicted against what the run did, as numbers; and a run that went well becomes (or firms up) the habit for its request. Never throws. */
-async function noteHabit(habits, run, traces) {
+async function noteHabit(habits, run, traces, keepCalls = false) {
   try {
     const seq = sequenceOf(run.history.slice(run.before))
     traces.record('habit', { ...runKey(run), ...habitRow(await run.ledger?.habit, seq) })
     if (seq.length && !run.history.slice(run.before).some((h) => h.gist.includes('-> failed')))
-      await habits.learn(run.objective, seq)
+      await habits.learn(run.objective, seq, keepCalls ? callsOfMessages(run.messages) : null)
     await traces.flush()
   } catch {}
 }
@@ -206,6 +210,13 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
     runner ||= createRunner(decodeWeights(UNIFIED_PACK))
     return runner
   }
+  /** The reply put together from the tool results instead of written (levers.js), when System 3 chose `render` and it is allowed; else the decision as it was. */
+  function rendered(run, d, act, row) {
+    const text = act === 'render' && getSettings().modelCanRender === true && d.op === 'answer' ? renderOf(run) : null
+    if (!text) return d
+    row.ctl = 7
+    return { ...d, render: text, why: 'the reply is put together from the tool results' }
+  }
   /** The network looks at the same state: its choice goes into the note and, when it is in charge, into the chat; the decision to use (d, or the network's takeover). Never throws. */
   function glance(run, step, d, row, charge, say, first = null) {
     try {
@@ -220,7 +231,7 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       const steer = getSettings().modelRunsSteps === true ? (act) => steerOf(run, act) : null
       const t = charge ? takeOver(d, r, getSettings().modelCanEnd === true, steer) : null
       if (charge) say?.(localLine(r, t, ms), ms) // the person sees the local model at work, in its own style
-      if (!t) return d
+      if (!t) return charge ? rendered(run, d, actOf(r), row) : d
       row.ctl = t.ctl
       return t.out
     } catch {
@@ -297,6 +308,37 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       lookUpHabit(habits, run, step, getSettings)
       return out
     },
+    /**
+     * Before the decision model is asked: the next call of a habit, when System 3 chooses `replay` (a lab's player supplies it; the shipped network has no such action) and levers.js allows it.
+     * It saves the decision-model request and the request that writes the arguments. Returns a decision, or null (the cycle goes on as before). Never throws.
+     */
+    async replay(run, step) {
+      try {
+        const s = getSettings()
+        const runner = globalThis.__zodStepRunner
+        if (!habits || !runner || s.modelInCharge !== true || s.modelCanReplay !== true || run.depth !== 0) return null
+        const led = ledgerOf(run)
+        led.habit ??= habits.find(run.objective).catch(() => null)
+        const habit = await led.habit
+        led.habitNow = habit // for the player's later inputs
+        const next = nextReplay(run, habit)
+        if (!next) return null
+        const r = runner.step(stepState(run, step), { run, step, phase: 'pre', habit, next })
+        if (actOf(r) !== 'replay' || r.margin < TAKE_OVER_MARGIN) return null
+        led.replays = (led.replays ?? 0) + 1
+        traces?.record('replay', { ...runKey(run), step, seen: habit.n, dist: habit.dist })
+        return {
+          op: 'call',
+          name: next.name,
+          args: next.args,
+          missing: [],
+          also: [],
+          why: `replayed from a habit seen ${habit.n} time${habit.n === 1 ? '' : 's'}`,
+        }
+      } catch {
+        return null
+      }
+    },
     /** A gate verdict (gate.js), noted as numbers beside the run's other notes; nothing is kept for a chat run with no decision loop. Never throws. */
     gated(st, row) {
       const run = st.run
@@ -311,7 +353,8 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       try {
         for (const [kind, row] of finish(run)) traces.record(kind, row)
         void traces.flush() // the run is over: keep its notes now, not when the next run writes one
-        if (habits && run.depth === 0 && getSettings().traces !== false) void noteHabit(habits, run, traces)
+        if (habits && run.depth === 0 && getSettings().traces !== false)
+          void noteHabit(habits, run, traces, getSettings().modelCanReplay === true)
       } catch {}
     },
   }

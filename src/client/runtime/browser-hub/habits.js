@@ -54,6 +54,18 @@ export function distance(a, b) {
 /** The tool names of a run, in order, from its history lines ("name args -> ok|failed: result"); plan parts and other lines are skipped. */
 export const sequenceOf = (history) => history.map((h) => LINE.exec(String(h.gist))?.[1]).filter(Boolean)
 
+/** The calls of a run with their arguments, in order, from the messages it sent to the model: [{ name, args }]. */
+export function callsOfMessages(messages) {
+  const out = []
+  for (const m of messages || [])
+    for (const c of m.tool_calls || []) {
+      try {
+        out.push({ name: c.function.name, args: JSON.parse(c.function.arguments || '{}') || {} })
+      } catch {}
+    }
+  return out
+}
+
 /** How many leading steps two sequences share. */
 const prefix = (a, b) => {
   let n = 0
@@ -80,20 +92,21 @@ export function createHabits({ files }) {
       for (const h of await load()) {
         const d = distance(fp, h.fp)
         if (d <= NEAR && (!best || d < best.dist || (d === best.dist && h.n > best.n)))
-          best = { fp: h.fp, dist: d, n: h.n, seq: h.seq }
+          best = { fp: h.fp, dist: d, n: h.n, seq: h.seq, calls: h.calls }
       }
       return best
     },
     /** Keep a run that went well as the habit for its request (the same request again makes the habit surer; a different sequence replaces it). */
-    async learn(text, seq) {
+    async learn(text, seq, calls = null) {
       const fp = fingerprint(text)
       if (!fp || !seq.length) return
       const all = await load()
       const at = all.findIndex((h) => distance(fp, h.fp) <= NEAR)
+      const kept = calls ? { calls } : {} // the arguments are kept only when replay is on (they may hold what the person typed), and only on this device
       if (at >= 0) {
         const same = all[at].seq.join() === seq.join()
-        all[at] = { fp, seq, n: same ? all[at].n + 1 : 1 }
-      } else all.push({ fp, seq, n: 1 })
+        all[at] = { fp, seq, n: same ? all[at].n + 1 : 1, ...kept }
+      } else all.push({ fp, seq, n: 1, ...kept })
       await files.write(FILE, JSON.stringify(all.slice(-KEEP)))
     },
   }

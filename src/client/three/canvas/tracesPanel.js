@@ -51,6 +51,16 @@ export async function removeBlindModel() {
 /** The rows of the section: the switch and the two buttons. `tg` is the schema's toggle row maker. */
 export const blindRows = (tg) => [
   tg(
+    'Also let the model replay',
+    'Needs the model-in-charge switch: repeat what worked for a request seen before, with no model request. Off.',
+    'modelCanReplay',
+  ),
+  tg(
+    'Also let the model render',
+    "Needs the model-in-charge switch: put a reply together from the app's own results. Off.",
+    'modelCanRender',
+  ),
+  tg(
     'Also let the model steer',
     'Needs the model-in-charge switch: retry, wait, switch, escalate. Off.',
     'modelRunsSteps',

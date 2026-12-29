@@ -1,10 +1,10 @@
 // The decision harness: the loop in which a decision model chooses each step and the chat model only writes words (and the arguments a decision model cannot
 // read off the request). decide.js holds the questions and the judgments; the gate (approvals) and the tools stay with the chat runner, which hands them in.
-import { riskOf } from './agent-tools.js'
 import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
 import { decisionArgs, modelsOf } from './decision-args.js'
+import { conversationOf, readsOnly, withEvidence } from './harness-helpers.js'
 import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
@@ -174,18 +174,6 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
   }
 
-  /** Whether a tool only looks and needs no arguments, so it may run beside another. */
-  const readsOnly = (tools) => (name) => {
-    const t = tools.find((x) => x.function.name === name)
-    return !!t && riskOf(name) === 'safe' && !(t.function.parameters?.required || []).length
-  }
-
-  /** What the steps of this turn returned, to put under the brief of a report: the claim "done" comes with its evidence. */
-  const withEvidence = (brief, steps) =>
-    steps.length
-      ? `${brief}\nWhat the steps returned (use it, do not invent more, and do not quote tool names):\n${steps.map((h) => `- ${h.gist}`).join('\n')}`
-      : brief
-
   /** One cycle's tool calls, side by side (the looking ones need no approval). Returns the last result. */
   async function runCalls(st, messages, calls, history) {
     messages.push({
@@ -291,14 +279,6 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     d.op === 'call'
       ? `Chose ${d.name}`
       : { ask: 'Chose to ask you', plan: 'Chose to split the job into parts' }[d.op] || 'Chose to answer'
-
-  /** The recent conversation before the latest request, so a follow-up ("yes, that one") has what it refers to. */
-  const conversationOf = (messages) => {
-    const talk = messages.filter(
-      (m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim(),
-    )
-    return talk.slice(0, -1).map((m) => ({ role: m.role, text: m.content }))
-  }
 
   /**
    * Each cycle the decision model chooses the step (a tool, an answer, ask the person) and judges done / stuck / needs the person (decide.js). Without a
@@ -523,6 +503,11 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The end of a loop. A part of a plan whose tool results are short has them as its result (no chat-model request to restate them); anything else is written. */
   function finishPart(run, d) {
     const { st, provider, messages, history, before } = run
+    if (d.render) {
+      showChoice(st, d) // System 3 rendered the reply from the tool results (levers.js): no chat-model request
+      printer(st).show(d.render)
+      return d.render
+    }
     const text = run.outputs.join('\n')
     if (st.quiet && d.op === 'answer' && run.outputs.length && text.length <= 500) {
       showChoice(st, d)
@@ -549,12 +534,19 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       recalled: run.recalled,
       canPlan,
     }
+    const replayed = await plans.policy.replay?.(run, step) // System 3 replays a habit's next call: no decision-model request, no arguments to write (levers.js)
+    if (replayed) return callStep(run, replayed, step)
     const first = await decideStep(st, decider, state, tools)
     const looked = first && (await lookAgain(st, decider, state, tools, first))
     if (!looked) return { end: true, value: fallback(run) }
     const d = plans.policy.cycle(run, step, first, looked, (t, ms) =>
       showDecision(run.st, t, true, ms, { local: true }),
     ) // the host may end the run when the model is in charge
+    return dispatch(run, d, step)
+  }
+
+  /** What the decision leads to: a wait or a switch System 3 ordered, a plan, a consultation, a reuse, a call, or the end of the loop. */
+  async function dispatch(run, d, step) {
     if (d.op === 'wait' || d.op === 'switch') return steerStep(run, d, showDecision) // System 3 ordered it (steer.js), when modelRunsSteps is on
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
