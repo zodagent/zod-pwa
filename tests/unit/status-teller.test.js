@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { FRAMES, frameOf, PHASE_INK } from '../../src/client/three/canvas/statusFrames.js'
+import { frameOf, PHASE_INK, PHASES } from '../../src/client/three/canvas/statusFrames.js'
 import {
   doingOf,
   fmtElapsed,
@@ -117,14 +117,18 @@ test('the details list the last finished steps', () => {
   ]) // the decision and the call still running are not finished steps
 })
 
-test('every phase has its own quiet braille animation that moves', () => {
+test('every phase has its own quiet braille animation that moves, made of braille cells only', () => {
   for (const phase of ['think', 'decide', 'tool', 'write', 'wait', 'fail']) {
-    expect(FRAMES[phase].f.length).toBeGreaterThan(3)
     expect(PHASE_INK[phase]).toMatch(/^#[0-9a-f]{6}$/)
-    const a = frameOf(phase, 0).glyph,
-      b = frameOf(phase, FRAMES[phase].ms).glyph
-    expect(a).not.toBe(b)
-    for (const g of FRAMES[phase].f) expect([...g].every((ch) => ch >= '⠀' && ch <= '⣿')).toBe(true) // braille cells only
+    const seen = new Set()
+    for (let t = 0; t < 4000; t += 40) {
+      const g = frameOf(phase, t).glyph
+      expect(g.length).toBe(PHASES[phase].n)
+      expect([...g].every((ch) => ch >= '\u2800' && ch <= '\u28ff')).toBe(true)
+      seen.add(g)
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(6) // it moves
+    expect(PHASES[phase].n).toBe(1) // inside the app a loader is one cell
   }
-  expect(frameOf('nope', 0).glyph).toBe(FRAMES.tool.f[0])
+  expect(frameOf('nope', 0).glyph).toBe(frameOf('tool', 0).glyph)
 })

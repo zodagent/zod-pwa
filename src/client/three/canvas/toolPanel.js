@@ -355,7 +355,7 @@ export function toolPanel(list, X0, W0, c, idp) {
     // the mark: a spinner while it runs, then a small square, green when it worked and red when it did not
     if (bad) rect(X + 17, cy - 3.5, 7, 7, '#e5534b')
     else if (run)
-      text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], X + 20, cy, {
+      text(G.brl('orbit'), X + 20, cy, {
         size: 13,
         fam: MONO,
         color: '#e8b84a',

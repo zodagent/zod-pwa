@@ -191,7 +191,7 @@ export function drawSide() {
         w0 = pj ? 18 + 20 : act ? 18 + 16 : 18
       if (act) {
         // a small spinner, like the one on a running chat row; the frame keeps drawing while any chat is being answered
-        text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], 26, y, {
+        text(G.brl('comet'), 26, y, {
           size: 13,
           fam: MONO,
           color: '#e8b84a',
@@ -275,7 +275,7 @@ export function drawSide() {
           routine: ['play', '#d99a1f'],
         }[c.kind] || ['chat', '#8c8a84']
         if (LIVE && (RUNNING.has(c.id) || (c.kids && V.convs.some((k) => k.parent === c.id && RUNNING.has(k.id)))))
-          text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], x + 7, y, {
+          text(G.brl('helix'), x + 7, y, {
             size: 14,
             fam: MONO,
             color: '#e8b84a',

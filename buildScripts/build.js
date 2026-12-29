@@ -7,13 +7,14 @@
 // No separate web/extension/pairing platforms exist anymore.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { build as bunBuild } from 'bun'
 import { envDefines } from './lib/env-defines.js'
 import { ROOT } from './lib/paths.js'
 
 const _pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
-const DIST = join(ROOT, 'dist')
+// ZOD_DIST=/some/folder builds there instead (two people building at once would delete each other's dist/)
+const DIST = process.env.ZOD_DIST ? resolve(process.env.ZOD_DIST) : join(ROOT, 'dist')
 
 async function bundleJs({ entry, outdir, naming, target = 'browser', minify = true, external = [] }) {
   const res = await bunBuild({
@@ -57,6 +58,11 @@ function writeSpa(dist, { entry, scriptSrc }) {
     copyPublic(dist)
     let html = readFileSync(join(ROOT, 'src/client/three', 'index.html'), 'utf-8')
     html = html.replace(scriptSrc, `src="./${js}"`)
+    // the splash runs before the app loads: it gets the braille effects engine inline (the same file the app imports, as a plain script)
+    const fx = readFileSync(join(ROOT, 'src/shared/braille-fx.js'), 'utf-8')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace('export const brailleFx =', 'window.__brailleFx =')
+    html = html.replace('/*__BRAILLE_FX__*/', () => fx)
     html = html.replace(/(href|src)="\/(?!\/)/g, (_m, attr) => `${attr}="./`)
     writeFileSync(join(dist, 'index.html'), html)
     return { js }

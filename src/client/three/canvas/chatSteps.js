@@ -45,7 +45,7 @@ function steps(b, X, c, width) {
       iw = t ? 116 : 0,
       tx = x + (t ? iw + 14 : 0)
     if (running) {
-      text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], x + (t ? iw + 14 : 0) + 6, y + 10, {
+      text(G.brl('spiral'), x + (t ? iw + 14 : 0) + 6, y + 10, {
         size: 14,
         fam: MONO,
         color: '#e8b84a',
@@ -72,7 +72,7 @@ function steps(b, X, c, width) {
                 ? '#4ec27a'
                 : '#8c8a84'
       if (s.run)
-        text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], tx + 6, yy + 9, {
+        text(G.brl('bounce'), tx + 6, yy + 9, {
           size: 12,
           fam: MONO,
           color: col,

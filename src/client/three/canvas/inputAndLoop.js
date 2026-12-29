@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { brailleFx } from '../../../shared/braille-fx.js'
 import { APPS } from './appCatalog.js'
 import { dirty, H_, navBack, navSync, saveLayout, st } from './appState.js'
 import { cx } from './bidi.js'
@@ -24,14 +25,15 @@ let prevPm = false
 const PANEL_MODALS = ['settings', 'wallpaper', 'shortcuts', 'models', 'connector']
 
 /* ---------- build / loop ---------- */
-const BRL = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+/** The braille loader now (an effect name): what every spinner in the window draws, always ONE cell (rows of cells are for the splash screen only). */
+const brl = (fx = 'orbit') => brailleFx.render(fx, performance.now(), 1)
 
 let brlI = -1
 let brlSec = -1
 
 export function brailleTick() {
   if (!st.busy && !spinner.visible) return
-  const i = Math.floor(performance.now() / 80) % BRL.length
+  const i = Math.floor(performance.now() / 70)
   if (i === brlI) return
   brlI = i
   if (st.busy && Math.floor(performance.now() / 1000) !== brlSec) {
@@ -46,7 +48,7 @@ export function brailleTick() {
   g.font = '700 54px "DejaVu Sans Mono","Noto Sans Symbols 2",monospace'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText(BRL[i], 32, 36)
+  g.fillText(brailleFx.render('deal', performance.now(), 1), 32, 36)
   m.needsUpdate = true
 }
 
@@ -489,4 +491,4 @@ export function applyDrag(x, y) {
   dirty()
 }
 
-Object.assign(G, { BRL, focusSink, spinner })
+Object.assign(G, { brl, focusSink, spinner })

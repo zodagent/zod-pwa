@@ -41,7 +41,7 @@ export function button(x, y, w, h, label, kind, id, fn, o = {}) {
             ? mixHex(DS.accent, '#ffd877', hk)
             : mixHex('#c3c1bb', '#ffffff', hk)
   if (busy) {
-    text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], x + 16, y + h / 2, {
+    text(G.brl('snake'), x + 16, y + h / 2, {
       size: 14,
       fam: MONO,
       color: col,

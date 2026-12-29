@@ -291,7 +291,7 @@ export function drawUpdateRow(Rr) {
   }
   // plain words: a small square in the colour of how it stands, then what it says (gold when there is something to install)
   if (v.kind === 'busy')
-    text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], 24, 1105, {
+    text(G.brl('cascade'), 24, 1105, {
       size: 14,
       fam: MONO,
       color: col,

@@ -425,7 +425,7 @@ export function text(str, x, y, o = {}) {
       al = o.align || 'l',
       tw0 = mw(str, sz, o.weight || 400, o.fam || SANS),
       gx = al === 'l' ? x : al === 'r' ? x - tw0 - 14 : x - tw0 / 2 - 14
-    text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], gx, y, {
+    text(G.brl('orbit'), gx, y, {
       size: sz,
       color: o.color,
       fam: MONO,

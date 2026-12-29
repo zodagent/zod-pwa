@@ -50,7 +50,7 @@ export function drawSideRail() {
     // minimal: no boxes; the open chat gets a thin marker on the edge, everything else is just a quiet letter that brightens under the pointer
     if (on) rect(0, y - 9, 2.5, 18, '#e8b84a', { r: 1.25 })
     if (on && st.busy)
-      text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], cxr, y, {
+      text(G.brl('ring'), cxr, y, {
         size: 16,
         fam: MONO,
         color: '#e8b84a',

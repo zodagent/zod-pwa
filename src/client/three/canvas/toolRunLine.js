@@ -44,7 +44,7 @@ export function runSummary(m, X, c, w) {
 /** How a reply stands, at the right of its header: a spinner while it works, then a small square (red when a step failed, green when all went well). */
 export function replyStatus(m, right, y) {
   if (m.thinking || (m.streaming && st.busy))
-    return text(G.BRL[Math.floor(performance.now() / 80) % G.BRL.length], right - 6, y, {
+    return text(G.brl('wave'), right - 6, y, {
       size: 13,
       fam: MONO,
       color: '#e8b84a',
