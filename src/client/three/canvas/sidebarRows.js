@@ -3,7 +3,7 @@ import { conv, dirty, H_, projectsAll, projOfConv, RUNNING, select, st } from '.
 import { LIVE, toast } from './chatActions.js'
 import { text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
-import { every, MONO } from './renderCore.js'
+import { DS, every, MONO } from './renderCore.js'
 import { G, V } from './shared.js'
 import { recentNow } from './sidebarRecent.js'
 import { listItems, SIDE_LISTS } from './sideLists.js'
@@ -112,10 +112,11 @@ export function sideLayout() {
     }
     return { rows, end: iy + 40, more: cut }
   }
-  // the chats being answered right now sit at the top, always in view (even under a folded folder or past the page of chats shown);
-  // they stay in their own folder too (with the working spinner), so the list below is never left with a gap where they are
+  // the chats being answered right now sit at the top, always in view (even under a folded folder or past the page of chats shown), and ONLY there:
+  // a chat is listed once, so it is not also under Pinned, Recent and its folder; it goes back to its place when its answer is done
   let more = false // a folder or the chat list has more than it shows: the Load more rows say so
   const active = LIVE ? V.convs.filter((c) => RUNNING.has(c.id)) : []
+  const idle = (c) => !(LIVE && RUNNING.has(c.id))
   if (active.length) {
     rows.push({ k: 'grp', label: 'Active', gi: -3, y })
     let iy = y + 34
@@ -130,7 +131,7 @@ export function sideLayout() {
     }
     y = iy - 34 + 52
   }
-  const pinned = V.convs.filter((c) => c.pin && !c.parent)
+  const pinned = V.convs.filter((c) => c.pin && !c.parent && idle(c))
   if (pinned.length) {
     rows.push({ k: 'grp', label: 'Pinned', gi: -2, y })
     let iy = y + 34
@@ -147,15 +148,27 @@ export function sideLayout() {
     y = iy - 34 + 52
   }
   // the latest chats, each with its folder and an × to take it off this list
-  const recent = LIVE ? recentNow() : []
+  const recent = LIVE ? recentNow(Number.POSITIVE_INFINITY).filter(({ c }) => idle(c)) : []
   if (recent.length) {
     rows.push({ k: 'grp', label: 'Recent', gi: -4, y })
     let iy = y + 34
-    if (!st.gfold[-4])
-      recent.forEach(({ c, folder }) => {
-        rows.push({ k: 'recent', c, folder, y: iy })
+    if (!st.gfold[-4]) {
+      // paged like every other list: a page of chats, then Load more and Show less (not a fixed number)
+      const folderOf = new Map(recent.map((r) => [r.c.id, r.folder])),
+        sh = shown(
+          'rec',
+          recent.map((r) => r.c),
+        )
+      sh.out.forEach((c) => {
+        rows.push({ k: 'recent', c, folder: folderOf.get(c.id), y: iy })
         iy += 34
       })
+      if (sh.cut || sh.open) {
+        rows.push(moreRow(sh, iy))
+        iy += 30
+        more = true
+      }
+    }
     y = iy - 34 + 52
   }
   const projRows = () => {
@@ -167,7 +180,8 @@ export function sideLayout() {
       rows.push({ k: 'grp', label: pj.name, gi: `p:${pj.id}`, proj: pj, y })
       let iy = y + 34
       if (!st.gfold[`p:${pj.id}`]) {
-        const mine = V.convs.filter((c) => c.g === 1 && projOfConv(c) === pj.id && !(c.pin && !c.parent))
+        const inFolder = V.convs.filter((c) => c.g === 1 && projOfConv(c) === pj.id && !(c.pin && !c.parent)),
+          mine = inFolder.filter(idle)
         const sh = shown(`p:${pj.id}`, mine)
         sh.out.forEach((c) => {
           rows.push({ k: 'item', c, y: iy })
@@ -178,7 +192,7 @@ export function sideLayout() {
           iy += 30
           more = true
         }
-        if (!mine.length) {
+        if (!inFolder.length) {
           rows.push({ k: 'hint', label: 'No chats yet. Use + to start one here.', y: iy })
           iy += 34
         }
@@ -196,7 +210,9 @@ export function sideLayout() {
     rows.push({ k: 'grp', label, gi: g, y })
     let iy = y + 34
     if (!st.gfold[g]) {
-      const mine = V.convs.filter((c) => c.g === g && !(LIVE && g === 1 && projOfConv(c)) && !(c.pin && !c.parent))
+      const mine = V.convs.filter(
+        (c) => c.g === g && !(LIVE && g === 1 && projOfConv(c)) && !(c.pin && !c.parent) && idle(c),
+      )
       const sh = shown(`g:${g}`, mine)
       sh.out.forEach((c) => {
         rows.push({ k: 'item', c, y: iy })
@@ -224,19 +240,32 @@ function settingsItems() {
 }
 
 /* ---------- the update row: always says where things stand, and what you can do about it ---------- */
-export const UPD = { s: null, t: 0 }
+export const UPD = { s: null, t: 0, checking: false, until: 0 }
+const CHECK_MS = 4000 // a check the person can see lasts at least this long, so its loaders are seen (the answer itself can come in a blink)
+
+/** Where updates stand for the screen: "checking" while a check runs (at least CHECK_MS), else what the updater said. Every place that shows the update reads this one. */
+export const updView = () =>
+  UPD.checking
+    ? { kind: 'busy', label: 'Checking for updates…', sub: UPD.s?.current ? `v${UPD.s.current}` : '' }
+    : updateView(UPD.s)
 
 export async function liveUpdate(check) {
   if (!LIVE) return
+  const t0 = performance.now()
   try {
     if (check) {
-      UPD.s = null
+      UPD.checking = true
+      UPD.until = t0 + CHECK_MS // the newest check sets the end: an earlier one waking up must not cut it short
       dirty()
       await LIVE.checkUpdate()
     }
     UPD.s = await LIVE.updater()
   } catch (_e) {
     UPD.s = { state: 'idle', error: 'Could not reach the update server.' }
+  }
+  if (check) {
+    await new Promise((r) => setTimeout(r, Math.max(0, UPD.until - performance.now())))
+    if (performance.now() >= UPD.until) UPD.checking = false
   }
   UPD.t = performance.now()
   dirty()
@@ -251,7 +280,7 @@ if (LIVE) {
 
 // the row is the button: a click checks, and when an update is waiting the same click installs it (no menu)
 export function updateAct() {
-  const v = updateView(UPD.s)
+  const v = updView()
   if (v.kind === 'busy') return
   if (v.kind === 'update' || v.kind === 'restart') {
     toast('Updating Zod…')
@@ -272,7 +301,7 @@ export function updateAct() {
 }
 
 export function drawUpdateRow(Rr) {
-  const v = updateView(UPD.s),
+  const v = updView(),
     up = H_('upd'),
     col = {
       ok: '#4ec27a',
@@ -310,10 +339,10 @@ export function drawUpdateRow(Rr) {
   text(v.label, 44, 1105, {
     size: 13.5,
     weight: v.kind === 'ok' ? 400 : 600,
-    color: up ? '#ffffff' : v.kind === 'ok' ? '#8c8a84' : col,
+    color: up ? '#ffffff' : v.kind === 'ok' ? DS.accent : col,
     nb: 1,
   })
-  if (v.sub) text(v.sub, 397 + Rr, 1105, { size: 12, color: '#8c8a84', align: 'r' })
+  if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: DS.accent, align: 'r' })
   hit(8, 1090, 403 + Rr, 32, 'upd', () => G.chatPanel('update'))
   if (v.kind === 'busy') st.dirty = true
 }
@@ -325,8 +354,8 @@ function startupUpdateLine() {
     UPD.asked = true
     liveUpdate(true)
   }
-  if (!UPD.s) return 'Checking for updates…'
-  const v = updateView(UPD.s)
+  if (!UPD.s || UPD.checking) return 'Checking for updates…'
+  const v = updView()
   return v.sub ? `${v.label} · ${v.sub}` : v.label
 }
 

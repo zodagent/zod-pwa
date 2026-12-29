@@ -5,6 +5,7 @@ import { srcInk } from './decisionRow.js'
 import { mw, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { MONO } from './renderCore.js'
+import { V } from './shared.js'
 import { frameOf, PHASE_INK } from './statusFrames.js'
 import { fmtElapsed, overall, recentSteps, statusOf } from './statusWords.js'
 
@@ -24,10 +25,14 @@ export function statusFor(id) {
   })
 }
 
-/** Everything Zod is doing now, as one line (the sidebar's), or null when it is idle. `update` is the update row's own words while it checks or downloads. */
+/** Everything Zod is doing now apart from the chat open in front of the person, as one line (the sidebar's), or null when there is nothing else. `update` is the update row's own words while it checks or downloads. */
 export function statusNow(update = '') {
   const ids = [...RUNNING].sort((a, b) => Number(b === st.sel) - Number(a === st.sel)),
-    chats = ids.map((id) => ({ id, status: statusFor(id) })).filter((c) => c.status),
+    // the chat that is open tells its own status (in its reply and the message box): the sidebar says only what is NOT already in front of the person
+    chats = ids
+      .filter((id) => !(st.view === 'chat' && id === st.sel))
+      .map((id) => ({ id, status: statusFor(id) }))
+      .filter((c) => c.status),
     routines = (st.routines || []).filter((r) => r.status === 'running').map((r) => r.title || r.name || 'a routine')
   return overall({ chats, routines, update })
 }
@@ -92,6 +97,7 @@ export function liveLine(m, X, c, w) {
   if (!s) return 0
   const key = `${st.sel}|${m.mid || m.ts}`,
     open = !!st.statusOpen?.[key]
+  V.liveLineAt = performance.now() // told to the message box, which then does not say it again
   drawStatus(s, X + 2, c, {
     size: 15,
     maxW: w,

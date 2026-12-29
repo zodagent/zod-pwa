@@ -1,7 +1,6 @@
 // The places of the app as Zod answers them in the chat: what is going on (notifications, routines, connectors, context, usage, shortcuts), each as
 // short questions with the things you can do under them as pills. Every press is reported by Zod in the next message. Nothing here is a panel.
 
-import { updateView } from '../zodLiveMap.js'
 import { dirty, select, st } from './appState.js'
 import { LIVE, liveRt } from './chatActions.js'
 import { plain } from './chatAsk.js'
@@ -19,7 +18,7 @@ import { MONO } from './renderCore.js'
 import { runRoutine } from './routinesPage.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
-import { UPD, updateAct } from './sidebarRows.js'
+import { updateAct, updView } from './sidebarRows.js'
 
 /* ---------- notifications ---------- */
 function notifications(_b, X, c, width) {
@@ -306,7 +305,7 @@ function shortcuts(_b, X, c, width) {
 /* ---------- updates ---------- */
 function updates(_b, X, c, width) {
   return plain(X, c, width, (x, y, w) => {
-    const v = updateView(UPD.s),
+    const v = updView(),
       busy = v.kind === 'busy',
       title =
         {

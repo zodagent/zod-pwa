@@ -39,7 +39,7 @@ export function drawSide() {
     if (r.k === 'nav') {
       if (r.n === 'Search' && st.searching) {
         rect(20, y - 14, RWd - 24, 28, '#262625', { r: 8, stroke: st.kb === 'search' ? '#6a6965' : '#3b3b39' })
-        icon('search', 38, y, 16, '#a9a7a1', 1.4)
+        icon('search', 38, y, 16, DS.accent, 1.4)
         if (st.search)
           editText(st.search, 56, y, { size: 14.5, color: '#efede7', active: st.kb === 'search', maxW: RWd - 92 })
         else {
@@ -47,8 +47,8 @@ export function drawSide() {
           if (st.kb === 'search') shapeshifter(56, y, 20, '', 14.5)
         }
         hit(20, y - 14, 312 + Rr, 28, 'sbox', () => {}, { kb: 'search', cur: 'text' })
-        icon('x', 380 + Rr, y, 14, H_('sx') ? '#f1efe9' : '#a9a7a1', 1.5)
-        hit(362 + Rr, y - 12, 28, 24, 'sx', () => {
+        icon('x', 388 + Rr, y, 14, H_('sx') ? '#f1efe9' : DS.accent, 1.5)
+        hit(370 + Rr, y - 12, 28, 24, 'sx', () => {
           st.searching = false
           st.search = ''
           dirty()
@@ -57,11 +57,11 @@ export function drawSide() {
       }
       const on = st.view === r.n
       // plain words: the open page is gold with a thin mark at the left, a pointed-at one turns white
-      icon(r.ic, 26, y, 18, on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#a9a7a1', 1.4)
+      icon(r.ic, 26, y, 18, on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : DS.accent, 1.4)
       text(r.n, 44, y, {
         size: 14.5,
         weight: on ? 600 : 400,
-        color: on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#c3c1bb',
+        color: on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#e3e1db',
         nb: 1,
       })
       hit(8, y - 15, RWd, 31, `n${r.n}`, () => {
@@ -79,8 +79,8 @@ export function drawSide() {
         while (label.length > 4 && mw(label, 12) > 118) label = `${label.slice(0, -2)}…`
         const w = mw(label, 12.5, 500) + 12,
           px = 8 + RWd - 10 - w
-        icon('folder', px - 8, y, 13, hv ? '#ffffff' : has ? DS.accent : '#6f6d68', 1.5)
-        text(label, px + 6, y, { size: 12.5, weight: 500, color: hv ? '#ffffff' : has ? DS.accent : '#6f6d68', nb: 1 })
+        icon('folder', px - 8, y, 13, hv ? '#ffffff' : has ? DS.accent : DS.accent, 1.5)
+        text(label, px + 6, y, { size: 12.5, weight: 500, color: hv ? '#ffffff' : has ? DS.accent : DS.accent, nb: 1 })
         if (hv) rect(px + 6, y + 9, w - 12, 1, '#ffffff', { opacity: 0.6 })
         hit(px, y - 11, w, 22, 'nfold', () => openFolderPick(), { cur: 'pointer' })
       }
@@ -96,13 +96,13 @@ export function drawSide() {
         },
         aw = mw('Allow', 12.5, 600),
         dw = mw('Deny', 12.5, 600),
-        ax = 393 + Rr,
+        ax = 401 + Rr,
         ha = H_(`nda${n.id}`),
         hd = H_(`ndd${n.id}`)
       let t = String(n.title || 'Waiting')
       while (t.length > 4 && mw(t, 13) > ax - dw - aw - 44 - 56) t = `${t.slice(0, -2)}…`
       disc(32, y, 3.5, '#d99a1f')
-      text(t, 44, y, { size: 13, color: '#c3c1bb', nb: 1 })
+      text(t, 44, y, { size: 13, color: '#e3e1db', nb: 1 })
       text('Deny', ax, y, { size: 12.5, weight: 600, color: hd ? '#ffffff' : '#8c8a84', align: 'r', nb: 1 })
       text('Allow', ax - dw - 16, y, { size: 12.5, weight: 600, color: ha ? '#ffffff' : DS.accent, align: 'r', nb: 1 })
       hit(ax - dw - 6, y - 12, dw + 12, 24, `ndd${n.id}`, () => done(false))
@@ -110,20 +110,20 @@ export function drawSide() {
     } else if (r.k === 'tool') {
       // Settings, the wallpaper, the keyboard shortcuts and the theme: plain rows under Search, like the pages
       const id = `tl${r.i}`
-      icon(r.it.ic, 26, y, 18, H_(id) ? '#ffffff' : '#a9a7a1', 1.4)
-      text(r.it.label, 44, y, { size: 14.5, color: H_(id) ? '#ffffff' : '#c3c1bb', nb: 1 })
-      if (r.it.hint) text(r.it.hint, 393 + Rr, y, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
+      icon(r.it.ic, 26, y, 18, H_(id) ? '#ffffff' : DS.accent, 1.4)
+      text(r.it.label, 44, y, { size: 14.5, color: H_(id) ? '#ffffff' : '#e3e1db', nb: 1 })
+      if (r.it.hint) text(r.it.hint, 401 + Rr, y, { size: 11.5, color: DS.accent, align: 'r', nb: 1 })
       hit(8, y - 15, RWd, 31, id, () => {
         r.it.fn()
         dirty()
       })
     } else if (r.k === 'xgrp') {
       const open = !!st.xopen?.[r.l.key]
-      icon(r.l.ic, 26, y, 18, H_(`x${r.l.key}`) ? '#ffffff' : '#a9a7a1', 1.4)
-      text(r.l.label, 44, y, { size: 14.5, color: H_(`x${r.l.key}`) ? '#ffffff' : '#c3c1bb', nb: 1 })
-      text(open ? '−' : '+', 394 + Rr, y, {
+      icon(r.l.ic, 26, y, 18, H_(`x${r.l.key}`) ? '#ffffff' : DS.accent, 1.4)
+      text(r.l.label, 44, y, { size: 14.5, color: H_(`x${r.l.key}`) ? '#ffffff' : '#e3e1db', nb: 1 })
+      text(open ? '−' : '+', 402 + Rr, y, {
         size: 15,
-        color: H_(`x${r.l.key}`) ? '#ffffff' : '#6f6d68',
+        color: H_(`x${r.l.key}`) ? '#ffffff' : DS.accent,
         align: 'c',
         nb: 1,
       }) // at the end of the row
@@ -134,15 +134,15 @@ export function drawSide() {
       disc(34, y, 3, r.it.on ? '#7fbf7f' : '#4a4946')
       text(r.it.name.length > 34 ? `${r.it.name.slice(0, 33)}…` : r.it.name, 48, y, {
         size: 13,
-        color: r.it.open && hv ? '#efede7' : '#b9b7b1',
+        color: r.it.open && hv ? '#efede7' : '#e3e1db',
         raw: 1, // a name the person chose
       })
       if (r.it.open) hit(8, y - 13, RWd, 27, `xi${r.key}${r.it.id}`, () => openItem(r.key, r.it))
     } else if (r.k === 'xnew') {
       {
         const hv = H_(`xnew${r.key}`)
-        icon('plus', 34, y, 12, hv ? '#f1efe9' : '#8c8a84', 1.6)
-        text(newLabel(r.key), 48, y, { size: 13, color: hv ? '#efede7' : '#8c8a84' })
+        icon('plus', 34, y, 12, hv ? '#f1efe9' : DS.accent, 1.6)
+        text(newLabel(r.key), 48, y, { size: 13, color: hv ? '#efede7' : DS.accent })
         hit(8, y - 13, RWd, 27, `xnew${r.key}`, () => newInChat(r.key))
       }
     } else if (r.k === 'morechat' || r.k === 'morefold') {
@@ -184,7 +184,7 @@ export function drawSide() {
         x += width + 44
       }
     } else if (r.k === 'hint') {
-      text(r.label, 30, y, { size: 12, color: '#6f6d68' })
+      text(r.label, 30, y, { size: 12, color: DS.accent })
     } else if (r.k === 'grp') {
       const pj = r.proj,
         act = r.gi === -3, // the chats being answered right now
@@ -199,17 +199,17 @@ export function drawSide() {
         })
         st.dirty = true
       }
-      if (pj) icon('folder', 26, y, 13, st.proj === pj.id ? '#e8b84a' : '#9c9a94', 1.4)
+      if (pj) icon('folder', 26, y, 13, st.proj === pj.id ? '#e8b84a' : DS.accent, 1.4)
       const w = text(r.label, w0, y, {
         size: 12.5,
-        color: act ? '#e8b84a' : H_(`g${r.gi}`) ? '#d6d4ce' : pj && st.proj === pj.id ? '#e8b84a' : '#9c9a94',
+        color: act ? '#e8b84a' : H_(`g${r.gi}`) ? '#d6d4ce' : pj && st.proj === pj.id ? '#e8b84a' : DS.accent,
       })
       if (r.search)
-        text(String(r.search), 393 + Rr, y, { size: 12, color: '#7d7b75', align: 'r' }) // a search: how many from this folder
+        text(String(r.search), 401 + Rr, y, { size: 12, color: DS.accent, align: 'r' }) // a search: how many from this folder
       else if (act) {
         // the section stays open: no fold arrow
       } else if (r.gi !== -2) {
-        icon(st.gfold[r.gi] ? 'chevR' : 'chevD', w0 + w + 11, y + 1, 12, '#9c9a94', 1.6)
+        icon(st.gfold[r.gi] ? 'chevR' : 'chevD', w0 + w + 11, y + 1, 12, DS.accent, 1.6)
         hit(
           8,
           y - 13,
@@ -222,13 +222,13 @@ export function drawSide() {
           },
           pj ? { ctx: () => projMenu(pj, 40, y + 14) } : undefined,
         )
-      } else if (r.gi === -2) icon('pin', 18 + w + 12, y, 11, '#9c9a94', 1.4)
+      } else if (r.gi === -2) icon('pin', 18 + w + 12, y, 11, DS.accent, 1.4)
       if (pj) {
         const hv = H_(`pn${pj.id}`),
           hd = H_(`pm${pj.id}`)
-        icon('plus', 372 + Rr, y, 15, hv ? '#ffffff' : '#a3a19b', 1.6)
+        icon('plus', 388 + Rr, y, 15, hv ? '#ffffff' : DS.accent, 1.6)
         hit(
-          358 + Rr,
+          366 + Rr,
           y - 13,
           28,
           26,
@@ -239,8 +239,8 @@ export function drawSide() {
           },
           { tip: `New chat in ${pj.name}` },
         )
-        icon('dots', 393 + Rr, y, 18, hd ? '#ffffff' : '#a3a19b', 1.4, true)
-        hit(382 + Rr, y - 13, 26, 26, `pm${pj.id}`, () => projMenu(pj, Math.min(215, V.SBW - 205), y + 14))
+        icon('dots', 401 + Rr, y, 18, hd ? '#ffffff' : DS.accent, 1.4, true)
+        hit(390 + Rr, y - 13, 26, 26, `pm${pj.id}`, () => projMenu(pj, Math.min(215, V.SBW - 205), y + 14))
       }
     } else if (r.k === 'recent') {
       drawRecent(r, y, Rr, RWd)
@@ -262,7 +262,7 @@ export function drawSide() {
       }
       let title = c.title
       // the title stops before whatever sits on the right (its age, the pin, the folding arrow, the dots), measured, not guessed
-      const rightEdge = 393 + Rr - 2,
+      const rightEdge = 401 + Rr - 2,
         reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0),
         maxT = rightEdge - (x + 26) - reserve
       while (mw(title, 14.5) > maxT && title.length > 3) title = title.slice(0, -1)
@@ -270,10 +270,10 @@ export function drawSide() {
       {
         const kc = {
           schedule: ['clock', '#d99a1f'],
-          group: ['users', '#8c8a84'],
-          sub: ['branch', '#8c8a84'],
+          group: ['users', DS.accent],
+          sub: ['branch', DS.accent],
           routine: ['play', '#d99a1f'],
-        }[c.kind] || ['chat', '#8c8a84']
+        }[c.kind] || ['chat', DS.accent]
         if (LIVE && (RUNNING.has(c.id) || (c.kids && V.convs.some((k) => k.parent === c.id && RUNNING.has(k.id)))))
           text(G.brl('helix'), x + 7, y, {
             size: 14,
@@ -305,14 +305,14 @@ export function drawSide() {
         weight: sel ? 600 : 400,
         raw: 1, // the chat's title is the person's own
       })
-      if (c.pin && !hov && !sel) icon('pin', 393 + Rr, y, 12, '#8c8a84', 1.4)
+      if (c.pin && !hov && !sel) icon('pin', 401 + Rr, y, 12, DS.accent, 1.4)
       else if (LIVE && c.ts && !hov && !sel && !c.kids)
-        text(ago(c.ts), 393 + Rr, y + 1, { size: 12, color: '#7d7b75', align: 'r' })
+        text(ago(c.ts), 401 + Rr, y + 1, { size: 12, color: DS.accent, align: 'r' })
       if (c.kids) {
         // after the title (which starts at x + 26): a chevron and how many sub-chats are under it, so a folded parent says what it holds
         const cx = x + 26 + w + 12,
           n = String(c.kids),
-          on2 = H_(`f${c.id}`) ? '#f1efe9' : '#a9a7a1'
+          on2 = H_(`f${c.id}`) ? '#f1efe9' : DS.accent
         icon(st.fold[c.id] ? 'chevR' : 'chevD', cx, y + 1, 12, on2, 1.6)
         text(n, cx + 10, y + 1, { size: 11.5, color: on2 })
         hit(cx - 10, y - 12, 30 + mw(n, 11.5), 24, `f${c.id}`, () => {
@@ -321,8 +321,8 @@ export function drawSide() {
         })
       }
       if (sel || hov) {
-        icon('dots', 393 + Rr, y, 18, '#cfcdc7', 1.4, true)
-        hit(376 + Rr, y - 13, 30, 26, `k${c.id}`, () => convMenu(c.id, Math.min(215, V.SBW - 205), y + 14))
+        icon('dots', 401 + Rr, y, 18, '#cfcdc7', 1.4, true)
+        hit(384 + Rr, y - 13, 30, 26, `k${c.id}`, () => convMenu(c.id, Math.min(215, V.SBW - 205), y + 14))
       }
     }
   })
@@ -348,14 +348,14 @@ export function drawSide() {
     const up = H_('upd')
     rect(8, 1090, 403 + Rr, 32, up ? '#313130' : '#2a2a28', { r: 8 })
     text('Update available', 18, 1105, { weight: 500, color: '#efede7' })
-    icon('arrow', 397 + Rr, 1105, 14, '#cfcdc7', 1.6)
+    icon('arrow', 405 + Rr, 1105, 14, '#cfcdc7', 1.6)
     hit(8, 1090, 403 + Rr, 32, 'upd', () => toast('You are on the latest build of this demo'))
   } else drawUpdateRow(Rr)
 
   // the last row of the sidebar is Settings
-  icon('gear', 26, 1141, 16, H_('usr') ? '#ffffff' : '#a9a7a1', 1.4)
-  text('Settings', 44, 1140, { size: 14.5, color: H_('usr') ? '#ffffff' : '#c3c1bb', nb: 1 })
-  text('Ctrl ,', 393 + Rr, 1141, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
+  icon('gear', 26, 1141, 16, H_('usr') ? '#ffffff' : DS.accent, 1.4)
+  text('Settings', 44, 1140, { size: 14.5, color: H_('usr') ? '#ffffff' : '#e3e1db', nb: 1 })
+  text('Ctrl ,', 401 + Rr, 1141, { size: 11.5, color: DS.accent, align: 'r', nb: 1 })
   hit(8, 1126, 403 + Rr, 30, 'usr', () => {
     st.menu = null
     goPage('Settings')

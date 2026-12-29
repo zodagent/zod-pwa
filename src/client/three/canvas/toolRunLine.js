@@ -5,9 +5,7 @@ import { sourcesOf } from './decisionParse.js'
 import { LABEL, srcInk } from './decisionRow.js'
 import { mw, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
-import { MONO } from './renderCore.js'
 import { SP } from './rhythm.js'
-import { G } from './shared.js'
 import { fmtDur, toolFailed } from './toolPanel.js'
 
 /**
@@ -49,13 +47,9 @@ export function runSummary(m, X, c, w) {
   return SP.fold + srcs.length * SP.line + SP.gap
 }
 
-/** How a reply stands, at the right of its header: a spinner while it works, the word "failed" when a step failed, and nothing when all went well.
+/** How a reply stands, at the right of its header: the word "failed" when a step failed, and nothing otherwise (a reply that is working says so once, in its own status line and the rows' loaders, never again here).
  *  Returns the room it took, so the model's name can sit next to it. */
 export function replyStatus(m, right, y) {
-  if (m.thinking || (m.streaming && st.busy)) {
-    text(G.brl('wave'), right - 6, y, { size: 13, fam: MONO, color: '#e8b84a', align: 'c', nb: 1 })
-    return 22
-  }
   if (!(m.tools || []).some(toolFailed)) return 0
   text('failed', right, y, { size: 11.5, color: '#e5857d', align: 'r' })
   return mw('failed', 11.5) + 12

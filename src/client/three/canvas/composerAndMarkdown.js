@@ -366,9 +366,11 @@ export function drawComposer() {
   pickBackdrop()
   if (sg.length) drawSugg(g, takeSugg) // the / and @ lists and the pickers: aligned rows, soft highlight, keys at the foot (suggestDraw.js)
   const live = st.busy ? statusFor(st.sel) : null,
-    calm = live?.phase === 'wait' // waiting for the person's OK: nothing spins, the mark breathes slowly
+    calm = live?.phase === 'wait', // waiting for the person's OK: nothing spins, the mark breathes slowly
+    inChat = !!live && !calm && performance.now() - (V.liveLineAt || 0) < 150, // the reply's own status line is on screen: the box does not say it all again
+    status = !!live && !inChat // the box tells it itself: one loader, no cursor beside it
   if (calm) V.GA = ga0 * (0.55 + 0.45 * Math.sin(performance.now() / 650))
-  if (!st.busy || calm) G.logoMark(cl + 26, bottom - 24, 17) // while the agent works the braille spinner takes the logo's place
+  if (!st.busy || live) G.logoMark(cl + 26, bottom - 24, 17) // the mark stays; the one loader is the status line's (the braille spinner only when there is no status to tell)
   if (calm) {
     V.GA = ga0 * G.clamp((sk - 0.45) * 2.2, 0, 1)
     dirty()
@@ -386,15 +388,19 @@ export function drawComposer() {
   if (hasT) {
     drawInputLines(wrapSp(st.input, g.maxIn), cl + 50, top + 24, foc, g.n, g.maxIn)
   } else {
-    // while Zod works the box says what it is doing, with a loader for that kind of work; waiting for your OK it is calm and amber (after the cursor, never under it)
-    if (live)
-      drawStatus({ ...live, text: sentence(live) }, cl + 50 + caretSlot(foc), top + 24, {
+    // while Zod works, what it is doing is told ONCE: by the reply's own line in the chat, and here only when that line is not on screen (one loader, its words, how long).
+    // Waiting for your OK it is calm and amber. When the chat tells it, the box just says what typing does now.
+    const slot = caretSlot(foc && !status)
+    if (status)
+      drawStatus({ ...live, text: sentence(live) }, cl + 50, top + 24, {
         size: 15,
         maxW: cw2 - 150,
         color: calm ? '#e8b84a' : '#d9b25a',
       })
-    else text(composerHint(), cl + 50 + caretSlot(foc), top + 24, { size: 15, color: '#a3a19b', nofade: 1 })
-    if (foc) shapeshifter(cl + 51, top + 24, 20, '', 15)
+    else if (inChat)
+      text('Type to queue your next message', cl + 50 + slot, top + 24, { size: 15, color: '#8c8a84', nofade: 1 })
+    else text(composerHint(), cl + 50 + slot, top + 24, { size: 15, color: '#a3a19b', nofade: 1 })
+    if (foc && !status) shapeshifter(cl + 51, top + 24, 20, '', 15)
   }
   const by = bottom - 24,
     ok = st.input.trim() || st.att.length
@@ -410,7 +416,7 @@ export function drawComposer() {
   const sy = bottom - 24
   V.GA = ga0
   G.spinner.position.set(cl + 26, -sy, 0)
-  G.spinner.visible = st.busy && !calm && !st.modal && !G.FULLONLY()
+  G.spinner.visible = st.busy && !live && !st.modal && !G.FULLONLY()
 }
 
 /* =====================================================================

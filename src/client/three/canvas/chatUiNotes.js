@@ -2,7 +2,7 @@
 // hub's history has just what was typed and written by a model, so without this the model does not know a card is open or what the person pressed, and asks
 // "which project?". Each send carries a short digest, kept out of the saved chat, so the model can answer about the card and act on it with its own tools.
 
-import { contextParts, updateView } from '../zodLive.js'
+import { contextParts } from '../zodLive.js'
 import { conv, msgsOf, st } from './appState.js'
 import { actSteps } from './chatSay.js'
 import { folderLabel } from './composerPicks.js'
@@ -10,7 +10,7 @@ import { CX } from './mainLayout.js'
 import { setSchema } from './settingsSchema.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
-import { UPD } from './sidebarRows.js'
+import { updView } from './sidebarRows.js'
 
 const LAST = 8 // the most recent page-only messages of this chat that are described
 const CLIP = 420
@@ -179,7 +179,7 @@ const FENCE = /```(zod-[a-z]+)\n([\s\S]*?)\n```/g
 function facts() {
   const un = (st.notes || []).filter((n) => n.unread).length
   const rt = st.routines || []
-  const v = updateView(UPD.s)
+  const v = updView()
   return [
     `chat "${conv(st.sel)?.title || 'New chat'}" in folder ${folderLabel()}`,
     `mode ${st.mode}, model ${st.model}`,
