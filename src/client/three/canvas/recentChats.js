@@ -19,6 +19,20 @@ export function pickRecent(
     .map((c) => ({ c, folder: folderOf(c) }))
 }
 
+/**
+ * The chat an arrow in the header opens: the neighbour of `sel` in the Recent list (ids, newest first). Back is the next older chat, forward the next newer one;
+ * null when there is none (the arrow is dim). From a chat that is not in the list (a pinned or an empty new one), back goes to the newest recent chat.
+ * @param {string[]} ids
+ * @param {string} sel
+ * @param {'back' | 'fwd'} dir
+ * @returns {string | null}
+ */
+export function recentStep(ids, sel, dir) {
+  const i = ids.indexOf(sel)
+  if (dir === 'back') return (i < 0 ? ids[0] : ids[i + 1]) ?? null
+  return i > 0 ? ids[i - 1] : null
+}
+
 const KEY = 'zod.recentHidden'
 
 /** The chats the person took off the list, kept in this browser (a convenience, so it may come back empty). */

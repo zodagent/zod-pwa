@@ -91,7 +91,7 @@ function removeConv(id, word) {
   V.convs = V.convs.filter((k) => !all.includes(k))
   if (LIVE && serverChatIds.has(id)) LIVE.chatOp('delete', id).catch(() => {})
   if (st.sel === id || kids.some((k) => k.id === st.sel))
-    select((V.convs.find((k) => k.g === 1) || V.convs[0] || { id: 'c0' }).id, false)
+    select((V.convs.find((k) => k.g === 1) || V.convs[0] || { id: 'c0' }).id)
   V.persist()
   toast(`${word} “${c.title.length > 26 ? `${c.title.slice(0, 26)}…` : c.title}”`, () => {
     V.convs.splice(Math.min(idx, V.convs.length), 0, ...all)

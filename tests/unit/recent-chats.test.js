@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { pickRecent } from '../../src/client/three/canvas/recentChats.js'
+import { pickRecent, recentStep } from '../../src/client/three/canvas/recentChats.js'
 
 const c = (id, ts, extra = {}) => ({ id, title: id, ts, ...extra })
 
@@ -26,4 +26,15 @@ test('the latest chats, newest first, each with its folder; not pinned, running,
   expect(got[0].folder).toBe('Downloads')
   expect(pickRecent(convs, { cap: 2 })).toHaveLength(2)
   expect(pickRecent([])).toEqual([])
+})
+
+test('the header arrows step through the Recent list: back is older, forward is newer, none past the ends', () => {
+  const ids = ['new', 'mid', 'old']
+  expect(recentStep(ids, 'mid', 'back')).toBe('old')
+  expect(recentStep(ids, 'mid', 'fwd')).toBe('new')
+  expect(recentStep(ids, 'old', 'back')).toBeNull()
+  expect(recentStep(ids, 'new', 'fwd')).toBeNull()
+  expect(recentStep(ids, 'pinned', 'back')).toBe('new') // a chat outside the list: back enters it at the newest
+  expect(recentStep(ids, 'pinned', 'fwd')).toBeNull()
+  expect(recentStep([], 'x', 'back')).toBeNull()
 })

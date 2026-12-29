@@ -9,11 +9,13 @@ import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
 import { drawPlanSticky } from './planCard.js'
+import { recentStep } from './recentChats.js'
 import { AN, anim, every, setClip } from './renderCore.js'
 import { daemonBadge, daemonPulse } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
+import { recentNow } from './sidebarRecent.js'
 import { clamp } from './uiControls.js'
 import { wallOn } from './wallpaper.js'
 
@@ -244,36 +246,12 @@ export function drawHeader() {
     hit(10, 6, 58, 28, 'logo', toggleSide) // the logo still opens and closes it, as before
   }
   if (V.W >= 600 && !onPage) {
-    btn(
-      'bk',
-      'back',
-      x0 + 32,
-      20,
-      16,
-      () => {
-        if (st.hi > 0) {
-          st.hi--
-          select(st.hist[st.hi], false)
-        }
-      },
-      false,
-      st.hi > 0 ? '#a9a7a1' : '#55534e',
-    )
-    btn(
-      'fw',
-      'fwd',
-      x0 + 62,
-      20,
-      16,
-      () => {
-        if (st.hi < st.hist.length - 1) {
-          st.hi++
-          select(st.hist[st.hi], false)
-        }
-      },
-      false,
-      st.hi < st.hist.length - 1 ? '#a9a7a1' : '#55534e',
-    )
+    // the arrows step through the Recent chats of the sidebar: back to the next older one, forward to the next newer one
+    const ids = recentNow().map((r) => r.c.id)
+    const older = recentStep(ids, st.sel, 'back')
+    const newer = recentStep(ids, st.sel, 'fwd')
+    btn('bk', 'back', x0 + 32, 20, 16, () => older && select(older), false, older ? '#a9a7a1' : '#55534e')
+    btn('fw', 'fwd', x0 + 62, 20, 16, () => newer && select(newer), false, newer ? '#a9a7a1' : '#55534e')
   }
 }
 

@@ -62,8 +62,6 @@ export const st = {
   ctx: { mcp: false, mem: false },
   conn: {},
   moreConn: false,
-  hist: ['c0'],
-  hi: 0,
   n: 0,
   dirty: true,
   sbDock: undefined,
@@ -401,7 +399,7 @@ export function msgsOf(id) {
 }
 
 /* ---------- actions ---------- */
-export function select(id, push = true) {
+export function select(id) {
   st.sel = id
   st.busy = RUNNING.has(id) // the meter is the server's word for this chat, not what the last one was doing
   st.view = 'chat'
@@ -424,11 +422,6 @@ export function select(id, push = true) {
         V.persist()
       }
     } else projUse(null)
-  }
-  if (push) {
-    st.hist = st.hist.slice(0, st.hi + 1)
-    st.hist.push(id)
-    st.hi = st.hist.length - 1
   }
   dirty()
 }
