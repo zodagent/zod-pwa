@@ -20,3 +20,19 @@ export const conversationOf = (messages) => {
   )
   return talk.slice(0, -1).map((m) => ({ role: m.role, text: m.content }))
 }
+
+const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
+
+/** The chat as plain text, so a provider that rejects tool calls without a tool list still takes it when words are asked for. */
+export function flatten(messages) {
+  return messages.map((m) => {
+    if (m.role === 'tool') return { role: 'user', content: `[a tool returned]\n${m.content}` }
+    if (m.tool_calls)
+      return {
+        role: 'assistant',
+        content:
+          `${m.content || ''}[called ${m.tool_calls.map((c) => `${c.function.name} ${clip(c.function.arguments, 200)}`).join('; ')}]`.trim(),
+      }
+    return m
+  })
+}

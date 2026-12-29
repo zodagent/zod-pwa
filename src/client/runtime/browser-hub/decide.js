@@ -224,12 +224,13 @@ function verdictOf(answers, state, model, t = T) {
       why: whyOf(model, 'needs the person', pAsk),
       brief: 'Ask the person, in one or two plain sentences, for the one thing you need to go on.',
     }
-  if (state.did && prob('stuck') >= t.stuck)
+  if (state.did && !state.rerouted && prob('stuck') >= t.stuck)
     return {
       op: 'answer',
+      stuck: true, // the harness takes a new route first (reroute.js); this reply is for when the routes are used up
       why: whyOf(model, 'going in circles', prob('stuck')),
       brief:
-        'The steps are going in circles. Say what was tried, what each returned and what is in the way, and the different route that is left. Do not hand the job or a menu of choices to the person.',
+        'The steps went in circles and the other routes were tried too. Say what was tried, what each returned and what is in the way. Never name a route as "left" that was not tried, and do not hand the job or a menu of choices to the person: ask only for what only they hold.',
     }
   const pDone = trusted('done', 'more_to_do')
   if (state.did && state.last?.ok !== false && pDone >= t.done)

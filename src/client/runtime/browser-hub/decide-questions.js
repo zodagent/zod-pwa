@@ -69,7 +69,7 @@ export function questionsFor(
     ...(memory
       ? {
           needs_memory: YES_NO(
-            'Does answering depend on something the person told the assistant before (their preferences, names, earlier decisions) that may be in the notes it kept?',
+            'Does answering depend on something the person told the assistant in an earlier chat (their preferences, names, earlier decisions) that may be in the notes it kept? Not for anything already said in "conversation" (a draft, an offer, a name): that is read there.',
             'Earlier notes could change the answer.',
             'The request stands on its own.',
           ),

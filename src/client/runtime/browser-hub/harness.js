@@ -7,11 +7,12 @@ import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
 import { decisionArgs, modelsOf } from './decision-args.js'
-import { conversationOf, readsOnly, withEvidence } from './harness-helpers.js'
+import { conversationOf, flatten, readsOnly, withEvidence } from './harness-helpers.js'
 import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { sameRun } from './policy-state.js'
+import { mayReroute, reroute } from './reroute.js'
 import { steerStep } from './steer.js'
 import { readTurn } from './stream.js'
 import { thinking } from './thought-keep.js'
@@ -20,21 +21,9 @@ const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
 const MAX_CONSULTS = 3 // after this many unsure steps in a run, the turn ends with an account of what was done
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
-export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
-/** The chat as plain text, so a provider that rejects tool calls without a tool list still takes it when words are asked for. */
-export function flatten(messages) {
-  return messages.map((m) => {
-    if (m.role === 'tool') return { role: 'user', content: `[a tool returned]\n${m.content}` }
-    if (m.tool_calls)
-      return {
-        role: 'assistant',
-        content:
-          `${m.content || ''}[called ${m.tool_calls.map((c) => `${c.function.name} ${clip(c.function.arguments, 200)}`).join('; ')}]`.trim(),
-      }
-    return m
-  })
-}
+export { flatten } from './harness-helpers.js'
+export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`)
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid, plans }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
@@ -540,6 +529,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       mode: run.mode,
       recalled: run.recalled,
       canPlan,
+      rerouted: history.length === run.reroutedAt, // the step right after a new route was ordered
       checklist: planNote(st.planList),
     }
     const replayed = await plans.policy.replay?.(run, step) // System 3 replays a habit's next call: no decision-model request, no arguments to write (levers.js)
@@ -555,6 +545,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
 
   /** What the decision leads to: a wait or a switch System 3 ordered, a plan, a consultation, a reuse, a call, or the end of the loop. */
   async function dispatch(run, d, step) {
+    if (mayReroute(run, d)) return reroute(run, d, showDecision) // going in circles: take another route before ending
     if (d.op === 'wait' || d.op === 'switch') return steerStep(run, d, showDecision) // System 3 ordered it (steer.js), when modelRunsSteps is on
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
