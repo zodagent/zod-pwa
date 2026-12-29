@@ -3,13 +3,16 @@
 
 import { dirty } from './appState.js'
 import { toast } from './chatActions.js'
+import { note } from './chatSay.js'
+import { createFeed, feedView, feedWords } from './daemonActivity.js'
 import { openDownload } from './daemonNeeded.js'
 import { setupSteps } from './daemonSetup.js'
+import { every } from './renderCore.js'
 
 // What the daemon is doing now, asked of the hub every few seconds while this section is open: { running, paired, version, port, paused, extension }.
 const D = { v: null, t: 0 }
-async function load(force, every = 4000) {
-  if (!force && D.t && performance.now() - D.t < every) return
+async function load(force, ms = 4000) {
+  if (!force && D.t && performance.now() - D.t < ms) return
   D.t = performance.now() || 1
   try {
     const j = await (await fetch('/api/daemon')).json()
@@ -19,6 +22,49 @@ async function load(force, every = 4000) {
   }
   dirty()
 }
+
+// Who is using the daemon and what they called (/api/daemon/activity): asked while the header plug or the card is drawn, only while the daemon is paired
+// and the page is shown. One timer for the life of the page (renderCore's every(): it ends with the page), which asks when the feed says it is due (2 s while
+// things change, 10 s when quiet, rarely when this daemon has no feed). The hub passes the call through (a page cannot hold the daemon's event stream).
+const feed = createFeed({
+  fetchImpl: (url) => fetch(url),
+  onChange: () => dirty(),
+  onFail: (it, n) => {
+    const who = it.client ? ` (${it.client})` : ''
+    const why = it.error ? `: ${String(it.error).slice(0, 100)}` : ''
+    note('warning', `Daemon tool failed: ${it.tool}${who}${why}${n > 1 ? ` and ${n - 1} more` : ''}`)
+  },
+})
+let watching = false
+function watch() {
+  if (watching) return
+  watching = true
+  every(() => {
+    if (document.hidden) return
+    if (!(D.v?.running && D.v.paired)) {
+      // no daemon to ask (or this browser is not connected): nothing is held from an earlier one
+      if (feed.state.loaded || feed.state.unsupported || feed.state.error) feed.reset()
+      return
+    }
+    feed.tickPulse()
+    if (feed.due()) void feed.poll()
+  }, 2000)
+}
+
+/** What the card shows of the daemon's activity: { status, error, pulse, clients, calls } (see daemonActivity.js). */
+export function daemonActivity() {
+  watch()
+  return feedView(feed.state, Date.now())
+}
+
+/** True while some client called the daemon in the last 10 s: the header plug pulses. */
+export function daemonPulse() {
+  watch()
+  return feed.state.pulse
+}
+
+/** The activity in words, for the model. */
+export const daemonActivityWords = () => feedWords(feed.state, Date.now())
 
 async function ask(method, action) {
   try {
@@ -60,6 +106,7 @@ async function pair(code) {
  */
 export function daemonBadge() {
   void load(false, 10000)
+  watch()
   const j = D.v
   // titles are short: they are shown as a toast on the icon, in a panel only a few hundred pixels wide
   if (!j) return { color: '#8c8a84', kind: 'info', title: 'Checking the daemon…', act: 'settings', ok: false }
@@ -104,6 +151,7 @@ export function daemonView() {
     needsCode: up && !paired,
     pair,
     steps: setupSteps(j),
+    activity: up && paired ? daemonActivity() : null,
     allSet: up && paired && !!j.extension?.connected,
   }
 }

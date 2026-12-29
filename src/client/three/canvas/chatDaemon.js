@@ -4,10 +4,11 @@
 import { dirty } from './appState.js'
 import { copyText } from './chatActions.js'
 import { plain } from './chatAsk.js'
+import { activityBlock } from './chatDaemonActivity.js'
 import { headline, hintLine } from './chatMin.js'
 import { text } from './drawPrimitives.js'
 import { inlineField } from './inlineField.js'
-import { daemonView } from './settingsDaemon.js'
+import { daemonActivityWords, daemonView } from './settingsDaemon.js'
 import { G } from './shared.js'
 
 const code = { v: '' } // the pairing code being typed
@@ -50,6 +51,7 @@ export function daemonCard(_b, X, c, width) {
         yy += stepLines(x, yy, w, st, i)
       })
     }
+    if (v.activity) yy += activityBlock(x, yy + 4, w, v.activity) + 4
     if (v.needsCode) {
       text('Pairing code', x, yy + 13, { size: 12.5, color: '#8c8a84' })
       inlineField(x + 90, yy, 190, code, 'v', 'dmc', { placeholder: 'from zod-daemon pair' })
@@ -75,5 +77,6 @@ export function daemonCard(_b, X, c, width) {
 /** The card in words, for the model (chatUiNotes.js): the headline and each line with its detail. */
 G.daemonSummary = () => {
   const v = daemonView()
-  return `${v.badge.title}. ${v.rows.map((r) => `${r.l}: ${r.value}${r.d ? ` (${r.d})` : ''}`).join('; ')}`
+  const state = `${v.badge.title}. ${v.rows.map((r) => `${r.l}: ${r.value}${r.d ? ` (${r.d})` : ''}`).join('; ')}`
+  return v.activity ? `${state} ${daemonActivityWords()}` : state
 }

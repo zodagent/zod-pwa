@@ -10,7 +10,7 @@ import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
 import { drawPlanSticky } from './planCard.js'
 import { AN, anim, every, setClip, withFx } from './renderCore.js'
-import { daemonBadge } from './settingsDaemon.js'
+import { daemonBadge, daemonPulse } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
@@ -338,6 +338,8 @@ export function drawHeaderRight() {
         false,
         b.color,
       )
+      // a client is calling the daemon right now (Claude Code and the like): a small green dot beside the plug that breathes
+      if (daemonPulse()) disc(x + 9, y - 9, 3.2, '#4ec27a', 0.55 + 0.45 * Math.sin(performance.now() / 260))
     } else if (it.k === 'bell') {
       btn(
         id,
