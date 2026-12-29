@@ -4,7 +4,7 @@
 import { H_, st } from './appState.js'
 import { clip } from './chatSay.js'
 import { mw, rect, text } from './drawPrimitives.js'
-import { hit } from './hitRegions.js'
+import { hit, icon } from './hitRegions.js'
 import { MONO } from './renderCore.js'
 import { V } from './shared.js'
 
@@ -59,7 +59,26 @@ function wrapLabel(label, w, wt) {
   return lines
 }
 
-/** A short list, one line each: { mark, text, chip ("×3" after the title), sub, dim, action: { label, fn, danger } }; a small head above it. Returns the height. */
+/** The buttons at the right end of a row (Dismiss, Mark read, Open), the last one at `right`. */
+function drawActions(acts, widths, right, yy, idp) {
+  let ax = right
+  acts.forEach((act, j) => {
+    const key = `${idp}${j}`,
+      hv = H_(key)
+    text(act.label, ax, yy + 9, {
+      size: 12.5,
+      weight: 600,
+      color: hv ? '#ffffff' : act.on ? '#e8b84a' : act.danger ? '#c0605a' : '#8c8a84',
+      align: 'r',
+      nb: 1,
+    })
+    if (hv) rect(ax - widths[j], yy + 18, widths[j], 1, '#ffffff', { opacity: 0.6 })
+    hit(ax - widths[j] - 8, yy - 4, widths[j] + 16, 26, key, act.fn)
+    ax -= widths[j] + 16
+  })
+}
+
+/** A short list, one line each: { mark, text, chip ("×3" after the title), tag (the folder, muted), fold ({ open, fn }: a chevron that opens a group), indent, sub, dim, action: { label, fn, danger } }; a small head above it. Returns the height. */
 export function listLines(x, y, w, head, rows, id) {
   let yy = y
   if (head) {
@@ -70,36 +89,41 @@ export function listLines(x, y, w, head, rows, id) {
     const acts = r.actions || (r.action ? [r.action] : []),
       widths = acts.map((a) => mw(a.label, 12.5, 600)),
       aw = widths.reduce((n, v) => n + v + 16, 0)
-    text(r.mark || '·', x + 2, yy + 9, { size: 13, color: r.markColor || '#6f6d68', nb: 1 })
-    const tw = text(
-      clip(r.text, Math.max(10, Math.floor((w - aw - 60 - (r.chip ? 40 : 0)) / (r.sub ? 14 : 7.2)))),
-      x + 20,
-      yy + 9,
-      {
-        size: 13,
-        color: r.dim ? '#6f6d68' : '#d3d1cb',
-        nb: 1,
-      },
-    )
-    if (r.chip) text(r.chip, x + 20 + tw + 9, yy + 9, { size: 12, weight: 600, color: '#8c8a84', nb: 1 }) // how many of the same: "×3"
+    const xi = x + (r.indent || 0) // a member of an opened group sits a little in
+    text(r.mark || '·', xi + 2, yy + 9, { size: 13, color: r.markColor || '#6f6d68', nb: 1 })
+    // the title gets what is left of the line after the buttons, the time, the folder, the count and the chevron (measured, not guessed)
+    const avail =
+      w -
+      aw -
+      (r.indent || 0) -
+      34 -
+      (r.sub ? mw(clip(r.sub, 60), 12) + 24 : 0) -
+      (r.chip ? mw(r.chip, 12, 600) + 16 : 0) -
+      (r.tag ? mw(clip(r.tag, 14), 12) + 14 : 0) -
+      (r.fold ? 22 : 0)
+    let shown = r.text
+    while (shown.length > 4 && mw(shown, 13) > avail) shown = shown.slice(0, -2)
+    const tw = text(shown === r.text ? shown : `${shown.trimEnd()}…`, xi + 20, yy + 9, {
+      size: 13,
+      color: r.dim ? '#6f6d68' : '#d3d1cb',
+      nb: 1,
+    })
+    let cx = xi + 20 + tw + 9
+    if (r.tag) cx += text(clip(r.tag, 14), cx, yy + 9, { size: 12, color: '#6f6d68', nb: 1 }) + 9 // the folder it is from
+    if (r.fold) {
+      // a group that holds several: a chevron and how many, like a folded parent chat in the sidebar; a press opens or shuts it
+      const fid = `${id}${i}f`,
+        hv = H_(fid),
+        ink = hv ? '#f1efe9' : '#a9a7a1',
+        n = r.chip || ''
+      icon(r.fold.open ? 'chevD' : 'chevR', cx + 4, yy + 10, 11, ink, 1.6)
+      if (n) text(n, cx + 16, yy + 9, { size: 12, weight: 600, color: ink, nb: 1 })
+      hit(xi + 16, yy - 4, tw + (cx - xi - 20 - tw) + 24 + (n ? mw(n, 12, 600) : 0), 26, fid, r.fold.fn)
+    } else if (r.chip) text(r.chip, cx, yy + 9, { size: 12, weight: 600, color: '#8c8a84', nb: 1 }) // how many of the same: "×3"
 
     if (r.sub)
       text(clip(r.sub, 60), x + w - aw - 8, yy + 9, { size: 12, color: r.subColor || '#6f6d68', align: 'r', nb: 1 })
-    let ax = x + w
-    acts.forEach((act, j) => {
-      const key = `${id}${i}_${j}`,
-        hv = H_(key)
-      text(act.label, ax, yy + 9, {
-        size: 12.5,
-        weight: 600,
-        color: hv ? '#ffffff' : act.on ? '#e8b84a' : act.danger ? '#c0605a' : '#8c8a84',
-        align: 'r',
-        nb: 1,
-      })
-      if (hv) rect(ax - widths[j], yy + 18, widths[j], 1, '#ffffff', { opacity: 0.6 })
-      hit(ax - widths[j] - 8, yy - 4, widths[j] + 16, 26, key, act.fn)
-      ax -= widths[j] + 16
-    })
+    drawActions(acts, widths, x + w, yy, `${id}${i}_`)
     yy += 24
   })
   return yy - y + 6

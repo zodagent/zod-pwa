@@ -12,10 +12,11 @@ import { extensionHint, installHint } from './daemonNeeded.js'
 import { text } from './drawPrimitives.js'
 import { inlineField } from './inlineField.js'
 import { CX } from './mainLayout.js'
-import { chipOf, groupNotes } from './noteGroups.js'
+import { groupNotes } from './noteGroups.js'
+import { noteLooks, noteRows } from './noteRows.js'
 import { ago } from './pageWidgets.js'
 import { MONO } from './renderCore.js'
-import { noteOpen, runRoutine } from './routinesPage.js'
+import { runRoutine } from './routinesPage.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
 import { UPD, updateAct } from './sidebarRows.js'
@@ -32,8 +33,11 @@ function notifications(_b, X, c, width) {
       ),
       per = 8 * (st.notePages || 1),
       // the same notification again and again is one row with a count; every number on this card counts rows as shown, and the chip says how many each stands for
-      rows = groupNotes(notes),
-      unreadRows = groupNotes(all.filter((n) => n.unread)).length
+      rows = groupNotes(notes, noteLooks),
+      unreadRows = groupNotes(
+        all.filter((n) => n.unread),
+        noteLooks,
+      ).length
     if (!all.length) {
       const yy = y + headline(x, y, w, 'Nothing needs you', '#3fb97a')
       return (
@@ -64,7 +68,7 @@ function notifications(_b, X, c, width) {
       [
         { label: 'Show:', dim: true },
         ...[
-          ['all', `All (${groupNotes(all).length})`],
+          ['all', `All (${groupNotes(all, noteLooks).length})`],
           ['unread', `Unread (${unreadRows})`],
           ['problems', 'Problems'],
         ].map(([k, label]) => ({
@@ -93,83 +97,7 @@ function notifications(_b, X, c, width) {
       ],
       'nti',
     )
-    yy += listLines(
-      x,
-      yy,
-      w,
-      '',
-      rows.slice(0, per).map((g) => {
-        const n = g.n, // the newest of the row; Dismiss and Mark read are for all it stands for
-          each = (op) => Promise.all(g.members.map((m) => LIVE?.noteOp(op, { id: m.id }))).catch(() => {})
-        const gone = (said) => {
-          st.notes = st.notes.filter((z) => !g.members.includes(z))
-          note(said.kind, said.text)
-        }
-        return {
-          mark: '●',
-          markColor:
-            n.level === 'bad'
-              ? '#e5534b'
-              : n.level === 'warn' || n.approval
-                ? '#d99a1f'
-                : g.unread
-                  ? '#e8b84a'
-                  : '#55534e',
-          text: clip(n.title, 60),
-          chip: chipOf(g),
-          sub: ago(n.t),
-          actions: n.approval
-            ? [
-                {
-                  label: 'Allow',
-                  on: true,
-                  fn: () => {
-                    LIVE?.answer(n.approval, true, '').catch(() =>
-                      note('danger', `I could not pass your answer on for: ${n.title}.`),
-                    )
-                    gone({ kind: 'success', text: `I allowed it: ${n.title}. I am carrying on with it.` })
-                  },
-                },
-                {
-                  label: 'Deny',
-                  fn: () => {
-                    LIVE?.answer(n.approval, false, '').catch(() => {})
-                    gone({ kind: 'info', text: `I denied it: ${n.title}. I will not do that.` })
-                  },
-                },
-              ]
-            : [
-                {
-                  label: 'Open',
-                  fn: () => noteOpen(n),
-                },
-                ...(g.unread
-                  ? [
-                      {
-                        label: 'Mark read',
-                        fn: () => {
-                          g.members.forEach((m) => {
-                            m.unread = false
-                          })
-                          each('read')
-                          dirty()
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  label: 'Dismiss',
-                  fn: () => {
-                    each('dismiss')
-                    st.notes = st.notes.filter((z) => !g.members.includes(z))
-                    dirty()
-                  },
-                },
-              ],
-        }
-      }),
-      'nt',
-    )
+    yy += listLines(x, yy, w, '', noteRows(rows.slice(0, per)), 'nt')
     yy += hintLine(
       x,
       yy,
