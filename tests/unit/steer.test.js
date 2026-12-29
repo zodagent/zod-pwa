@@ -120,3 +120,23 @@ test('through the host: the new actions happen only with modelInCharge and model
   }
   console.log('System 3 steering took over as:', [...seen].join(', ') || 'never')
 })
+
+test('an answer may be checked by the chat model only with steering on, and an ask or a plan is never touched', () => {
+  const fresh = () => run()
+  const settings = (extra) => ({ traces: false, modelInCharge: true, ...extra })
+  const defer = { step: () => ({ best: 7, margin: 1, raw: [] }) } // the lab seam: a player that always says "defer"
+  globalThis.__zodStepRunner = defer
+  try {
+    const answer = { op: 'answer', why: 'x', brief: '' }
+    const off = host(settings({})).cycle(fresh(), 0, answer, answer)
+    expect(off).toBe(answer) // steering off: an answer stands
+    const on = host(settings({ modelRunsSteps: true })).cycle(fresh(), 0, answer, answer)
+    expect(on.op).toBe('defer') // steering on: the chat model is asked to check it
+    for (const op of ['ask', 'plan']) {
+      const d = { op }
+      expect(host(settings({ modelRunsSteps: true })).cycle(fresh(), 0, d, d)).toBe(d)
+    }
+  } finally {
+    delete globalThis.__zodStepRunner
+  }
+})

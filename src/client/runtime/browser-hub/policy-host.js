@@ -52,9 +52,12 @@ const REUSE_VERSION = Number.parseInt(REUSE_PACK.v.slice(0, 8), 16)
 
 /** In charge: a call the network would end becomes an answer now (the exit the stuck rule uses); one it is unsure of goes to the chat model. Permissions, the gate and the budget are not touched. */
 function takeOver(d, r, mayEnd, steer = null) {
-  if (d.op !== 'call' || r.margin < TAKE_OVER_MARGIN) return null
+  // with steering on (modelRunsSteps) System 3 may also look at an ANSWER the decision model chose: have it checked by the chat model (defer) or retry the failed step first; a premature answer is
+  // the commonest slip. It never turns an answer into a different answer, and never touches "ask the person" or a plan.
+  const onAnswer = !!steer && d.op === 'answer'
+  if ((d.op !== 'call' && !onAnswer) || r.margin < TAKE_OVER_MARGIN) return null
   const act = STEP_ACTIONS[r.best]
-  if (mayEnd && ENDS.has(act))
+  if (!onAnswer && mayEnd && ENDS.has(act))
     return {
       ctl: 1,
       out: { op: 'answer', why: `the model ended the run (${act})`, brief: 'Say what was done and what is left.' },

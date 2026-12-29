@@ -62,8 +62,8 @@ export function gameFeatures(vitals, { run, d, first }) {
 /** The weights of "do what the rules do": every output at rest except `continue`, a lean toward it. Evolution starts here, as the shipped network's lab does. */
 export function startWeights(r) {
   const w = new Float64Array(GAME_WEIGHTS)
-  for (let i = 0; i < w.length; i++) w[i] = r.gauss() * 0.3
-  w[outputBias(GAME_SHAPE, STEP_ACTIONS.indexOf('continue'))] = 0.5
+  for (let i = 0; i < w.length; i++) w[i] = r.gauss() * 0.1
+  w[outputBias(GAME_SHAPE, STEP_ACTIONS.indexOf('continue'))] = 1.5 // the first run, which started at 0.5, began far below the rules and had to climb back to them
   return w
 }
 

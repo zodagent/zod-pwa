@@ -1,0 +1,15 @@
+{
+ "champion": "real-game-s3",
+ "command": "bun run buildScripts/real-game-train.mjs --seed 3 --gens 200 --pop 32 --games 24",
+ "originalHash": "e759d241287d80d3",
+ "retrainedHash": "e759d241287d80d3",
+ "identical": true,
+ "generation": [
+  34,
+  34
+ ],
+ "validation": [
+  7.563333333333331,
+  7.563333333333331
+ ]
+}

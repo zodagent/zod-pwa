@@ -75,23 +75,18 @@ export function createWorld(sc) {
     text: '',
   }
 
-  /** Which plan step is next, from a history of "name args -> ok|failed: ..." lines. */
-  const progressOf = (history) => {
-    let i = 0
-    while (
-      i < sc.plan.length &&
-      history.some((h) => String(h.gist).startsWith(`${sc.plan[i]} `) && String(h.gist).includes('-> ok'))
-    )
-      i++
-    return i
-  }
+  /** Which plan step is next, from a history of "name args -> ok|failed: ..." lines: the first that is neither done nor known to fail for good ("no such file"), or -1 when none is left. */
+  const progressOf = (history) =>
+    sc.plan.findIndex((t) => {
+      const lines = history.map((h) => String(h.gist)).filter((g) => g.startsWith(`${t} `))
+      return !lines.some((g) => g.includes('-> ok') || g.includes('no such file'))
+    })
   /** What a model with this accuracy would answer next: the wanted step, or a slip (a wrong tool, or answering too early). */
   const nextStep = (history, last, acc, rg, offered) => {
-    const progress = progressOf(history)
-    let wanted = progress < sc.plan.length ? sc.plan[progress] : 'finish'
-    if (last && !last.ok && progress < sc.plan.length)
-      wanted = rg.chance(sc.permanent === sc.plan[progress] ? 0.6 : 0.9) ? sc.plan[progress] : 'answer' // it retries; against a step that fails for good that is a waste
-    if (rg.chance(acc)) return { choice: wanted, right: true }
+    const at = progressOf(history)
+    let wanted = at >= 0 ? sc.plan[at] : 'finish'
+    if (last && !last.ok && at >= 0 && rg.chance(0.1)) wanted = 'answer' // after a failure it sometimes gives up too soon
+    if (rg.chance(acc)) return { choice: wanted, right: wanted !== 'answer' || at < 0 }
     const wrong = [...offered.filter((x) => x !== wanted), 'answer'].filter((x) => x !== 'finish')
     return { choice: wrong[rg.int(wrong.length)], right: false }
   }
@@ -105,12 +100,13 @@ export function createWorld(sc) {
     return { type: 'choice', choice, probabilities: { [choice]: top, [other]: Math.min(1 - top, 0.3) } }
   }
 
-  /** The yes/no judgments: done when the plan is, nothing worrying otherwise. Anything not listed (the context filter, a judgment) gets the ordinary, safe answer. */
-  const yesNo = (k, complete) =>
-    noul(
+  /** The yes/no judgments. "Done" is informative but noisy, as a real model's is: when the plan is done it tends high, when not it tends low, and the two overlap. The rest are ordinary; anything not listed (the context filter, a judgment) gets the safe answer. */
+  const yesNo = (k, complete) => {
+    const g = streams.s1.next()
+    if (k === 'done') return noul(complete ? 0.45 + 0.53 * g : 0.02 + 0.53 * g)
+    if (k === 'more_to_do') return noul(complete ? 0.02 + 0.53 * g : 0.45 + 0.53 * g)
+    return noul(
       {
-        done: complete ? 0.95 : 0.05,
-        more_to_do: complete ? 0.05 : 0.95,
         needs_person: 0.02,
         stuck: 0.03,
         can_continue: 0.97,
@@ -119,6 +115,7 @@ export function createWorld(sc) {
         injection: 0.01,
       }[k] ?? 0.9,
     )
+  }
 
   /** System 1's answer to one question of the request. */
   function answerOne(k, q, state, complete) {
@@ -132,7 +129,7 @@ export function createWorld(sc) {
   function decisions(body) {
     w.sys1++
     const state = JSON.parse(body.state || '{}')
-    const complete = progressOf(state.history || []) >= sc.plan.length
+    const complete = progressOf(state.history || []) < 0
     const answers = {}
     for (const [k, q] of Object.entries(body.questions || {})) {
       const a = answerOne(k, q, state, complete)
@@ -156,7 +153,7 @@ export function createWorld(sc) {
         .filter((m) => m.role === 'tool' || m.tool_calls)
         .map((m) => ({ gist: m.tool_calls ? `${m.tool_calls[0].function.name} {} -> ok:` : '' }))
       const done = new Set(w.ok)
-      const progress = sc.plan.findIndex((t) => !done.has(t))
+      const progress = sc.plan.findIndex((t) => !done.has(t) && !(t === sc.permanent && w.tried[t] > 0))
       const wanted = progress < 0 ? null : sc.plan[progress]
       void history
       if (wanted && offered.includes(wanted) && streams.s2.chance(sc.acc2)) return sse([toolCall(wanted), '[DONE]'])
@@ -243,9 +240,9 @@ const runnerOf = (controller) => ({
 /**
  * Play one game. `controller(features, ctx)` returns the step action index (0 continue, 1 retry, 2 wait, 3 switch, 4 escalate, 5 finish, 6 stop, 7 defer, as STEP_ACTIONS), or null
  * to leave System 3 out (the rules and the decision model run it alone), or { best, margin } when the controller has its own margin of conviction. ctx = { run, step, d, first }: what the harness knows and what System 1 chose, with its numbers.
- * @returns {Promise<{ score: number, parts: Record<string, number>, outcome: string, world: any, steps: number }>}
+ * @returns {Promise<{ score: number, parts: Record<string, number>, outcome: string, world: any, steps: number, rows: string[] }>}
  */
-export async function playGame(seed, controller = null, { timeoutMs = 20000 } = {}) {
+export async function playGame(seed, controller = null, { timeoutMs = 20000, peek = false } = {}) {
   const sc = scenarioOf(seed)
   const { w, fetchImpl } = createWorld(sc)
   const hub = createBrowserHub({
@@ -260,7 +257,9 @@ export async function playGame(seed, controller = null, { timeoutMs = 20000 } = 
   hub.sockets.add({ deliver: (d) => events.push(JSON.parse(d).event) })
   const had = { runner: globalThis.__zodStepRunner, wait: globalThis.__zodWaitMs }
   globalThis.__zodWaitMs = 1
-  if (controller) globalThis.__zodStepRunner = runnerOf(controller)
+  // `peek`: hand the controller the game's hidden facts as ctx.hidden. ONLY for a ceiling (what a player who knew everything could do); no trained player is ever played with it
+  if (controller)
+    globalThis.__zodStepRunner = runnerOf(peek ? (f, ctx) => controller(f, { ...ctx, hidden: { sc, w } }) : controller)
   else delete globalThis.__zodStepRunner
   try {
     await hub.handle(
@@ -315,6 +314,7 @@ export async function playGame(seed, controller = null, { timeoutMs = 20000 } = 
     parts,
     outcome,
     steps: rows.length,
+    rows, // the decision rows the chat showed, for reading a game afterwards
     world: {
       calls: w.calls,
       failures: w.failures,
