@@ -1,4 +1,3 @@
-import { fuzzyIdx } from '../../../shared/fuzzy.js'
 import { conv, dirty, H_, msgsOf, st } from './appState.js'
 import { flip, runsRtl } from './bidi.js'
 import { caretSlot, drawInputLines, shapeshifter } from './caret.js'
@@ -6,18 +5,20 @@ import { copyText, LIVE, pickRealFiles, stopStream } from './chatActions.js'
 import { attRowH, drawAttRow, drawMdImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
 import { disc, font, midY, mw, noteText, plane, rect, text } from './drawPrimitives.js'
-import { DATA, hit, I, icon } from './hitRegions.js'
+import { hit, I, icon } from './hitRegions.js'
 import { codeSegs, mdBlocks } from './markdownParser.js'
 import { listLayout } from './mdList.js'
-import { mentionItems } from './mentions.js'
 import { composerHint } from './msgNotch.js'
-import { pickBackdrop, pickRows, takeSugg } from './pickEngine.js'
-import { AN, anim, MONO, SANS, store, T } from './renderCore.js'
+import { pickBackdrop, takeSugg } from './pickEngine.js'
+import { AN, anim, MONO, store, T } from './renderCore.js'
 import { send } from './sendAndReply.js'
 import { settingsBlock } from './settingsBlock.js'
 import { G, V } from './shared.js'
 import { drawStatus, statusFor } from './statusLive.js'
 import { sentence } from './statusWords.js'
+import { composerSugg, routinesOn } from './suggest.js'
+import { drawSugg } from './suggestDraw.js'
+import { sgExtra } from './suggestModel.js'
 import { drawScrollTable } from './tableStack.js'
 import { wrapSpans } from './textOps.js'
 export function codeLine(line, x, y) {
@@ -216,10 +217,6 @@ const wrapSp = (s, maxW) => wrapSpans(s, maxW, (t) => mw(t, 15))
 const wrapInput = (s, maxW) => wrapSp(s, maxW).map((l) => l.t)
 
 // the routine that last spoke (a status), for the band above the message box; and every routine that is on, for the slash commands
-const routinesOn = () => {
-  const m = G.CX?.folders
-  return m && !m.safe ? (m.routines || []).filter((x) => x.on) : []
-}
 const modeOn = () => {
   const m = G.CX?.folders
   const k = routinesOn().find((x) => x.name === m?.ui?.from)
@@ -231,63 +228,6 @@ const clipMode = (t, w) => {
   return s
 }
 const modeBandH = () => (modeOn() ? 34 : 0)
-/** every slash command: Zod's own and the ones the routines that are on answer */
-export const slashAll = () =>
-  DATA.slash.concat(
-    routinesOn()
-      .filter((k) => k.approved && !k.broken)
-      .flatMap((k) => k.commands.map((c) => [`/${c}`, k.title])),
-  )
-
-/** What was typed after the / or @ that opens the list. */
-const typedQuery = () => /[/@]([^\s@/]*)$/.exec(st.input)?.[1] || ''
-
-/** The row of the / or @ list that Enter takes: the first, until the arrow keys move it (typing sends it back to the first). */
-export function sgMove(by, n) {
-  st.sgi = (st.sgi || 0) + by
-  if (st.sgi < 0) st.sgi = n - 1
-  if (st.sgi >= n) st.sgi = 0
-}
-
-export function composerSugg() {
-  if (st.pick) return pickRows()
-  const v = st.input
-  if (st.sgq !== v) Object.assign(st, { sgq: v, sgi: 0 })
-  if (!v) return []
-  if (v[0] === '/' && !/\s/.test(v))
-    return slashAll()
-      .filter((i) => i[0].startsWith(v.toLowerCase()))
-      .slice(0, 7)
-      .map((i) => ({ k: 'cmd', a: i[0], b: i[1], ins: `${i[0]} ` }))
-  const m = /(^|\s)@([^\s@]*)$/.exec(v)
-  if (!m) return []
-  const q = m[2].toLowerCase(),
-    // everything that can be pointed at: the places, your chats, routines, connectors and folders
-    kinds = [
-      ...[
-        'Settings',
-        'Wallpaper',
-        'Keyboard shortcuts',
-        'Notifications',
-        'Routines',
-        'Connectors',
-        'Usage',
-        'Context',
-        'Updates',
-      ].map((t) => [t, 'place']),
-      ...(st.routines || []).map((r) => [r.title, 'routine']),
-      ...(G.CX?.servers || []).map((s) => [s.name || s.id, 'connector']),
-      ...(st.projects || []).map((p) => [p.name, 'folder']),
-      ...V.convs.filter((c) => !c.fresh && !c.panelKind).map((c) => [c.title, 'chat']),
-    ]
-  const head = v.slice(0, v.length - m[2].length - 1),
-    one = (t, kind) => ({ k: 'ment', a: `@${t}`, b: kind, ins: `${head}@[${t}] ` })
-  return [
-    ...mentionItems(q).map((i) => one(i.name, i.hint ? `${i.kind} · ${i.hint}` : i.kind)), // skills, agents, files (fuzzy)
-    ...kinds.filter(([t]) => t?.toLowerCase().includes(q)).map(([t, kind]) => one(t, kind)),
-  ].slice(0, 9)
-}
-
 const POCKET = '#1d1c1b'
 export function compGeom() {
   const cw2 = Math.max(240, V.CW + 36),
@@ -298,7 +238,7 @@ export function compGeom() {
     n = Math.min(maxN, Math.max(1, lines.length)),
     h0 = 48 + (n - 1) * 22,
     sg = composerSugg(),
-    extra = sg.length ? sg.length * 30 + 12 : 0,
+    extra = sgExtra(sg.length),
     h = h0 + extra,
     bottom = V.H - 12 - (G.BAR_H || 30) * (AN.cstrip ? AN.cstrip.v : 0), // the bar of the folder, model and mode takes room only while the box is open: a resting box is slim, with no gap
     top = bottom - h
@@ -424,31 +364,7 @@ export function drawComposer() {
   const ga0 = V.GA
   V.GA = ga0 * G.clamp((sk - 0.45) * 2.2, 0, 1)
   pickBackdrop()
-  if (sg.length) {
-    rect(cl + 16, g.top + extra - 5, cw2 - 32, 1, '#3d3c39')
-    sg.forEach((it, i) => {
-      const yy = g.top + 8 + i * 30,
-        id = `sg${i}`
-      const lit = H_(id) || it.hot || (!st.pick && i === (st.sgi || 0))
-      if (lit) rect(cl + 12, yy + 7, 2, 16, '#e8b84a') // the one that Enter takes: a thin gold mark, no box
-      const fam = it.k === 'cmd' ? MONO : SANS,
-        hot = fuzzyIdx(typedQuery(), it.a.slice(1)) // the letters you typed, brighter and underlined by a bold weight
-      text(it.a, cl + 20, yy + 15, { size: 14, color: lit ? '#e8b84a' : '#d3d1cb', fam })
-      for (const k of hot)
-        text(it.a[k + 1], cl + 20 + mw(it.a.slice(0, k + 1), 14, 400, fam), yy + 15, {
-          size: 14,
-          weight: 700,
-          color: '#ffffff',
-          fam,
-        })
-      if (it.on) icon('check', cl + cw2 - 30, yy + 15, 14, '#4ec27a', 2)
-      text(it.b, cl + 20 + Math.max(120, mw(it.a, 14, 400, it.k === 'cmd' ? MONO : SANS) + 20), yy + 15, {
-        size: 13,
-        color: '#8c8a84',
-      })
-      hit(cl + 8, yy, cw2 - 16, 30, id, () => takeSugg(it))
-    })
-  }
+  if (sg.length) drawSugg(g, takeSugg) // the / and @ lists and the pickers: aligned rows, soft highlight, keys at the foot (suggestDraw.js)
   const live = st.busy ? statusFor(st.sel) : null,
     calm = live?.phase === 'wait' // waiting for the person's OK: nothing spins, the mark breathes slowly
   if (calm) V.GA = ga0 * (0.55 + 0.45 * Math.sin(performance.now() / 650))

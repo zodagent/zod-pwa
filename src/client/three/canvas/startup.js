@@ -12,7 +12,7 @@ import {
   toast,
   toggleTheme,
 } from './chatActions.js'
-import { composerSugg, sgMove, slashAll, startEdit } from './composerAndMarkdown.js'
+import { startEdit } from './composerAndMarkdown.js'
 import { openFolderPicker } from './folderInline.js'
 import { DATA } from './hitRegions.js'
 import { goHome, homeSend, navStep, openWall, typedHint } from './homePage.js'
@@ -34,6 +34,8 @@ import { ADD_SHORTCUT_TEXT } from './shortcuts.js'
 import { removeShortcut, runShortcut } from './shortcutsRun.js'
 import { startWith } from './sideLists.js'
 import { openFirstResult, openSettings, searchResults } from './sidePanels.js'
+import { composerSugg, sgKey } from './suggest.js'
+import './suggestWheel.js'
 import './keyNav.js'
 import { chatTestHooks } from './testHooks.js'
 import { applyLook } from './themes.js'
@@ -190,6 +192,8 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
     else if (st.modal) closeModal()
     else if (st.pick) closePick()
     else if (st.menu) st.menu = null
+    else if (st.kb === 'input' && !st.pick && st.input && composerSugg().length)
+      st.sgDismiss = st.input // Esc closes the / or @ list (it opens again when you type)
     else if (st.kb === 'rename') {
       st.ren = null
       st.kb = null
@@ -340,7 +344,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
     }
     if (key === 'input') {
       const sgs = st.view === 'Home' ? composerSugg() : st.cg?.sg || [],
-        sg0 = sgs[Math.min(st.sgi || 0, sgs.length - 1)]
+        sg0 = sgs.find((r) => r.hot) || sgs[0]
       if (sg0 && (sg0.k === 'ment' || sg0.a !== st.input.trim())) {
         st.input = sg0.ins
         st.caret = true
@@ -371,14 +375,14 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
     e.preventDefault()
     st.palSel = Math.max(0, st.palSel - 1)
   } else if (
-    (k === 'ArrowUp' || k === 'ArrowDown') &&
+    ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(k) &&
     key === 'input' &&
     !st.pick &&
     st.input &&
     composerSugg().length
   ) {
     e.preventDefault()
-    sgMove(k === 'ArrowDown' ? 1 : -1, composerSugg().length)
+    sgKey(k) // the arrows wrap round, a page moves a window of the list
   } else if (k === 'ArrowUp' && key === 'input') {
     e.preventDefault()
     if (!st.input) {
@@ -403,10 +407,10 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
       st.input = st.hi2 >= h.length ? '' : h[st.hi2]
       if (st.hi2 >= h.length) st.hi2 = null
     }
-  } else if (k === 'Tab' && key === 'input' && st.input.startsWith('/')) {
+  } else if (k === 'Tab' && key === 'input' && !st.pick && st.input && composerSugg().length) {
     e.preventDefault()
-    const m = slashAll().find((s) => s[0].startsWith(st.input))
-    if (m) st.input = m[0]
+    const r = composerSugg().find((x) => x.hot) // Tab takes the highlighted row, like Enter, without sending
+    if (r) st.input = r.ins
   } else return
   st.caret = true
   dirty()

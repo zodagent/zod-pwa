@@ -57,7 +57,7 @@ export function drawStatus(s, x, y, o = {}) {
     cw = o.id ? 22 : 0,
     words = fit(s.text, (o.maxW || 520) - gw - tw - cw, size)
   text(f.glyph, x, y, { size: size + 3, fam: MONO, color: col, nb: 1 })
-  const ww = text(words, x + gw, y, { size, color: o.color || '#a3a19b' })
+  const ww = text(words, x + gw, y, { size, color: o.color || '#a3a19b', nb: 1 }) // nb: the loader is drawn above; the words must not get the automatic one too ("Checking for updates…" did)
   if (time) text(time, x + gw + ww + 12, y, { size: size - 1.5, color: '#77756f' })
   if (o.id) {
     const cx = x + gw + ww + tw + 6,

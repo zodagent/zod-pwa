@@ -66,7 +66,6 @@ function drawComposerBar(g, k) {
   const links = [
     ['Routines', 'clock', () => G.goPage('Routines')],
     ['Connectors', 'plug', () => G.goPage('Connectors')],
-    ['Settings', 'gear', () => G.chatPanel('settings')],
     ['Usage', 'list', () => G.chatPanel('usage')],
   ]
   let rx = g.R - 8

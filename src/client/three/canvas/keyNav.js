@@ -126,8 +126,8 @@ addEventListener(
     if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('.zterm')) return
     const k = e.key
     if (k === 'Tab') {
-      // in a text box Tab keeps its own meaning for a slash command; otherwise it leaves the box and walks the screen
-      if (st.kb === 'input' && st.input.startsWith('/')) return
+      // in a text box Tab keeps its own meaning for a slash command or an open list; otherwise it leaves the box and walks the screen
+      if (st.kb === 'input' && (st.input.startsWith('/') || (st.cg?.sg?.length && !st.pick))) return // and for a / or @ list that is open: Tab takes the highlighted row
       e.preventDefault()
       if (typing()) {
         st.kb = null

@@ -4,6 +4,7 @@
 import { dirty, st } from './appState.js'
 import { hit } from './hitRegions.js'
 import { G, V } from './shared.js'
+import { nextSel } from './suggestModel.js'
 
 const ROWS = 8
 
@@ -34,7 +35,7 @@ export function pickRows() {
   if (p.sel >= p.off + ROWS) p.off = p.sel - ROWS + 1
   p.off = Math.min(p.off, Math.max(0, all.length - ROWS))
   p.view = all
-  return all.slice(p.off, p.off + ROWS).map((r, i) => ({ ...r, hot: p.off + i === p.sel }))
+  return all.slice(p.off, p.off + ROWS).map((r, i) => ({ ...r, abs: p.off + i, hot: p.off + i === p.sel }))
 }
 
 /** Arrow keys and Enter while a list is open; returns true when the key was used. */
@@ -42,8 +43,8 @@ export function pickKey(k) {
   const p = st.pick
   if (!p) return false
   pickRows()
-  if (k === 'ArrowDown' || k === 'ArrowUp') {
-    p.sel += k === 'ArrowDown' ? 1 : -1
+  if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(k)) {
+    p.sel = nextSel(p.sel, k, p.view?.length || 0, ROWS) // the arrows wrap round, a page moves a window
     dirty()
     return true
   }
