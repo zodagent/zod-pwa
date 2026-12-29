@@ -114,3 +114,43 @@ test('each row is told apart by who did the work, and a run is totalled per sour
     { src: 'tool', n: 1, ms: 400, model: '' },
   ])
 })
+
+test('a decision is one plain sentence that starts with who made it, and its numbers are kept for the Details fold', async () => {
+  const { plainDecision, decisionDetails } = await import('../../src/client/three/canvas/decisionParse.js')
+  const chose =
+    'Chose browser_batch: typesafe/jev-1.16: browser_batch 56% · browser_eval 21% · browser_open 7% | done 8% · needs person 47% · stuck 89% · 799 ms'
+  const models = { decision: 'typesafe/jev-1.16', chat: 'deepseek/deepseek-v4.1-flash-1214' }
+  expect(plainDecision({ decision: chose }).text).toBe('jev-1.16 picked browser_batch (56% sure) in 799 ms')
+  expect(
+    plainDecision({
+      decision: 'System 3: continue | margin 2.32 | watching: the decision model decides | 0.1 ms',
+      local: 1,
+      v: 'e250e613',
+    }).text,
+  ).toBe('Zod System 3 (v e250e613) said “continue” (margin 2.32) in 0.1 ms')
+  expect(
+    plainDecision({
+      verb: 'Consulted',
+      models,
+      decision: 'Consulting the chat model for the arguments of browser_batch',
+    }).text,
+  ).toBe('jev-1.16 asked deepseek-v4.1-flash-1214 to write the arguments of browser_batch')
+  expect(
+    plainDecision({
+      verb: 'Timed',
+      models,
+      decision: 'Writing the arguments of browser_batch: first word after 926 ms, whole answer in 2.1 s',
+    }).text,
+  ).toBe('deepseek-v4.1-flash-1214 wrote the arguments of browser_batch in 2.1 s')
+  expect(
+    plainDecision({ verb: 'Timed', decision: 'Writing the reply: first word after 1.1 s, whole answer in 4.5 s' }).text,
+  ).toBe(
+    'The chat model wrote the reply in 4.5 s', // an older chat does not say which model
+  )
+  expect(plainDecision({ decision: 'Chose to answer: typesafe/jev-1.16: answer 91% | 400 ms' }).text).toBe(
+    'jev-1.16 chose to answer (91% sure) in 400 ms',
+  )
+  expect(decisionDetails({ decision: chose }).join('|')).toContain('odds  browser_batch 56%')
+  expect(decisionDetails({ decision: chose }).join('|')).toContain('judged  done 8%')
+  expect(decisionDetails({ decision: chose }).join('|')).not.toContain('by ')
+})

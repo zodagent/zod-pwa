@@ -1,3 +1,5 @@
+import { shortModel } from './stamp.js'
+
 // Reading a decision's one line of text as labelled fields (pure: no drawing, so it can be tested).
 const TIME = /^\d+(\.\d+)?\s?(ms|s)$/
 
@@ -95,4 +97,75 @@ export function sourcesOf(list) {
     by.set(src, e)
   }
   return ['decision', 'chat', 'local', 'tool'].filter((k) => by.has(k)).map((k) => by.get(k))
+}
+
+const secs = (t) => String(t || '').trim()
+/** "799 ms" -> "0.8 s": a time as a person says it. */
+const said = (t) => {
+  const m = /^(\d+(?:\.\d+)?)\s?(ms|s)$/.exec(secs(t))
+  if (!m) return secs(t)
+  const ms = m[2] === 's' ? Number(m[1]) * 1000 : Number(m[1])
+  if (!ms) return '' // a time of nothing is not worth saying
+  return ms < 1000
+    ? `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)} ms`
+    : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0).replace(/\.0$/, '')} s`
+}
+
+const inTime = (took) => (took && said(took) ? ` in ${said(took)}` : '')
+
+// who is named in a sentence: the model's short name when the row says it, else the plain role
+const decider = (a) => shortModel(modelOf(a, 'decision')) || 'The decision model'
+const writer = (a) => shortModel(a.models?.chat || '') || 'The chat model'
+
+function localSentence(line, a) {
+  const [act, margin, , took] = line.replace(LOCAL_LINE, '').split(' | ')
+  const sure = Number(String(margin || '').replace(/^margin /, ''))
+  return `Zod System 3${a.v ? ` (v ${a.v})` : ''} said “${act || 'continue'}”${Number.isFinite(sure) && margin ? ` (margin ${sure})` : ''}${inTime(took)}`
+}
+
+function chatSentence(line, a) {
+  const args = /^Writing the arguments of ([\w.-]+)(?:: .*whole answer in ([\d.]+ ?m?s))?/.exec(line)
+  if (args) return `${writer(a)} wrote the arguments of ${args[1]}${inTime(args[2])}`
+  const rep = /^Writing the reply(?:: .*whole answer in ([\d.]+ ?m?s))?/.exec(line)
+  return rep ? `${writer(a)} wrote the reply${inTime(rep[1])}` : line.replace(/^Pinned /, '')
+}
+
+function deciderSentence(line, a) {
+  const consult = /^Consulting the chat model for (?:one step|the arguments of ([\w.-]+))/.exec(line)
+  if (consult) {
+    const who = a.models?.chat ? shortModel(a.models.chat) : 'the chat model'
+    return consult[1]
+      ? `${decider(a)} asked ${who} to write the arguments of ${consult[1]}`
+      : `${decider(a)} asked ${who} for one step`
+  }
+  const [head, tail] = line.split(' | ')
+  const m = /^Chose (.+?): ([^:]+): (.*)$/.exec(head)
+  if (!m)
+    return /^Not sure/.test(line) ? `${decider(a)} was not sure, so it looked again` : line.replace(/^Chose to /, '')
+  const what = m[1].replace(/^to /, ''),
+    pct = new RegExp(`${what.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (\\d+)%`).exec(m[3])?.[1],
+    took = (tail || '').split(' · ').at(-1)
+  const verb =
+    what === 'answer' || what === 'finish' ? `${decider(a)} chose to ${what}` : `${decider(a)} picked ${what}`
+  return `${verb}${pct ? ` (${pct}% sure)` : ''}${TIME.test(took || '') ? inTime(took) : ''}`
+}
+
+/**
+ * One decision as one plain sentence that starts with who made it, for the "How it was decided" list: { text, src }.
+ * "Chose browser_batch: typesafe/jev-1.16: browser_batch 56% · ... | ... · 799 ms" reads "jev-1.16 picked browser_batch (56% sure) in 799 ms".
+ */
+export function plainDecision(a) {
+  const src = sourceOf(a),
+    line = String(a.decision == null ? '' : a.decision).split('\n')[0]
+  if (src === 'local') return { src, text: localSentence(line, a) }
+  if (src === 'zod') return { src, text: line }
+  if (src === 'chat') return { src, text: chatSentence(line, a) }
+  return { src, text: deciderSentence(line, a) }
+}
+
+/** The numbers behind a decision, as short "label value" lines for the Details fold (the odds, what it judged, the margin); nothing that only names who did it. */
+export function decisionDetails(a) {
+  return parseDecision(a.decision, sourceOf(a), a)
+    .filter(([k, v]) => v && !['by', 'took', 'chose', 'what'].includes(k))
+    .map(([k, v]) => `${k}  ${v}`)
 }

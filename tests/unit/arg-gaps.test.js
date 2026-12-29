@@ -21,3 +21,9 @@ test('the text "null" is a gap too, and an id the tool fills in itself is not on
   expect(unsaid({ chat: 'null' }, 'zod_open')).toEqual([])
   expect(unsaid({ op: 'move', id: null, folder: null }, 'chat_manage')).toEqual(['folder'])
 })
+
+test('a call text is read as an object, and anything else is no arguments', async () => {
+  const { parseArgs } = await import('../../src/client/runtime/browser-hub/arg-gaps.js')
+  expect(parseArgs('{"op":"clear"}')).toEqual({ op: 'clear' })
+  for (const bad of ['', 'null', '[1]', '"x"', '{oops', undefined]) expect(parseArgs(bad)).toEqual({})
+})

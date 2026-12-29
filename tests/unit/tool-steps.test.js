@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { foldSteps, mergeDecisions } from '../../src/client/three/canvas/toolSteps.js'
-import { callCount, ownWords, toolSummary, toolVerb } from '../../src/client/three/canvas/toolWords.js'
+import { callCount, ownWords, toolHeadline, toolSummary, toolVerb } from '../../src/client/three/canvas/toolWords.js'
 
 const dec = (decision, extra = {}) => ({ name: 'decision', args: { decision, ...extra } })
 const call = (name, args = {}) => ({ name, args })
@@ -12,22 +12,21 @@ const cycle = (name, args) => [
   call(name, args),
 ]
 
-test('a call takes the decisions that led to it, and the same call again and again is one line with a count', () => {
+test('one call is one line with its decisions folded under it; the same call again and again is one line with a count', () => {
   const list = [
     ...cycle('tools_search', { query: 'list chats' }),
     ...cycle('chat_manage', { op: 'list' }),
     ...cycle('chat_manage', { op: 'new', task: 'list it' }),
   ]
   const fold = foldSteps(list, toolVerb)
-  expect(fold).toHaveLength(3)
-  expect(fold[0]).toMatchObject({ type: 'group', count: 1, verb: 'Looked for a tool', subj: 'list chats' })
-  expect(fold[0].members).toEqual([0, 1, 2, 3])
-  // two chat_manage calls with different ops are different lines of words, so they are not merged
-  expect(fold[1]).toMatchObject({ type: 'group', count: 1, verb: 'Listed the chats' })
-  expect(fold[2]).toMatchObject({ type: 'group', count: 1, verb: 'Started a chat' })
+  expect(fold).toEqual([
+    { type: 'row', index: 3, decisions: [0, 1, 2] },
+    { type: 'row', index: 7, decisions: [4, 5, 6] },
+    { type: 'row', index: 11, decisions: [8, 9, 10] },
+  ]) // different words are different lines: a list and a new chat are not merged
 })
 
-test('the same words one after another merge: "Cleared ×3", subjects listed once', () => {
+test('the same words one after another merge into one line that opens to its calls', () => {
   const list = [
     ...cycle('chat_manage', { op: 'list' }),
     ...cycle('chat_manage', { op: 'list' }),
@@ -36,7 +35,11 @@ test('the same words one after another merge: "Cleared ×3", subjects listed onc
   const fold = foldSteps(list, toolVerb)
   expect(fold).toHaveLength(1)
   expect(fold[0]).toMatchObject({ type: 'group', count: 3, verb: 'Listed the chats' })
-  expect(fold[0].members).toHaveLength(12)
+  expect(fold[0].steps).toEqual([
+    { tool: 3, decisions: [0, 1, 2] },
+    { tool: 7, decisions: [4, 5, 6] },
+    { tool: 11, decisions: [8, 9, 10] },
+  ])
   const searches = foldSteps(
     [call('web_search', { query: 'a' }), call('web_search', { query: 'b' }), call('web_search', { query: 'a' })],
     toolVerb,
@@ -44,7 +47,7 @@ test('the same words one after another merge: "Cleared ×3", subjects listed onc
   expect(searches[0]).toMatchObject({ type: 'group', count: 3, verb: 'Searched', subj: 'a, b' })
 })
 
-test('a lone call with no decisions stays a plain row; decisions with no call after them are one "Decided" line', () => {
+test('a lone call is a row; decisions with no call after them are one line of their own', () => {
   const fold = foldSteps(
     [
       call('fs_list', { path: '~/Downloads' }),
@@ -53,9 +56,12 @@ test('a lone call with no decisions stays a plain row; decisions with no call af
     ],
     toolVerb,
   )
-  expect(fold[0]).toEqual({ type: 'row', index: 0 })
-  expect(fold[1]).toMatchObject({ type: 'group', verb: 'Wrote the reply', members: [1, 2], count: 2 })
-  expect(foldSteps([dec('Chose answer: m: x')], toolVerb)[0]).toMatchObject({ verb: 'Decided', subj: '1 thing' })
+  expect(fold[0]).toEqual({ type: 'row', index: 0, decisions: [] })
+  expect(fold[1]).toMatchObject({ type: 'decided', verb: 'Wrote the reply', decisions: [1, 2] })
+  expect(foldSteps([dec('Chose answer: m: x')], toolVerb)[0]).toMatchObject({
+    type: 'decided',
+    verb: 'Decided how to answer',
+  })
   expect(foldSteps([], toolVerb)).toEqual([])
 })
 
@@ -92,8 +98,8 @@ test('inside an opened group the System rows that say the same thing are one row
     ...cycle('chat_manage', { op: 'list' }),
     ...cycle('chat_manage', { op: 'list' }),
   ]
-  const g = foldSteps(list, toolVerb)[0]
-  const rows = mergeDecisions(g.members, (i) => toolVerb(list[i]))
+  const members = list.map((_, i) => i)
+  const rows = mergeDecisions(members, (i) => toolVerb(list[i]))
   // per cycle: System 3 continue, System 1 chose, System 1 consulting, then the call: three cycles -> 3 merged decision rows (x3) and 3 calls
   expect(rows.filter((x) => x.count === 3)).toHaveLength(3)
   expect(rows.filter((x) => x.count === 1)).toHaveLength(3)
@@ -106,4 +112,28 @@ test('inside an opened group the System rows that say the same thing are one row
     dec('System 3: continue | m', { local: 1 }),
   ]
   expect(mergeDecisions([0, 1, 2], (i) => toolVerb(run[i]))).toEqual([{ i: 0, count: 3, also: [1, 2] }])
+})
+
+test('the folded line says what was done in plain words, with failures and the time, and no jargon about decisions', () => {
+  const fmt = (n) => `${(n / 1000).toFixed(1)} s`
+  const one = [...cycle('notifications_manage', { op: 'clear' })]
+  expect(toolHeadline(one, { ms: 400, fmt })).toBe('Cleared the notifications  ·  0.4 s')
+  const many = [
+    ...cycle('chat_manage', { op: 'list' }),
+    ...cycle('chat_manage', { op: 'list' }),
+    ...cycle('chat_manage', { op: 'list' }),
+  ]
+  expect(toolHeadline(many, { fmt })).toBe('Listed the chats ×3')
+  const mixed = [
+    ...cycle('chat_manage', { op: 'list' }),
+    ...cycle('fs_list', { path: '~' }),
+    ...cycle('tools_search', { query: 'x' }),
+  ]
+  expect(toolHeadline(mixed, { bad: 1, ms: 2400, fmt })).toBe('Used 3 tools  ·  1 failed  ·  2.4 s')
+  expect(toolHeadline([dec('Chose answer: m: x')], { fmt })).toBe('Decided how to answer')
+  expect(toolHeadline(mixed, { fmt })).not.toContain('decision')
+  expect(toolVerb(call('browser_batch', { steps: [{ op: 'list_tabs' }, { op: 'wait' }] }))).toMatchObject({
+    verb: 'Ran browser steps',
+    subj: '(list tabs, wait)',
+  })
 })

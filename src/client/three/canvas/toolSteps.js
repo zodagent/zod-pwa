@@ -4,7 +4,7 @@
 /**
  * @param {any[]} list the reply's rows, in order
  * @param {(r: any) => { kind: string, verb: string, subj: string }} verbOf
- * @returns {({ type: 'row', index: number } | { type: 'group', start: number, members: number[], count: number, verb: string, subj: string, kind: string })[]}
+ * @returns {({ type: 'row', index: number, decisions: number[] } | { type: 'decided', verb: string, subj: string, decisions: number[] } | { type: 'group', start: number, count: number, verb: string, subj: string, kind: string, steps: { tool: number, decisions: number[] }[] })[]}
  */
 export function foldSteps(list, verbOf) {
   const steps = []
@@ -24,34 +24,32 @@ export function foldSteps(list, verbOf) {
     while (e < steps.length && steps[e].sig === steps[k].sig && steps[k].tool >= 0) e++
     const run = steps.slice(k, e)
     k = e
-    const members = run.flatMap((s) => [...s.decisions, ...(s.tool >= 0 ? [s.tool] : [])])
-    if (run.length === 1 && run[0].tool >= 0 && !run[0].decisions.length) {
-      out.push({ type: 'row', index: run[0].tool })
+    const first = run[0]
+    if (!first.tv) {
+      // decisions with no call after them: the reply being written, or the last choices before it
+      const writing = first.decisions.some((i) => /^Writing the reply/.test(String(list[i].args?.decision || '')))
+      out.push({
+        type: 'decided',
+        verb: writing ? 'Wrote the reply' : 'Decided how to answer',
+        subj: '',
+        decisions: first.decisions,
+      })
       continue
     }
-    if (!run[0].tv) {
-      // decisions with no call after them: the reply being written, or the last choices before it
-      const writing = members.some((i) => /^Writing the reply/.test(String(list[i].args?.decision || '')))
-      out.push({
-        type: 'group',
-        start: members[0],
-        members,
-        count: members.length,
-        verb: writing ? 'Wrote the reply' : 'Decided',
-        subj: writing ? '' : `${members.length} ${members.length === 1 ? 'thing' : 'things'}`,
-        kind: 'decision',
-      })
+    // one call is one line (with the decisions that led to it folded under it); the same call again and again is one line with a count that opens to its calls
+    if (run.length === 1) {
+      out.push({ type: 'row', index: first.tool, decisions: first.decisions })
       continue
     }
     const subjects = [...new Set(run.map((s) => s.tv.subj).filter(Boolean))]
     out.push({
       type: 'group',
-      start: members[0],
-      members,
+      start: first.tool,
       count: run.length,
-      verb: run[0].tv.verb,
+      verb: first.tv.verb,
       subj: subjects.join(', '),
-      kind: run[0].tv.kind,
+      kind: first.tv.kind,
+      steps: run.map((s) => ({ tool: s.tool, decisions: s.decisions })),
     })
   }
   return out

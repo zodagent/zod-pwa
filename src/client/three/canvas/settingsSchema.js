@@ -93,7 +93,7 @@ export function setSchema() {
         tg(
           'Show tool calls and thinking open',
           'Open every step of a reply (the decisions, each tool call with what it returned, and the model’s thinking) instead of folded; a click still folds or opens one.',
-          'expandSections',
+          'openDetails',
           true,
         ),
       ],

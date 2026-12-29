@@ -61,3 +61,10 @@ test('an approval says what it changes, and never shows a connector secret', asy
   expect(c).not.toContain('secret')
   expect(describeCall('shell_run', { command: 'ls -la' })).toBe('shell run: ls -la')
 })
+
+test('details are folded unless the person turns the new "open details" setting on; an old saved expandSections is ignored', async () => {
+  const { SETTING_KEYS, defaultOf } = await import('../../src/shared/settings-keys.js')
+  expect(SETTING_KEYS.openDetails).toMatchObject({ type: 'bool', def: false })
+  expect(defaultOf('openDetails')).toBe(false)
+  expect(SETTING_KEYS.expandSections).toBeUndefined()
+})

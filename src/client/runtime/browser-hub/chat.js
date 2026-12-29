@@ -6,6 +6,7 @@ import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
 import { isDefaultTitle, titleFromPrompt } from '../../../shared/text/chat-title.js'
 import { isRoutineTool, openAiTools, ROUTINE_TOOLS } from './agent-tools.js'
 import { createAgents } from './agents.js'
+import { parseArgs } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider } from './decide.js'
@@ -15,7 +16,7 @@ import { createLibrary } from './library.js'
 import { finishedNote, headline } from './notifications.js'
 import { createPlans } from './plans.js'
 import { chatPrompt } from './prompts.js'
-import { decisionOf, providerOf } from './provider.js'
+import { decisionOf, providerOf, stepBy } from './provider.js'
 import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
@@ -161,16 +162,14 @@ export function createChatRunner({
   /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
   async function useTool(ctx, call) {
     const { runId, mid } = ctx
-    let args = {}
-    try {
-      args = JSON.parse(call.args || '{}') || {}
-    } catch {}
+    const args = parseArgs(call.args)
     const id = call.id || rid('t')
     const shown =
       args.env && typeof args.env === 'object'
         ? { ...args, env: Object.fromEntries(Object.keys(args.env).map((k) => [k, '•••'])) }
         : args // a connector's secrets are never shown or kept
     const row = { id, name: call.name, status: 'running', args: shown, startedAt: Date.now(), at: ctx.text.length }
+    row.by = stepBy(ctx.models, ctx.provider) // which models made this call: kept apart from the args, which the person reads and the journal keeps
     ctx.start()
     emit(runId, { kind: 'tool_start', runId, mid, run: { ...row } })
     const end = (ok, said, extra = {}) => {
@@ -182,7 +181,7 @@ export function createChatRunner({
         ...extra,
       }
       emit(runId, { kind: 'tool_end', runId, mid, rid: id, patch })
-      ctx.toolRuns.push({ id, name: call.name, status: patch.status, args: shown, result: patch.result, at: row.at })
+      ctx.toolRuns.push({ ...row, status: patch.status, result: patch.result })
       void journal(
         runId,
         `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(shown), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,

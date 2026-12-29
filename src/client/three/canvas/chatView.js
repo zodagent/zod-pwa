@@ -21,7 +21,7 @@ import { G, V } from './shared.js'
 import { shortModel, stampOf } from './stamp.js'
 import { liveLine } from './statusLive.js'
 import { thoughtLine, thoughtTail } from './thoughtBlock.js'
-import { fmtDur, manyToolsLine, toolFailed, toolPanel, toolRunning } from './toolPanel.js'
+import { headlineOf, manyToolsLine, toolFailed, toolPanel } from './toolPanel.js'
 import { replyStatus, runSummary } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
 import { toolSummary } from './toolWords.js'
@@ -197,12 +197,9 @@ function flow(blocks, c) {
         fam = st.settings.serif ? G.SERIF : SANS,
         gid = `a:${b.idx == null ? `s${Math.round(c)}` : b.idx}:`
       G.logoMark(X + 9, c, 17)
-      const nw = text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
-      text(shortModel(m?.model || st.model), X + 27 + nw + 10, c, {
-        size: 12,
-        color: '#8c8a84',
-      })
-      if (m) replyStatus(m, X + V.TW, c) // how it stands, at the right of the header
+      text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
+      const sw = m ? replyStatus(m, X + V.TW, c) : 0 // how it stands (a spinner, or a red mark when a step failed), at the far right
+      text(shortModel(m?.model || st.model), X + V.TW - sw, c, { size: 12, color: '#8c8a84', align: 'r' }) // the model, top right, without its provider
       c += 30
       if (m?.plan) c = G.planInline(m, X, c) // the checklist of the reply (pinned over the chat while it works: planCard.js)
       if (m?.thinking && !m.tools?.length) {
@@ -241,21 +238,18 @@ function flow(blocks, c) {
       const inline = !!m?.tools?.length && m.tools.every((t) => Number.isInteger(t.at))
       if (!inline && (m?.tools?.length || m?.steps?.length)) {
         const tl0 = m.tools || [],
-          anyRun = tl0.some(toolRunning),
           // the reply's own id, not its place on the screen: a place changes with every tool that lands and the open/shut state was lost (it flickered)
           sgid = m.mid ? `a:${m.mid}:` : m.ts ? `a:${m.ts}:` : gid,
           skey = `${st.sel}|${sgid}`,
           // open or shut is remembered here, not on the message: the message objects are rebuilt whenever the chat is read again,
           // and a panel that was opened used to close again a few seconds later
           mine = st.stepOpen?.[skey],
-          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : st.settings.expandSections === true, // the tools are folded by default (a click opens them); the setting opens them straight away
+          open = mine != null ? mine : m.stepsOpen != null ? !!m.stepsOpen : st.settings.openDetails === true, // the tools are folded by default (a click opens them); the setting opens them straight away
           sid = `${sgid}st`
         icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
         const nT = tl0.length || m.steps.length,
           nBad = tl0.filter(toolFailed).length,
-          totMs = tl0.reduce((q, x) => q + (Number(x.durationMs) || 0), 0),
-          base = tl0.length ? toolSummary(tl0) : `Used ${nT} ${nT === 1 ? 'tool' : 'tools'}`,
-          tl = `${anyRun ? 'Working: ' : ''}${base}${nBad ? `  ·  ${nBad} failed` : ''}${totMs ? `  ·  ${fmtDur(totMs)}` : ''}`
+          tl = tl0.length ? headlineOf(tl0) : `Used ${nT} ${nT === 1 ? 'tool' : 'tools'}`
         text(tl, X + 20, c, { size: 12.5, color: nBad ? '#f0a9a4' : H_(sid) ? '#d3d1cb' : '#8c8a84' })
         hit(X, c - 11, mw(tl, 12.5) + 30, 22, sid, () => {
           st.stepOpen ||= {}
@@ -307,7 +301,7 @@ function flow(blocks, c) {
       // sums the calls; a click opens the whole list (remembered like the other opened panels).
       const many = inline && m.tools.length > 24,
         bigKey = `${sgid0}many`,
-        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : st.settings.expandSections === true) // the summary line opens the whole list when the setting says so; a click still flips it
+        bigOpen = many && (st.toolOpen[bigKey] != null ? !!st.toolOpen[bigKey] : st.settings.openDetails === true) // the summary line opens the whole list when the setting says so; a click still flips it
       let res
       if (inline) {
         const part = full_.slice(0, shown)
@@ -596,4 +590,5 @@ function skeletonRows(x, y, w, n = 6, h = 58) {
   return n * h
 }
 /* The Ask bar: the main composer's look (dark, animated mark, a round send button, an aura while you type) for every place that talks to Zod. */
+
 Object.assign(G, { skeletonRows })

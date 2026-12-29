@@ -80,3 +80,7 @@ export function createModelLister({ fetchImpl, getSettings, getKey }) {
     }
   }
 }
+
+/** The models behind one tool call: with a decision model, it chose the step and the chat model wrote the call; with none, the chat model did both (`wrote` only). */
+export const stepBy = (models, provider) =>
+  models?.decision ? { chose: models.decision, wrote: models.chat } : { wrote: String(provider?.model || '') }

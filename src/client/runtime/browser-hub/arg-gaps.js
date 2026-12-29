@@ -17,3 +17,13 @@ export const unsaid = (args, tool = '') =>
   Object.entries(args && typeof args === 'object' ? args : {})
     .filter(([k, v]) => isGap(v) && !FILLED[tool]?.includes(k))
     .map(([k]) => k)
+
+/** A tool call's arguments from the text the model wrote: an object, or {} when it is not one. */
+export function parseArgs(text) {
+  try {
+    const v = JSON.parse(text || '{}')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}

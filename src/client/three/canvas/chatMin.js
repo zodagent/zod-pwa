@@ -132,7 +132,7 @@ export function lineSlider(x, y, w, val, min, max, id, key, obj, step) {
 export function dayDivider(x, y, w, label) {
   const word = label.toUpperCase(),
     lw = mw(word, 10.5, 700)
-  rect(x - 6, y - 11, w + 12, 22, '#1d1c1b', { r: 4 })
+  rect(x - 6, y - 11, w + 12, 22, '#1d1c1b', { r: 10 }) // the same rounding as the message cards
   text(word, x + 6, y, { size: 10.5, weight: 700, color: '#d3d1cb', nb: 1 })
   rect(x + 6 + lw + 12, y, w - lw - 24, 1, '#77756f')
 }

@@ -81,7 +81,21 @@ const OPS = {
   },
   wallpaper_manage: { list: ['Looked for wallpapers', (a) => a.query], set: ['Changed the wallpaper'] },
 }
+/** The steps of a batch or script, as words: "list tabs, wait". */
+const stepsOf = (a) => {
+  const ops = [
+    ...new Set(
+      (Array.isArray(a.steps) ? a.steps : [])
+        .map((x) => String(x?.op || x?.name || '').replace(/_/g, ' '))
+        .filter(Boolean),
+    ),
+  ].slice(0, 4)
+  return ops.length ? `(${ops.join(', ')})` : ''
+}
 const FIXED = {
+  browser_batch: ['Ran browser steps', stepsOf],
+  computer_batch: ['Ran screen steps', stepsOf],
+  run_script: ['Ran a script', stepsOf],
   tools_search: ['Looked for a tool', (a) => cut(a.query)],
   zod_open: ['Opened', (a) => a.page || a.chat || (has(a.search) ? `search “${cut(a.search, 40)}”` : 'the window')],
   zod_status: ['Checked how Zod stands', (a) => (a.part && a.part !== 'all' ? a.part : '')],
@@ -168,3 +182,29 @@ export function toolSummary(list) {
 
 /** How many of the rows are calls (the rest are Zod's own decisions between them). */
 export const callCount = (list) => list.filter((r) => toolVerb(r).kind !== 'decision').length
+
+/**
+ * The one quiet line of a reply's tool area while it is folded, in plain words: "Used 3 tools · 2.4 s", or for a single call its own sentence ("Cleared the notifications · 0.4 s"),
+ * or for the same call again and again "Listed the chats ×3". The decisions behind the calls are not counted here: they are inside, under "How it was decided".
+ * @param {any[]} list the rows
+ * @param {{ bad?: number, ms?: number, fmt?: (ms: number) => string }} o how many failed, how long it all took, how to write a time
+ */
+export function toolHeadline(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } = {}) {
+  const calls = list.filter((r) => toolVerb(r).kind !== 'decision')
+  let main
+  if (!calls.length) main = 'Decided how to answer'
+  else {
+    const words = calls.map((r) => {
+      const v = toolVerb(r)
+      return `${v.verb} ${v.subj}`.trim()
+    })
+    const verbs = new Set(calls.map((r) => toolVerb(r).verb))
+    main =
+      calls.length === 1
+        ? words[0]
+        : verbs.size === 1
+          ? `${[...verbs][0]} ×${calls.length}`
+          : `Used ${calls.length} tools`
+  }
+  return `${main}${bad ? `  ·  ${bad} failed` : ''}${ms ? `  ·  ${fmt(ms)}` : ''}`
+}

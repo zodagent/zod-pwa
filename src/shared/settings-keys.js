@@ -11,10 +11,10 @@ export const SETTING_KEYS = {
   colorTheme: { def: 'default', type: 'text', about: 'A named colour theme ("default" is Zod\'s own).' },
   wallOn: { def: true, type: 'bool', about: 'Show the wallpaper.' },
   sound: { def: true, type: 'bool', about: 'Sound effects.' },
-  expandSections: {
+  openDetails: {
     def: false,
     type: 'bool',
-    about: 'Show tool calls and thinking open instead of folded (they are folded until you open them).',
+    about: 'Show the details of tool calls and thinking open instead of folded (they are folded until you open them).',
   },
   codeFont: { def: 13, type: 'number', min: 10, max: 24, about: 'Code font size.' },
   lang: { def: 'en', type: 'text', about: 'The language of the app, as a code such as en, de, ar.' },

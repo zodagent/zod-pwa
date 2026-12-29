@@ -68,7 +68,7 @@ export function toMarkdown(run) {
       const a = argsLine(t.args)
       const r = oneLine(t.detail || t.result, 6000) // the whole answer, so a reloaded chat shows each call a script made
       lines.push(
-        `    - tool ${name} ${String(t.status || 'ok').replace(/\s+/g, '_')} #${t.id ?? ''}${Number.isInteger(t.at) ? `@${t.at}` : ''}${a ? ` · ${a}` : ''}${r ? ` → ${r}` : ''}${t.image?.url ? ` ⟦image ${t.image.url} ${oneLine(t.image.name || '', 80).replace(/\s+/g, '_')}⟧` : ''}`,
+        `    - tool ${name} ${String(t.status || 'ok').replace(/\s+/g, '_')} #${t.id ?? ''}${Number.isInteger(t.at) ? `@${t.at}` : ''}${a ? ` · ${a}` : ''}${r ? ` → ${r}` : ''}${byTag(t.by)}${t.image?.url ? ` ⟦image ${t.image.url} ${oneLine(t.image.name || '', 80).replace(/\s+/g, '_')}⟧` : ''}`,
       )
     }
     if (m.error) {
@@ -93,6 +93,15 @@ const argsLine = (a) => {
   )
   return JSON.stringify(cut).replace(/\u2192/g, '\\u2192')
 }
+// which models made a call, kept on its line apart from the arguments: ⟦by <chose> <wrote>⟧ (a name URL-encoded, "-" for none)
+const byTag = (by) =>
+  by && (by.chose || by.wrote)
+    ? ` ⟦by ${by.chose ? encodeURIComponent(by.chose) : '-'} ${by.wrote ? encodeURIComponent(by.wrote) : '-'}⟧`
+    : ''
+const readBy = (c, w) => ({
+  ...(c !== '-' ? { chose: decodeURIComponent(c) } : {}),
+  ...(w !== '-' ? { wrote: decodeURIComponent(w) } : {}),
+})
 const readArgs = (s) => {
   if (s?.[0] !== '{') return s
   try {
@@ -155,7 +164,9 @@ export function fromMarkdown(text) {
     for (const l0 of body) {
       // a picture the tool returned ends its line: ⟦image <address> <name>⟧
       const im = / ⟦image (\S+) (\S*)⟧$/.exec(l0)
-      const l = im ? l0.slice(0, im.index) : l0
+      const l1 = im ? l0.slice(0, im.index) : l0
+      const by = / ⟦by (\S+) (\S+)⟧$/.exec(l1)
+      const l = by ? l1.slice(0, by.index) : l1
       const t = TOOL.exec(l)
       if (t) {
         const at = /@(\d+)$/.exec(t[3])
@@ -166,6 +177,7 @@ export function fromMarkdown(text) {
           status: t[2],
           ...(t[4] ? { args: readArgs(t[4]) } : {}),
           ...(t[5] ? { result: t[5] } : {}),
+          ...(by ? { by: readBy(by[1], by[2]) } : {}),
           ...(im ? { image: { url: im[1], name: im[2].replace(/_/g, ' ') } } : {}),
         })
       } else if (l.startsWith('    - thought ')) thought = readThought(l.slice(14))
