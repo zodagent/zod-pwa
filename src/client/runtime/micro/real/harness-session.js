@@ -130,7 +130,7 @@ export function createTaskWorld(spec, drawSeed) {
     let wanted = at >= 0 ? spec.plan[at].tool : 'finish'
     if (state.last && !state.last.ok && at >= 0 && rs.s1.chance(0.1)) wanted = 'answer' // after a failure it sometimes gives up too soon
     const right = rs.s1.chance(spec.acc1)
-    const wrong = [...offered.filter((x) => x !== wanted), 'answer'].filter((x) => x !== 'finish')
+    const wrong = [...offered.filter((x) => x !== wanted && x in TOOLS), 'answer'] // a wrong pick is one of the game's own tools or an early answer (Zod's own tools list things in timestamp order, which would make a game depend on the clock)
     const choice = right ? wanted : wrong[rs.s1.int(wrong.length)]
     const top = right ? 0.7 + 0.29 * rs.s1.next() : 0.45 + 0.45 * rs.s1.next() // a wrong pick is sometimes over-confident
     const other = offered.find((x) => x !== choice && x !== 'finish') ?? choice
@@ -370,6 +370,7 @@ export async function playSession(seed, controller = null, { tasks = 8, timeoutM
   const events = []
   hub.sockets.add({ deliver: (d) => events.push(JSON.parse(d).event) })
   const restore = setSeams(controller)
+  globalThis.__zodPending = []
   const out = { tasks: [], outcome: 0, cost: 0, correct: 0, requests: { s1: 0, s2: 0 }, replays: 0, renders: 0 }
   try {
     await hub.handle('POST', '/api/state', '', JSON.stringify({ settings: settingsOf(controller) }))
@@ -379,6 +380,7 @@ export async function playSession(seed, controller = null, { tasks = 8, timeoutM
       await hub.handle('POST', '/api/chat', '', JSON.stringify({ runId: `s${seed}-t${i}`, prompt: t.spec.prompt }))
       const t0 = Date.now()
       while (hub.runner.running().length && Date.now() - t0 < timeoutMs) await new Promise((r) => setTimeout(r, 1))
+      await Promise.all(globalThis.__zodPending.splice(0)) // the run's habit is written before the next task begins: a session must not depend on timing
       const task = readTask(t, current.w, events.slice(from))
       out.tasks.push(task)
       out.outcome += OUTCOME[task.outcome]
@@ -390,6 +392,7 @@ export async function playSession(seed, controller = null, { tasks = 8, timeoutM
       out.renders += task.renders
     }
   } finally {
+    delete globalThis.__zodPending
     restore()
   }
   return { ...out, score: out.outcome - out.cost }

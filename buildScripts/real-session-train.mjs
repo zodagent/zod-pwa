@@ -105,10 +105,11 @@ for (let g = 0; g < gens; g++) {
   log({ type: 'gen', g, best: Math.max(...fit), avg })
   if ((g + 1) % 5 === 0 || g === gens - 1) {
     const v = await evaluate(mean, valSeeds)
-    log({ type: 'val', gen: g, ...v })
-    if (v.score > best.val) best = { val: v.score, weights: Float64Array.from(mean), gen: g }
+    const fv = fitnessOf(v)
+    log({ type: 'val', gen: g, ...v, fit: fv })
+    if (fv > best.val) best = { val: fv, weights: Float64Array.from(mean), gen: g }
     console.log(
-      `gen ${g + 1}/${gens}  pop avg ${avg.toFixed(2)}  validation ${v.score.toFixed(3)} (best ${best.val.toFixed(3)} at ${best.gen + 1})  ${((Date.now() - t0) / 1000 / (g + 1)).toFixed(1)} s/gen`,
+      `gen ${g + 1}/${gens}  pop avg ${avg.toFixed(2)}  validation ${fv.toFixed(3)} (best ${best.val.toFixed(3)} at ${best.gen + 1}) correct ${(v.correct / v.tasks).toFixed(3)} cost/task ${(v.cost / v.tasks).toFixed(3)} replays ${(v.replays / v.n).toFixed(1)}/session renders ${(v.renders / v.n).toFixed(1)}/session  ${((Date.now() - t0) / 1000 / (g + 1)).toFixed(1)} s/gen`,
     )
   }
 }

@@ -15,7 +15,9 @@ export const SESSION_WEIGHTS = paramCount(SESSION_SHAPE)
 /** The inputs for one step: the twelve vitals, the real harness's and System 1's numbers (zeros before the decision model has been asked), and the habit and render facts. */
 export function sessionFeatures(vitals, ctx) {
   const pre = ctx.phase === 'pre'
-  const base = gameFeatures(vitals, { run: ctx.run, d: pre ? null : ctx.d, first: pre ? null : ctx.first })
+  // vital 5 is the provider's request time, measured on the wall clock: in a game it only carries machine load, and a rounding step of it would make a game depend on timing. Zeroed here.
+  const steady = vitals.map((v, i) => (i === 5 ? 0 : v))
+  const base = gameFeatures(steady, { run: ctx.run, d: pre ? null : ctx.d, first: pre ? null : ctx.first })
   const habit = ctx.habit ?? ctx.run.ledger?.habitNow ?? null
   const text = pre ? null : renderOf(ctx.run)
   return [

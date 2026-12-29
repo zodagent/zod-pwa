@@ -353,8 +353,10 @@ export function createPolicyHost({ traces, getSettings = () => ({}), blind = nul
       try {
         for (const [kind, row] of finish(run)) traces.record(kind, row)
         void traces.flush() // the run is over: keep its notes now, not when the next run writes one
-        if (habits && run.depth === 0 && getSettings().traces !== false)
-          void noteHabit(habits, run, traces, getSettings().modelCanReplay === true)
+        if (habits && run.depth === 0 && getSettings().traces !== false) {
+          const done = noteHabit(habits, run, traces, getSettings().modelCanReplay === true)
+          globalThis.__zodPending?.push(done) // a lab seam (off unless a lab sets it): lets a game wait until the habit is written before the next task begins
+        }
       } catch {}
     },
   }

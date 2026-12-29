@@ -1,0 +1,15 @@
+{
+ "champion": "real-session-s3",
+ "command": "bun run buildScripts/real-session-train.mjs --seed 3 --gens 200 --pop 32 --sessions 6",
+ "originalHash": "f419a2f36d606879",
+ "retrainedHash": "744b078702278754",
+ "identical": false,
+ "generation": [
+  179,
+  139
+ ],
+ "validation": [
+  5.010030875,
+  5.002884760416666
+ ]
+}
