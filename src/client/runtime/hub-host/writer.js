@@ -153,9 +153,10 @@ export function createWriter({
       w.resolve(a)
       return true
     },
-    /** Cancels whatever is out (the run was stopped). */
-    cancel() {
-      for (const w of [...waiting.values()]) w.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+    /** Cancels whatever is out (the run was stopped, or the caller went away: then `why` says so and the run says it too). */
+    cancel(why = '') {
+      for (const w of [...waiting.values()])
+        w.reject(why ? new Error(why) : Object.assign(new Error('aborted'), { name: 'AbortError' }))
     },
 
     /** Stands in for requestTurn: the caller's model writes. */

@@ -8,6 +8,7 @@ function kvPairs(v, prefix = '', out = [], depth = 0) {
   if (v == null) return out
   if (typeof v === 'string') {
     const q = v.trim()
+    if (!q) return out // a key with nothing under it is not a row (it drew over the row below)
     if ((q[0] === '{' || q[0] === '[') && depth === 0)
       try {
         return kvPairs(JSON.parse(q), prefix, out, depth)
@@ -44,6 +45,7 @@ export function kvLayout(v, w, empty, lim) {
       let lines = []
       for (const ln of String(val).split('\n'))
         lines = lines.concat(wrap(ln || ' ', w - (stack ? STACK_INDENT : kw), 13))
+      if (!lines.length) lines = [' ']
       if (lines.length > 8) {
         if (lim) lim.cut.n++
         if (!lim?.all) lines = [...lines.slice(0, 7), `… ${lines.length - 7} more lines`]

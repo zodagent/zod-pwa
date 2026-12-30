@@ -172,7 +172,14 @@ export function createChatRunner({
     row.by = stepBy(ctx.models, ctx.provider) // which models made this call: kept apart from the args, which the person reads and the journal keeps
     ctx.start()
     emit(runId, { kind: 'tool_start', runId, mid, run: { ...row } })
-    const end = (ok, said, extra = {}) => {
+    const end = async (ok, said, extra = {}) => {
+      // a picture the tool returned (a screenshot) is kept as a file of the hub and shown in the step by its address (the window draws it as a thumbnail that opens full size)
+      if (typeof extra.image === 'string' && extra.image.startsWith('data:')) {
+        const name = `shot-${id}`.replace(/[^\w-]/g, '')
+        await files.write(`shots/${name}.txt`, extra.image)
+        extra = { ...extra, image: { url: `/api/shots/${name}`, name: 'screenshot' } }
+      }
+      /** @type {Record<string, any>} */
       const patch = {
         status: ok ? 'success' : 'error',
         result: clip(said, 400),
@@ -181,7 +188,12 @@ export function createChatRunner({
         ...extra,
       }
       emit(runId, { kind: 'tool_end', runId, mid, rid: id, patch })
-      ctx.toolRuns.push({ ...row, status: patch.status, result: patch.result })
+      ctx.toolRuns.push({
+        ...row,
+        status: patch.status,
+        result: patch.result,
+        ...(patch.image ? { image: patch.image } : {}),
+      })
       void journal(
         runId,
         `${patch.status === 'success' ? 'ok' : 'failed'} ${call.name} ${clip(JSON.stringify(shown), 100)} -> ${clip(said.replace(/\s+/g, ' '), 120)}`,

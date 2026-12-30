@@ -328,6 +328,11 @@ export function createBrowserHub({
       if (w) return w
     }
 
+    const shot = /^\/api\/shots\/([\w-]{1,80})$/.exec(path) // a picture a tool returned (a screenshot), kept as a file of the hub
+    if (shot && method === 'GET') {
+      const dataUrl = await files.read(`shots/${shot[1]}.txt`)
+      return dataUrl?.startsWith('data:') ? { status: 200, dataUrl } : { status: 404, text: '' }
+    }
     if (path === '/api/terminal' || path === '/api/terminal/stop') return terminalRoute(path, body)
     if (path === '/api/daemon' || path.startsWith('/api/daemon/')) {
       const d = await daemonRoute(method, path.replace(/^\/api\/daemon\/?/, ''), body, search)

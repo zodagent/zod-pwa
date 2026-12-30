@@ -36,3 +36,16 @@ export function flatten(messages) {
     return m
   })
 }
+
+/** How many times in a row the last step's gist repeats at the end of the history. */
+export function sameRun(history) {
+  let n = 0
+  for (let i = history.length - 1; i >= 0 && history[i].gist === history.at(-1).gist; i--) n++
+  return n
+}
+
+/** The tools the decision model chooses among: not the checklist (the chat model's own aid, chosen again and again at a chat request each time), and one tool search a run (asked again and again, it never got to a tool). */
+export const decisionChoices = (tools, mine) => {
+  const searched = mine.some((h) => String(h.gist).startsWith('tools_search'))
+  return tools.filter((t) => t.function.name !== 'plan_update' && !(searched && t.function.name === 'tools_search'))
+}

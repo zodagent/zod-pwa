@@ -34,6 +34,7 @@ export const TOOLS = [
   { name: 'browser_tabs', description: 'tabs', inputSchema: { type: 'object', properties: {} } },
   { name: 'fs_read', description: 'read a file', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
   { name: 'shell_run', description: 'run a command', inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } },
+  { name: 'browser_screenshot', description: 'a picture of the tab', inputSchema: { type: 'object', properties: {} } },
   { name: 'zod_start', description: 'the hub door', inputSchema: { type: 'object', properties: {} } },
 ]
 
@@ -60,6 +61,12 @@ export function hostWorld({ decide = null, window = false, settings = {}, waitMs
     if (u.pathname === '/mcp') {
       if (body.method === 'tools/list') return Response.json({ jsonrpc: '2.0', id: 1, result: { tools: TOOLS } })
       log.tools.push([body.params.name, body.params.arguments])
+      if (body.params.name === 'browser_screenshot')
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text: 'The page:' }, { type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' }] },
+        })
       if (body.params.name === 'fs_read') return reply(`contents of ${body.params.arguments.path}`)
       if (body.params.name === 'shell_run') return reply('done')
       return reply('[{"id":1,"title":"Zod"}]')

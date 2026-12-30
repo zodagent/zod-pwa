@@ -7,7 +7,7 @@ import { budgetOf } from './budget.js'
 import { cleaner } from './clean-text.js'
 import { fromOutside } from './decide.js'
 import { decisionArgs, modelsOf } from './decision-args.js'
-import { conversationOf, flatten, readsOnly, withEvidence } from './harness-helpers.js'
+import { conversationOf, decisionChoices, flatten, readsOnly, sameRun, withEvidence } from './harness-helpers.js'
 import { planByJev } from './jev-plan.js'
 import { notYetUsed } from './named-things.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
@@ -189,13 +189,6 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     })
     if (st.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' })
     return last
-  }
-
-  /** How many times in a row the last step's gist repeats at the end of the history. */
-  const sameRun = (history) => {
-    let n = 0
-    for (let i = history.length - 1; i >= 0 && history[i].gist === history.at(-1).gist; i--) n++
-    return n
   }
 
   /** The decision model's choice for this cycle; null (and why, to the person) when it gave none. The same step four times in a row is reported, not run again. */
@@ -539,7 +532,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       rerouted: history.length === run.reroutedAt, // the step right after a new route was ordered
       checklist: planNote(st.planList),
     }
-    const choices = tools.filter((t) => t.function.name !== 'plan_update') // the checklist is the chat model's own aid: the decision model chose it again and again and it cost a chat request each time
+    const choices = decisionChoices(tools, history.slice(before)) // (not the checklist, and one tool search a run)
     const first = await decideStep(st, decider, state, choices)
     const looked = first && (await lookAgain(st, decider, state, choices, first))
     if (!looked) return { end: true, value: fallback(run) }

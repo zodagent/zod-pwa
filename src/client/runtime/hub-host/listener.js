@@ -52,6 +52,8 @@ export function createListener({
   function release(session, client) {
     if (who?.session === session) {
       who = null
+      for (const w of new Set(writers.values()))
+        w.cancel(`${client || 'the listening client'} stopped listening: send it again and your own model answers`) // a run waiting for its answer does not wait for ever
       say(`${client || 'The client'} stopped listening: your own model answers again.`)
     }
     return { ok: true, state: 'stopped' }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileSecrets } from '../../src/client/runtime/hub-host/disk-store.js'
-import { hostWorld, steps } from '../fixtures/host-world.js'
+import { choose, hostWorld, steps } from '../fixtures/host-world.js'
 
 const worlds = []
 const make = (o) => {
@@ -360,5 +360,81 @@ describe('a decision model that finishes too early', () => {
     expect(w.log.tools.map((c) => c[1].path)).toEqual(['/a/one.txt', '/a/two.txt'])
     expect(seenAsks).toContain('step')
     expect(end.state).toBe('done')
+  })
+})
+
+describe('a picture a tool returns', () => {
+  test('a screenshot is kept as a file of the hub, shown in the step by its address, and saved with the chat', async () => {
+    const w = make({ decide: steps([{ tool: 'browser_screenshot' }]) })
+    const { end } = await play(w, w.mcp(), 'take a screenshot', (a) => ({ text: a.kind === 'reply' ? 'Done.' : '' }))
+    expect(end.state).toBe('done')
+    const chat = (await w.host.call({ caller: w.owner, method: 'GET', path: `/api/files/chats/${end.run}.md` })).text
+    const url = /⟦image (\/api\/shots\/[\w-]+) screenshot⟧/.exec(chat)?.[1]
+    expect(url).toBeTruthy()
+    const shot = await w.host.call({ caller: w.owner, method: 'GET', path: url })
+    expect(shot.dataUrl).toBe('data:image/png;base64,iVBORw0KGgo=')
+    expect((await w.host.call({ caller: w.owner, method: 'GET', path: '/api/shots/nope' })).status).toBe(404)
+  })
+})
+
+describe('a run does not search for tools again and again, and a stopped listener does not leave a chat waiting', () => {
+  test('after one tools_search the decision model is not offered it again', async () => {
+    const offered = []
+    const w = make({
+      decide: (body) => {
+        const c = body.questions?.next?.criteria
+        if (!c)
+          return Object.fromEntries(
+            Object.keys(body.questions).map((k) => [k, { type: 'string', value: 'file reading' }]),
+          )
+        offered.push(Object.keys(c))
+        return offered.length === 1 ? choose('tools_search') : choose('finish')
+      },
+    })
+    // a model is linked (it is never reached: the point is what the decision model is offered), and Zod's own tools are on offer, tools_search among them
+    await w.host.hub.handle(
+      'POST',
+      '/api/state',
+      '',
+      JSON.stringify({
+        settings: {
+          decisionModel: 'jev/1',
+          decisionBaseUrl: 'https://d.test/v1',
+          decisionApiKey: 'd-key-d-key-d-key',
+          llmBaseUrl: 'https://p.test/v1',
+          llmModel: 'm',
+          llmApiKey: 'k-key-key-key-key',
+        },
+      }),
+    )
+    const r = await w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/chat',
+      body: JSON.stringify({ runId: 'ts1', prompt: 'find a tool for me' }),
+    })
+    expect(r.json.ok).toBe(true)
+    for (let i = 0; i < 80 && w.host.hub.runner.running().length; i++) await new Promise((x) => setTimeout(x, 25))
+    expect(offered.length).toBeGreaterThanOrEqual(2)
+    expect(offered[0]).toContain('tools_search')
+    expect(offered[1]).not.toContain('tools_search')
+  })
+
+  test('stopping listening answers the waiting run at once, in words', async () => {
+    const w = make({})
+    const poll = (body = {}) => w.step({ kind: 'mcp', session: 'mcp-l', client: 'claude-code' }, 'listen', body)
+    await poll()
+    await w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/chat',
+      body: JSON.stringify({ runId: 'st1', prompt: 'hello' }),
+    })
+    const ask = await poll()
+    expect(ask.state).toBe('ask')
+    await poll({ stop: true })
+    for (let i = 0; i < 60 && w.host.hub.runner.running().length; i++) await new Promise((x) => setTimeout(x, 25))
+    expect(w.host.hub.runner.running()).toEqual([])
+    expect(await w.host.hub.files.read('chats/st1.md')).toContain('stopped listening')
   })
 })
