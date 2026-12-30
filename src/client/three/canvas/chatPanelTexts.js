@@ -120,8 +120,7 @@ export const PANELS = {
           : `${did('Reading your settings and grouping them by what they do')}\n\nThere are ${secs.length} groups, each with what it is for. Every change you make, here or by telling me, is done at once, and I say in this chat what I did: done, a problem, or something to know.`
       const body = secs
         .map(
-          (s) =>
-            `### ${s.title}\n\n${s.desc ? `${s.desc}\n\n` : ''}${fence('zod-settings', { section: s.id })}${s.id === 'theme' ? `\n\n${fence('zod-themes')}` : ''}`,
+          (s) => `${fence('zod-settings', { section: s.id })}${s.id === 'theme' ? `\n\n${fence('zod-themes')}` : ''}`,
         )
         .join('\n\n')
       return `${intro}\n\n${body}\n\nThat is everything. Anything you change takes effect right away and is saved. Want me to change something?`

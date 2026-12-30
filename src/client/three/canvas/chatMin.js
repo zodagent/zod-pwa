@@ -5,7 +5,6 @@ import { H_, st } from './appState.js'
 import { clip } from './chatSay.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
-import { MONO } from './renderCore.js'
 import { V } from './shared.js'
 
 /** Words in a line that wraps: [{ label, on, dim, color, fn }]. Returns the height it took. */
@@ -129,11 +128,9 @@ export function listLines(x, y, w, head, rows, id) {
   return yy - y + 6
 }
 
-/** The big line of a quiet block: words in the typewriter face over a thin line in a colour. Returns the height. */
-export function headline(x, y, w, words, color) {
-  text(words, x + 4, y + 18, { size: 22, weight: 500, fam: MONO, color: '#f1efe9', nb: 1 })
-  rect(x, y + 36, w, 2, color || '#55534e', { opacity: 0.9 })
-  return 52
+/** The big line over a quiet block is gone: the block's own rows say it. Kept as a function so every card that asks for one still lays out (height 0). */
+export function headline(_x, _y, _w, _words, _color) {
+  return 0
 }
 
 /** A scale as a line: a thin track that fills gold up to the value, a small bar for a handle, and faint ticks for the steps. It drags like any slider. */

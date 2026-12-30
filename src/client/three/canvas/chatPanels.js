@@ -156,13 +156,6 @@ PANELS.notifications.follow = [
 ]
 PANELS.update.follow = [{ label: 'What changed in the last version?', key: 'update:notes', run: updateNotes }]
 
-const ICONS = {
-  theme: 'sun',
-  wallpaper: 'image',
-  language: 'globe',
-  provider: 'cpu',
-}
-
 G.chatPanel = chatPanel
 G.panelBlock = (b, X, c, width) => panelBlock(b, X, c, width)
 
@@ -209,7 +202,7 @@ function settingsCard(b, X, c, width) {
     width,
     sec.rows.filter((r) => !(j.section === 'theme' && ['Color theme', 'Appearance'].includes(r.l))),
     j.section,
-    j.section === 'theme' ? undefined : { big: sec.title, icon: ICONS[sec.id], hint: sec.desc },
+    undefined, // no title or description over a group: its rows are the page
   )
 }
 
