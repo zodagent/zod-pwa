@@ -176,6 +176,9 @@ while (!mode) {
     `JSON.stringify({ app: !document.getElementById('zboot') && !!window.__zodBrowserHub && window.__zodUp === 1, install: !!document.getElementById('zsetup') && window.__zgate === 1 })`,
   )
   const j = s ? JSON.parse(s) : {}
+  // all in place, the splash waits for a key before it opens the app: press one, as a person does
+  if (await evalJs(`/Press any key/.test(document.getElementById('zst')?.textContent || '')`))
+    await press('Enter', { code: 'Enter', windowsVirtualKeyCode: 13 })
   if (j.app) mode = 'app'
   else if (j.install) mode = 'install'
   else if (Date.now() - t0 > BOOT_MS)

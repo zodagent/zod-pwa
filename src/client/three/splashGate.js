@@ -215,12 +215,14 @@ function createMounter(win, splash, makePanel) {
     style()
     if (!m.ui) {
       m.ui = makePanel()
+      m.themed = !!win.document.documentElement.style.getPropertyValue('--zp') // the app saved its colours: the panel wears them
       // the app's shortcuts and composer listen on the window and take keys (some they swallow): typing in the panel, in the splash or over the app, is not for them
       m.ui.panel.addEventListener('keydown', (e) => e.stopPropagation())
     }
     if (where === 'splash') {
       splash.querySelector('.zm')?.append(m.ui.panel)
       splash.classList.add('zsu-on')
+      if (m.themed) splash.dataset.t = '1'
       m.ui.mirror(splash.querySelector('#zst'))
     } else asOverlay()
     m.mounted = where
@@ -300,15 +302,18 @@ export function startSplashGate(win = window) {
     }
     let holdUntil = 0 // the first look shows every check one by one; the app opens after the last
     let showed = false
+    let waitKey = null // the key press the first opening waits for, once every check has been shown
+    let go = false
     const draw = (v, j, animate = false) => {
       mounter.mount(open ? 'overlay' : 'splash')
       const { ui } = mounter
       const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}`
       if (key !== mounter.shown) {
         mounter.shown = key
-        const ms = ui.show(v, animate && !showed)
-        if (animate && !showed) holdUntil = Date.now() + ms + 500
-        showed = true
+        const first = animate && !showed && v.phase !== 'checking'
+        const ms = ui.show(v, first)
+        if (first) holdUntil = Date.now() + ms + 500
+        if (v.phase !== 'checking') showed = true
       }
       ui.footer([appVersion && `Zod ${appVersion}`, j?.version && `daemon ${j.version}`].filter(Boolean).join(' · '))
       if (!ui.said() || /^(Looking|Waiting)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
@@ -330,13 +335,26 @@ export function startSplashGate(win = window) {
         draw(gateView(j, { env, noExt, skipped, lost: open, waited }), j, !open)
       }
     }
-    /** All in place on the first look: show each check once, one by one, and open the app after the last. True while it waits. */
+    /** All in place on the first look: show each check once, one by one, then wait for a key (or a click) before the app opens. True while it waits. */
     function holdFirst(v, j) {
       if (open) return false
       if (!showed && v.steps.length) draw(v, j, true)
-      if (Date.now() >= holdUntil) return false
+      if (Date.now() < holdUntil) {
+        clearTimeout(timer)
+        timer = Number(setTimeout(look, holdUntil - Date.now() + 20))
+        return true
+      }
+      if (go) return false
+      if (!waitKey) {
+        waitKey = () => {
+          go = true
+          void look()
+        }
+        for (const t of ['keydown', 'pointerdown']) win.addEventListener(t, waitKey, { once: true })
+        mounter.ui?.say('Press any key to continue to the app')
+      }
       clearTimeout(timer)
-      timer = Number(setTimeout(look, holdUntil - Date.now() + 20))
+      timer = Number(setTimeout(look, 3000)) // (still watching the daemon while it waits)
       return true
     }
     async function look() {
@@ -378,10 +396,12 @@ export function startSplashGate(win = window) {
         if (open) void look()
       },
     })
+    draw(gateView(null, { env }), null) // the checks are listed at once, each spinning: one splash from the first moment
     void look()
     return () => {
       if (stopped) return
       stopped = true
+      if (waitKey) for (const t of ['keydown', 'pointerdown']) win.removeEventListener(t, waitKey)
       clearTimeout(timer)
       stopStream()
       win.removeEventListener('storage', onStorage)

@@ -47,8 +47,9 @@ const daemonStep = (j, env, o, command, machine, old) => {
 const loginStep = (j, running, paired) => ({
   id: 'login',
   title: paired ? 'Logged in' : 'Log in',
-  detail:
-    paired || !running
+  detail: paired
+    ? 'This browser is paired with the daemon.'
+    : !running
       ? ''
       : j.password
         ? 'Your daemon password.'
@@ -65,8 +66,9 @@ const passwordStep = (j, paired, o) => {
   return {
     id: 'password',
     title: set ? 'Password saved' : 'Set a password',
-    detail:
-      set || !paired
+    detail: set
+      ? 'Kept by the daemon, not in this browser.'
+      : !paired
         ? ''
         : skipped
           ? 'Skipped.'
@@ -99,13 +101,23 @@ const extensionStep = (j, env, o, paired, ext) => {
   }
 }
 
+/** "openrouter.ai" for "https://openrouter.ai/api/v1": which provider a model is on. */
+const hostOf = (base) => {
+  try {
+    return base ? new URL(base).host : ''
+  } catch {
+    return ''
+  }
+}
+const joinDot = (...parts) => parts.filter(Boolean).join(' · ')
+
 const KEY_HELP =
   'It writes the words. Pick a provider and paste its key (a free OpenRouter key works, openrouter.ai/keys).'
 const DEC_HELP =
   "It chooses each step, the chat model only writes the words. Search the provider's models and pick one."
 /** What a model row says: its name when it is connected, else (once logged in) that it was put off, or how to connect it. */
 const modelDetail = (model, paired, skipped, help) =>
-  model?.ready ? String(model.name || '') : !paired ? '' : skipped ? 'Skipped.' : help
+  model?.ready ? joinDot(String(model.name || ''), hostOf(model.base)) : !paired ? '' : skipped ? 'Skipped.' : help
 
 const chatStep = (m, paired, skipped) => {
   const ready = !!m?.chat?.ready
@@ -140,7 +152,7 @@ function decisionStep(m, paired, skipped, chatDone) {
 const decisionTitle = (d) =>
   d.ready ? 'Decision model connected' : d.off ? 'Decision model off' : 'Choose a decision model'
 function decisionDetail(d, paired, skipped) {
-  if (d.ready) return String(d.name || '')
+  if (d.ready) return joinDot(String(d.name || ''), hostOf(d.base))
   if (d.off) return 'Turned off in Settings.'
   return !paired ? '' : skipped ? 'Skipped.' : DEC_HELP
 }
@@ -171,8 +183,19 @@ const agentStep = (j, paired) => {
       detail: 'The daemon is starting it (the first time it fetches its runtime). This page opens by itself.',
       state: 'now',
     }
-  return { id: 'agent', title: 'Agent ready', detail: '', state: 'done' }
+  return { id: 'agent', title: 'Agent ready', detail: 'Runs in the daemon.', state: 'done' }
 }
+
+// before the daemon has answered: every check is listed, none known yet
+const CHECKING = [
+  ['daemon', 'Daemon'],
+  ['login', 'Login'],
+  ['agent', 'Agent'],
+  ['password', 'Password'],
+  ['extension', 'Extension'],
+  ['chat', 'Chat model'],
+  ['decision', 'Decision model'],
+].map(([id, title]) => ({ id, title, detail: 'Checking…', state: 'wait' }))
 
 const UNSUPPORTED = {
   phase: 'unsupported',
@@ -201,8 +224,7 @@ const headlineOf = (phase, o) => (phase === 'install' && o.lost ? 'The daemon is
  */
 export function gateView(j, o = {}) {
   const env = o.env || detectEnv()
-  if (!j)
-    return { phase: 'checking', headline: 'Looking for the daemon…', canSkipExt: false, canRemote: false, steps: [] }
+  if (!j) return { phase: 'checking', headline: 'Checking Zod…', canSkipExt: false, canRemote: false, steps: CHECKING }
   if (env.mobile) return UNSUPPORTED
   const command = o.command ?? installCommand(env.os === 'windows' ? 'Win32' : env.os === 'mac' ? 'MacIntel' : 'Linux')
   const running = !!j.running

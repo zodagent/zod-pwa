@@ -5,9 +5,12 @@ import { modelPicker, providerForm } from './gateModels.js'
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
    light by default, dark when the system is */
-#zboot.zsu-on,#zgate{--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--label:#26251e;--rowline:rgba(38,37,30,.12);--field:#fff;--fieldline:rgba(38,37,30,.2);--focus:#b58a00;--hint:rgba(38,37,30,.45);--btn:#efede6;--btnline:rgba(38,37,30,.22);--btnhov:#e6e3da;--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){#zboot.zsu-on,#zgate{--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#262625;--fieldline:#454543;--focus:#c9a227;--hint:#7d7b75;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}}
+#zboot.zsu-on:not([data-t]),#zgate:not([data-t]){--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--label:#26251e;--rowline:rgba(38,37,30,.12);--field:#fff;--fieldline:rgba(38,37,30,.2);--focus:#b58a00;--hint:rgba(38,37,30,.45);--btn:#efede6;--btnline:rgba(38,37,30,.22);--btnhov:#e6e3da;--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* the app's own colours (saved by the app: paper, ink, accent) when it has them */
+#zboot.zsu-on[data-t],#zgate[data-t]{--paper:var(--zp);--ink:var(--zi);--ac:var(--za);--card:color-mix(in srgb,var(--zi) 6%,var(--zp));--line:color-mix(in srgb,var(--zi) 24%,transparent);--soft:color-mix(in srgb,var(--zi) 8%,transparent);--mut:color-mix(in srgb,var(--zi) 60%,transparent);--label:var(--zi);--rowline:color-mix(in srgb,var(--zi) 12%,transparent);--field:color-mix(in srgb,var(--zi) 5%,var(--zp));--fieldline:color-mix(in srgb,var(--zi) 22%,transparent);--focus:var(--za);--hint:color-mix(in srgb,var(--zi) 45%,transparent);--btn:var(--card);--btnline:var(--line);--btnhov:color-mix(in srgb,var(--zi) 10%,var(--zp));--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){#zboot.zsu-on:not([data-t]),#zgate:not([data-t]){--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#262625;--fieldline:#454543;--focus:#c9a227;--hint:#7d7b75;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}}
 #zboot.zsu-on{background:var(--zp);color:var(--zi)}
+#zboot.zsu-on .zg{display:none}
 /* one page: the splash's own pieces stay (the greeting, the loading bar, its status line, the wallpaper's name) and the setup rows sit among them */
 #zboot.zsu-on .zl{order:0}#zboot.zsu-on .zg{order:1;margin-bottom:14px}#zboot.zsu-on #zsetup{order:2;margin-bottom:6px}#zboot.zsu-on .zbb{order:3}#zboot.zsu-on .zs{order:4}#zboot.zsu-on .zn{order:5}
 #zboot.zsu-on #zsetup .zm2{display:none}
@@ -135,28 +138,29 @@ const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '�
 const EACH = 340 // ms between one row and the next
 const CHECK = 280 // ms a row is "being checked"
 
-/** Hides the rows, then shows each in turn as a spinner that turns into its result. Where motion is reduced they all show at once. */
-function reveal(win, rows) {
+/** Each row shows a spinner until its turn (one after the other), then its result. `until` (ms) per row; Infinity keeps it spinning. Where motion is reduced nothing spins. */
+function reveal(win, rows, forever = false) {
   if (win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return 0
   rows.forEach((li, i) => {
     const mark = li.querySelector('.zk')
-    const final = mark?.textContent || ''
-    li.style.visibility = 'hidden'
-    win.setTimeout(() => {
-      if (!li.isConnected) return
-      li.style.visibility = ''
-      let n = 0
-      if (mark) mark.textContent = SPIN[0]
-      const spin = win.setInterval(() => {
-        if (mark && li.isConnected) mark.textContent = SPIN[++n % SPIN.length]
-      }, 70)
-      win.setTimeout(() => {
-        win.clearInterval(spin)
-        if (mark && li.isConnected) mark.textContent = final
-      }, CHECK)
-    }, i * EACH)
+    if (!mark) return
+    const final = mark.textContent || ''
+    let n = i
+    mark.textContent = SPIN[n % SPIN.length]
+    const spin = win.setInterval(() => {
+      if (!li.isConnected) return win.clearInterval(spin)
+      mark.textContent = SPIN[++n % SPIN.length]
+    }, 70)
+    if (!forever)
+      win.setTimeout(
+        () => {
+          win.clearInterval(spin)
+          if (li.isConnected) mark.textContent = final
+        },
+        i * EACH + CHECK,
+      )
   })
-  return rows.length * EACH + CHECK
+  return forever ? 0 : rows.length * EACH + CHECK
 }
 
 function stepItem(win, s, on) {
@@ -274,7 +278,11 @@ export function buildPanel(win, on) {
       remoteLink.hidden = !v.canRemote
       if (!v.canRemote) remoteForm.hidden = true
       focus?.focus()
-      return animate ? reveal(win, list.querySelectorAll('li')) : 0
+      return v.phase === 'checking'
+        ? reveal(win, list.querySelectorAll('li'), true)
+        : animate
+          ? reveal(win, list.querySelectorAll('li'))
+          : 0
     },
   }
 }

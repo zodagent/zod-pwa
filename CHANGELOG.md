@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.5] — 2026-12-30
+
+- One splash: the old greeting screen and the setup screen are the same page now. The checks (daemon, login, agent, password, extension, chat model, decision model) are listed from the first moment, each spinning, and show what is connected or selected (versions, model and provider); what is missing is asked for on the spot. With all in place it says "Press any key to continue to the app". It wears the app's own colours when it has saved them.
+
 ## [4.1.4] — 2026-12-30
 
 - The splash checks everything one by one, each row a spinner for a moment and then what it found (daemon, login, agent, password, extension, chat model, decision model), and opens the app after the last. The decision model is the base of Zod, so it is no longer off by default: when it is not set up the splash asks for it with the search over the provider's models already open (Later skips it; off in Settings stays off). Touches hub file `browser-hub/index.js` (the `off` flag of `/api/unified`).
