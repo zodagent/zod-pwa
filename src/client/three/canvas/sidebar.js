@@ -1,6 +1,7 @@
 import { conv, dirty, H_, projUse, RUNNING, select, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
 import { convMenu, LIVE, projMenu, startChat, toast } from './chatActions.js'
+import { chatState, dotLook } from './chatDot.js'
 import { folderLabel, openFolderPick } from './composerPicks.js'
 import { disc, markRect, mw, rect, sbar, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
@@ -268,7 +269,7 @@ export function drawSide() {
       let title = c.title
       // the title stops before whatever sits on the right (its age, the pin, the folding arrow, the dots), measured, not guessed
       const rightEdge = 401 + Rr - 2,
-        reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0),
+        reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0) + 16,
         maxT = rightEdge - (x + 26) - reserve
       while (mw(title, 14.5) > maxT && title.length > 3) title = title.slice(0, -1)
       if (title !== c.title) title = `${title.trimEnd()}…`
@@ -310,9 +311,16 @@ export function drawSide() {
         weight: sel ? 600 : 400,
         raw: 1, // the chat's title is the person's own
       })
-      if (c.pin && !hov && !sel) icon('pin', 401 + Rr, y, 12, '#8c8a84', 1.4)
+      const ds = LIVE && !hov ? chatState(c.id, st.notes, RUNNING) : ''
+      const gap = ds ? 16 : 0 // the dot takes the right edge; the age or the pin moves left of it
+      if (ds) {
+        const [col, op] = dotLook(ds)
+        disc(398 + Rr, y, 4, col, op)
+        if (ds === 'work') dirty() // it breathes: keep drawing
+      }
+      if (c.pin && !hov && !sel) icon('pin', 401 + Rr - gap, y, 12, '#8c8a84', 1.4)
       else if (LIVE && c.ts && !hov && !sel && !c.kids)
-        text(ago(c.ts), 401 + Rr, y + 1, { size: 12, color: '#7d7b75', align: 'r' })
+        text(ago(c.ts), 401 + Rr - gap, y + 1, { size: 12, color: '#7d7b75', align: 'r' })
       if (c.kids) {
         // after the title (which starts at x + 26): a chevron and how many sub-chats are under it, so a folded parent says what it holds
         const cx = x + 26 + w + 12,
