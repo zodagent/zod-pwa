@@ -9,8 +9,10 @@ export const PANEL_CSS = `
 /* the app's own colours (saved by the app: paper, ink, accent) when it has them */
 #zboot.zsu-on[data-t],#zgate[data-t]{--paper:var(--zp);--ink:var(--zi);--ac:var(--za);--card:color-mix(in srgb,var(--zi) 6%,var(--zp));--line:color-mix(in srgb,var(--zi) 24%,transparent);--soft:color-mix(in srgb,var(--zi) 8%,transparent);--mut:color-mix(in srgb,var(--zi) 60%,transparent);--label:var(--zi);--rowline:color-mix(in srgb,var(--zi) 12%,transparent);--field:color-mix(in srgb,var(--zi) 5%,var(--zp));--fieldline:color-mix(in srgb,var(--zi) 22%,transparent);--focus:var(--za);--hint:color-mix(in srgb,var(--zi) 45%,transparent);--btn:var(--card);--btnline:var(--line);--btnhov:color-mix(in srgb,var(--zi) 10%,var(--zp));--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){#zboot.zsu-on:not([data-t]),#zgate:not([data-t]){--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#262625;--fieldline:#454543;--focus:#c9a227;--hint:#7d7b75;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}}
+#zboot.zsu-on[data-look=light]:not([data-t]),#zgate[data-look=light]:not([data-t]){--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--label:#26251e;--rowline:rgba(38,37,30,.12);--field:#fff;--fieldline:rgba(38,37,30,.2);--focus:#b58a00;--hint:rgba(38,37,30,.45);--btn:#efede6;--btnline:rgba(38,37,30,.22);--btnhov:#e6e3da;--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#zboot.zsu-on[data-look=dark]:not([data-t]),#zgate[data-look=dark]:not([data-t]){--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#262625;--fieldline:#454543;--focus:#c9a227;--hint:#7d7b75;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}
 #zboot.zsu-on{background:var(--zp);color:var(--zi)}
-#zboot.zsu-on .zg{display:none}
+#zboot.zsu-on #zsetup h2{display:none}
 /* one page: the splash's own pieces stay (the greeting, the loading bar, its status line, the wallpaper's name) and the setup rows sit among them */
 #zboot.zsu-on .zl{order:0}#zboot.zsu-on .zg{order:1;margin-bottom:14px}#zboot.zsu-on #zsetup{order:2;margin-bottom:6px}#zboot.zsu-on .zbb{order:3}#zboot.zsu-on .zs{order:4}#zboot.zsu-on .zn{order:5}
 #zboot.zsu-on #zsetup .zm2{display:none}
@@ -183,6 +185,15 @@ function stepItem(win, s, on) {
     const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
+  }
+  if (s.choices) {
+    const row = el(doc, 'div', { className: 'zc' })
+    for (const c of s.choices) {
+      const b = el(doc, 'button', { type: 'button', textContent: c.on ? `${c.label} ✓` : c.label })
+      b.onclick = () => on.theme(c.id)
+      row.append(b)
+    }
+    li.append(row)
   }
   if (s.provider) li.append(providerForm(win, on))
   if (s.pick) {

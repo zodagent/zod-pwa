@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.6] — 2026-12-30
+
+- Only one splash: the typed greeting and the logo's drawing stay, the second headline ("Connected.") is gone, and a lost daemon brings the same splash back (with just the daemon check and its install line) instead of a blank screen. Theme (dark, light, like the system) and wallpaper ("Another one") are set on the splash and are what the app opens with.
+
 ## [4.1.5] — 2026-12-30
 
 - One splash: the old greeting screen and the setup screen are the same page now. The checks (daemon, login, agent, password, extension, chat model, decision model) are listed from the first moment, each spinning, and show what is connected or selected (versions, model and provider); what is missing is asked for on the spot. With all in place it says "Press any key to continue to the app". It wears the app's own colours when it has saved them.

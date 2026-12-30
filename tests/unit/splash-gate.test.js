@@ -77,18 +77,10 @@ describe('splash gate: what it shows', () => {
     expect(v.steps.every((x) => x.state === 'wait')).toBe(true)
   })
 
-  test('no daemon: the install line for this system is the current step, the rest wait', () => {
+  test('no daemon: only that check is shown (the rest cannot be known), with the install line for this system', () => {
     const v = gateView({ running: false }, { env: linux })
     expect(v.phase).toBe('install')
-    expect(ids(v)).toEqual([
-      'daemon:now',
-      'login:wait',
-      'agent:wait',
-      'password:wait',
-      'extension:wait',
-      'chat:wait',
-      'decision:wait',
-    ])
+    expect(ids(v)).toEqual(['daemon:now'])
     expect(v.steps[0].cmd).toContain('install.sh | sh')
     expect(v.steps[0].detail).toContain('terminal')
   })
@@ -285,5 +277,27 @@ describe('splash gate: a daemon on another computer', () => {
     expect(v.steps[0].cmd).toBeUndefined()
     expect(v.steps[0].action.id).toBe('unlink')
     expect(v.steps[0].detail).toContain('https://home.example.com')
+  })
+})
+
+describe('splash gate: the look', () => {
+  test('theme and wallpaper are rows with what is chosen; they never hold the page', () => {
+    const up = {
+      running: true,
+      paired: true,
+      apiLevel: 4,
+      hub: 'running',
+      password: true,
+      extension: { connected: true },
+    }
+    const v = gateView(up, { env: linux, look: { theme: 'dark', wall: 'Mario sitting roof' } })
+    expect(v.phase).toBe('ready')
+    const theme = v.steps.find((s) => s.id === 'theme')
+    expect(theme.choices.map((c) => `${c.id}${c.on ? '*' : ''}`)).toEqual(['dark*', 'light', 'auto'])
+    expect(v.steps.find((s) => s.id === 'wallpaper')).toMatchObject({
+      detail: 'Mario sitting roof',
+      action: { id: 'wallpaper' },
+    })
+    expect(gateView(up, { env: linux }).steps.some((s) => s.id === 'theme')).toBe(false)
   })
 })

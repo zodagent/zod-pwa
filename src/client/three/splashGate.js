@@ -11,6 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
+import { lookNow, setTheme, showTheme, shuffleWall } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -96,6 +97,15 @@ function createReporter(say) {
 /** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
 function createActions(win, ui, look, setSkip) {
   return {
+    theme(id) {
+      setTheme(win, id)
+      void look()
+    },
+    async wallpaper(btn) {
+      if (btn) btn.textContent = 'Choosing…'
+      await shuffleWall(win)
+      void look()
+    },
     skipExt() {
       setSkip('extension')
       void look()
@@ -179,7 +189,9 @@ function createActions(win, ui, look, setSkip) {
 }
 
 /** Where the panel is: in the splash (first load) or over the app (the daemon was lost later, the app underneath made inert). */
-function createMounter(win, splash, makePanel) {
+function createMounter(win, splash0, makePanel) {
+  let splash = splash0
+  let rebuilt = false // the splash was taken away when the app opened and put up again for a lost daemon
   const m = { ui: null, mounted: '', shown: '', overlay: null, hold: [], styled: false }
   const style = () => {
     if (m.styled) return
@@ -194,6 +206,8 @@ function createMounter(win, splash, makePanel) {
     for (const [n, was] of m.hold) n.inert = was
     m.hold = []
     splash.classList.remove('zsu-on')
+    if (rebuilt) splash.remove()
+    rebuilt = false
     m.mounted = ''
     m.shown = ''
   }
@@ -219,6 +233,18 @@ function createMounter(win, splash, makePanel) {
       // the app's shortcuts and composer listen on the window and take keys (some they swallow): typing in the panel, in the splash or over the app, is not for them
       m.ui.panel.addEventListener('keydown', (e) => e.stopPropagation())
     }
+    if (where === 'splash' && !splash.isConnected) {
+      // the app is open and the daemon was lost: the same splash comes back (its first look, kept when the page loaded), not a separate screen
+      const z = win.document.createElement('div')
+      z.id = 'zboot'
+      z.innerHTML = win.__zbootHTML || ''
+      win.document.body.append(z)
+      try {
+        win.__zboot?.(z)
+      } catch {}
+      splash = z
+      rebuilt = true
+    }
     if (where === 'splash') {
       splash.querySelector('.zm')?.append(m.ui.panel)
       splash.classList.add('zsu-on')
@@ -241,6 +267,7 @@ export function startSplashGate(win = window) {
   try {
     const splash = win.document.getElementById('zboot')
     if (!splash || !shouldGate(win)) return null
+    if (lookNow(win).theme !== 'auto') showTheme(win, lookNow(win).theme) // the theme chosen before: the splash wears it from the first moment
     win.__zgate = 1 // the frame loop keeps the splash up while this is set
     const env = detectEnv()
     let noExt = false
@@ -305,9 +332,9 @@ export function startSplashGate(win = window) {
     let waitKey = null // the key press the first opening waits for, once every check has been shown
     let go = false
     const draw = (v, j, animate = false) => {
-      mounter.mount(open ? 'overlay' : 'splash')
+      mounter.mount('splash')
       const { ui } = mounter
-      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}`
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(win))}`
       if (key !== mounter.shown) {
         mounter.shown = key
         const first = animate && !showed && v.phase !== 'checking'
@@ -332,13 +359,14 @@ export function startSplashGate(win = window) {
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, skipped, lost: open, waited }), j, !open)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(win) }), j, !open)
       }
     }
     /** All in place on the first look: show each check once, one by one, then wait for a key (or a click) before the app opens. True while it waits. */
     function holdFirst(v, j) {
       if (open) return false
       if (!showed && v.steps.length) draw(v, j, true)
+      else if (showed) draw(v, j)
       if (Date.now() < holdUntil) {
         clearTimeout(timer)
         timer = Number(setTimeout(look, holdUntil - Date.now() + 20))
@@ -362,7 +390,7 @@ export function startSplashGate(win = window) {
       const j = await askDaemon(win)
       if (stopped) return
       const waited = extSince ? Date.now() - extSince : 0
-      const v = gateView(j, { env, noExt, skipped, lost: open, waited })
+      const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(win) })
       if (v.phase === 'ready') {
         bad = 0
         lastGood = j

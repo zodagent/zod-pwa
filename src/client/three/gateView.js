@@ -197,6 +197,32 @@ const CHECKING = [
   ['decision', 'Decision model'],
 ].map(([id, title]) => ({ id, title, detail: 'Checking…', state: 'wait' }))
 
+const THEMES = [
+  ['dark', 'Dark'],
+  ['light', 'Light'],
+  ['auto', 'Like the system'],
+]
+/** The look, chosen on the spot: never in the way of opening (done always); the words are what can be pressed. */
+function lookSteps(paired, look) {
+  if (!look) return []
+  return [
+    {
+      id: 'theme',
+      title: 'Theme',
+      detail: THEMES.find(([id]) => id === look.theme)?.[1] || '',
+      state: paired ? 'done' : 'wait',
+      choices: THEMES.map(([id, label]) => ({ id, label, on: id === look.theme })),
+    },
+    {
+      id: 'wallpaper',
+      title: 'Wallpaper',
+      detail: look.wall || 'None yet.',
+      state: paired ? 'done' : 'wait',
+      action: { id: 'wallpaper', label: 'Another one' },
+    },
+  ]
+}
+
 const UNSUPPORTED = {
   phase: 'unsupported',
   headline: 'Open Zod on your computer.',
@@ -237,6 +263,7 @@ export function gateView(j, o = {}) {
     passwordStep(j, paired, o),
     extensionStep(j, env, o, paired, ext),
     ...modelSteps(j, paired, o),
+    ...lookSteps(paired, o.look),
   ]
   const agentOk = !j.hub || j.hub === 'running'
   const phase = phaseOf(
@@ -250,6 +277,6 @@ export function gateView(j, o = {}) {
     headline: headlineOf(phase, o),
     canSkipExt: false,
     canRemote: phase === 'install' || phase === 'login',
-    steps, // (also when ready: the splash shows them being checked, one by one, before it opens the app)
+    steps: phase === 'install' ? steps.slice(0, 1) : steps, // (no daemon: only that check, the rest cannot be known; also when ready: the splash shows them being checked, one by one, before it opens the app)
   }
 }
