@@ -63,12 +63,6 @@ export function compactAsk(messages, { max = 600 } = {}) {
   }
 }
 
-const fnOf = (t) => ({
-  name: t.function.name,
-  description: clip(t.function.description || '', 200),
-  parameters: t.function.parameters,
-})
-
 /** A chat-completions stream that says what the caller answered: its words and its tool calls. */
 export function streamOf({ text = '', calls = [] }) {
   const chunk = (delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`
@@ -153,9 +147,8 @@ export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 1
         {
           instruction: INSTRUCTION[kind] || INSTRUCTION.reply,
           ...compactAsk(messages),
-          ...(offered.length ? { tools: offered.map(fnOf) } : {}),
+          ...(offered.length ? { tools: offered.map((t) => t.function.name) } : {}), // names only: the caller has their definitions (the daemon's own tool list, and the tools it gave)
           ...(toolChoice ? { must: toolChoice.function?.name } : {}),
-          label,
         },
         st.signal,
       )

@@ -76,7 +76,7 @@ describe('the sidecar over HTTP', () => {
     const mcp = { kind: 'mcp', session: 'mcp-9', client: 'test' }
     const a = (await (await call({ op: 'step', step: 'start', caller: mcp, body: { task: 'say hi' } })).json()).json
     expect(a.state).toBe('ask')
-    expect(a.ask.kind).toBe('step') // no decision model: the caller chooses the step, and answering in words ends it
+    expect(a.ask.kind).toBe('reply') // no tool to choose (the daemon is not there): the caller is asked for the words, and answering ends it
     const end = (
       await (
         await call({

@@ -110,10 +110,10 @@ describe('the step API', () => {
     expect(asks.map((a) => a.kind)).toEqual(['reply'])
     expect(asks[0].ask).toContain('contents of /etc/hostname') // the caller is told what the step returned
     expect(asks[0].request).toBe('read /etc/hostname and tell me what it says')
-    expect(asks[0].tools).toBeUndefined()
+    expect(asks[0].tools).toBeUndefined() // no choice to make: no tools in the ask
     expect(end.state).toBe('done')
     expect(end.reply).toBe('The host is called zod-box.')
-    expect(end.requests.asks).toBe(1)
+    expect(w.host.steps.runs.get(end.run).writer.stats.asks).toBe(1)
     expect(end.did.map((d) => d.name)).toEqual(['fs_read'])
     // the ask is compact: not Zod's system prompt
     expect(JSON.stringify(asks[0]).length).toBeLessThan(1500)
@@ -127,8 +127,8 @@ describe('the step API', () => {
     )
     expect(w.log.decisions).toHaveLength(0)
     expect(asks.length).toBe(2) // choose the step, then write
-    expect(asks[0].tools.map((t) => t.name)).toContain('browser_tabs')
-    expect(asks[0].tools.map((t) => t.name)).not.toContain('zod_settings') // Zod's own tools are not the caller's
+    expect(asks[0].tools).toContain('browser_tabs')
+    expect(asks[0].tools).not.toContain('zod_settings') // Zod's own tools are not the caller's
     expect(end.reply).toBe('One tab: Zod.')
   })
 
@@ -138,7 +138,7 @@ describe('the step API', () => {
       a.kind === 'args' ? { calls: [{ name: 'shell_run', arguments: { command: 'make build' } }] } : { text: 'Built.' },
     )
     const args = asks.find((a) => a.kind === 'args')
-    expect(args.tools.map((t) => t.name)).toEqual(['shell_run'])
+    expect(args.tools).toEqual(['shell_run'])
     expect(args.must).toBe('shell_run')
     expect(w.log.tools).toEqual([['shell_run', { command: 'make build' }]])
     expect(end.state).toBe('done')
@@ -148,7 +148,7 @@ describe('the step API', () => {
     const w = make({})
     const seen = []
     await play(w, w.mcp(), 'anything', (a) => {
-      seen.push(...(a.tools || []).map((t) => t.name))
+      seen.push(...(a.tools || []))
       return { text: 'ok' }
     })
     const names = new Set(seen)

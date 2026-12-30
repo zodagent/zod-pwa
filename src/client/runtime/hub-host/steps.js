@@ -13,10 +13,7 @@ const PER_SESSION = 3 // runs going at once for one session
 const KEEP_MS = 30 * 60 * 1000
 const WAIT_MS = 20000 // a `next` that has nothing yet answers "running" after this, and the caller asks again
 
-const STATE_NOTES = {
-  ask: 'Answer the ask with zod_next { run, answer: { id, text? , calls? [{ name, arguments }], result? } }.',
-  running: 'Still working: call zod_next { run } again.',
-}
+const RUNNING_NOTE = 'Still working: call zod_next { run } again.'
 
 /**
  * @param {{ hub: any, windowOpen?: () => boolean, waitMs?: number, now?: () => number }} o
@@ -113,9 +110,9 @@ export function createSteps({ hub, windowOpen = () => false, waitMs = WAIT_MS, n
     }
     r.wake = null
     if (r.done) r.endedAt ||= now()
-    const base = { run: r.id, requests: { ...r.writer.stats } }
+    const base = { run: r.id }
     const a = r.writer.pending()
-    if (a && !r.done) return { ...base, state: 'ask', ask: a, note: STATE_NOTES.ask }
+    if (a && !r.done) return { ...base, state: 'ask', ask: a }
     if (r.error) return { ...base, state: 'error', error: r.error, did: didOf(r) }
     if (r.done) {
       return {
@@ -130,7 +127,7 @@ export function createSteps({ hub, windowOpen = () => false, waitMs = WAIT_MS, n
       ...base,
       state: 'running',
       ...(r.waiting ? { waitingFor: `the person's approval: ${r.waiting}` } : {}),
-      note: STATE_NOTES.running,
+      note: RUNNING_NOTE,
     }
   }
   const didOf = (r) => [...r.rows.values()].slice(-12)

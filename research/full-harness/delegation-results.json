@@ -1,0 +1,1464 @@
+{
+ "method": "research/full-harness/DELEGATION_MEASURED.md",
+ "tasksPerCell": 300,
+ "prefix": {
+  "direct": 8377,
+  "step": 8900
+ },
+ "price": {
+  "input": 1,
+  "cached": 0.1,
+  "output": 5,
+  "decision": 0.013333333333333334
+ },
+ "cells": [
+  {
+   "label": "ideal",
+   "n": 1,
+   "knobs": {
+    "name": "ideal",
+    "pRead": 1,
+    "defer": 0,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 300,
+     "end": 300
+    },
+    "decided": {
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16811.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 17.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16899.796666666665,
+    "costCached": 9333.982666666643,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16810.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 16.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16893.796666666665,
+    "costCached": 9328.882666666681,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36319.573333333334,
+    "inNew": 9157.86,
+    "outTok": 68.11666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 36660.15666666667,
+    "costCached": 12214.614666666672,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 27140.866666666665,
+    "inNew": 9108.083333333334,
+    "outTok": 40.74666666666667,
+    "decisions": 2.703333333333333,
+    "decisionTok": 4404.3966666666665,
+    "costUncached": 27403.325288888904,
+    "costCached": 11173.820288888872,
+    "seTurns": 0
+   }
+  },
+  {
+   "label": "ideal",
+   "n": 2,
+   "knobs": {
+    "name": "ideal",
+    "pRead": 1,
+    "defer": 0,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 600,
+     "end": 300
+    },
+    "decided": {
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 25275.133333333335,
+    "inNew": 8423.703333333333,
+    "outTok": 30.573333333333334,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 25428,
+    "costCached": 10261.712999999998,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16844.886666666665,
+    "inNew": 8423.703333333333,
+    "outTok": 25.513333333333332,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16972.453333333335,
+    "costCached": 9393.388333333349,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5,
+    "inTok": 45888.54,
+    "inNew": 9302.973333333333,
+    "outTok": 101.51,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 46396.09,
+    "costCached": 13469.079999999993,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 27257.916666666668,
+    "inNew": 9168.713333333333,
+    "outTok": 47.47666666666667,
+    "decisions": 4.336666666666667,
+    "decisionTok": 6759.3133333333335,
+    "costUncached": 27585.424177777826,
+    "costCached": 11305.141177777767,
+    "seTurns": 0
+   }
+  },
+  {
+   "label": "ideal",
+   "n": 3,
+   "knobs": {
+    "name": "ideal",
+    "pRead": 1,
+    "defer": 0,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 900,
+     "end": 300
+    },
+    "decided": {
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 33781.28,
+    "inNew": 8443.553333333333,
+    "outTok": 44.11666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 34001.863333333335,
+    "costCached": 11197.909333333322,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16881.73,
+    "inNew": 8443.553333333333,
+    "outTok": 35,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17056.73,
+    "costCached": 9462.371000000006,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 55742.87,
+    "inNew": 9478.69,
+    "outTok": 136.37,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 56424.72,
+    "costCached": 14786.958,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 27383.603333333333,
+    "inNew": 9233.136666666667,
+    "outTok": 54.99333333333333,
+    "decisions": 6.006666666666667,
+    "decisionTok": 9197.9,
+    "costUncached": 27781.208666666676,
+    "costCached": 11445.788666666669,
+    "seTurns": 0
+   }
+  },
+  {
+   "label": "ideal",
+   "n": 5,
+   "knobs": {
+    "name": "ideal",
+    "pRead": 1,
+    "defer": 0,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 1500,
+     "end": 300
+    },
+    "decided": {
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 50915.40666666667,
+    "inNew": 8482.87,
+    "outTok": 71.27333333333333,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 51271.77333333333,
+    "costCached": 13082.490333333339,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16954.72,
+    "inNew": 8482.87,
+    "outTok": 53.93666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17224.403333333332,
+    "costCached": 9599.738333333324,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 8,
+    "inTok": 76416.68666666666,
+    "inNew": 9914.033333333333,
+    "outTok": 205.63666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 77444.87,
+    "costCached": 17592.48200000002,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 27632.63,
+    "inNew": 9361.133333333333,
+    "outTok": 69.68,
+    "decisions": 9.443333333333333,
+    "decisionTok": 14273.446666666667,
+    "costUncached": 28171.342622222193,
+    "costCached": 11726.995622222228,
+    "seTurns": 0
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%",
+   "n": 1,
+   "knobs": {
+    "name": "reads 90%, defers 10%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 300,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 20
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16811.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 17.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16899.796666666665,
+    "costCached": 9333.982666666643,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16810.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 16.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16893.796666666665,
+    "costCached": 9328.882666666681,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36319.573333333334,
+    "inNew": 9157.86,
+    "outTok": 68.11666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 36660.15666666667,
+    "costCached": 12214.614666666672,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.066666666666667,
+    "inTok": 27766.943333333333,
+    "inNew": 9116.873333333333,
+    "outTok": 42.69,
+    "decisions": 2.703333333333333,
+    "decisionTok": 4404.3966666666665,
+    "costUncached": 28039.11862222224,
+    "costCached": 11254.055622222204,
+    "seTurns": 0.014425708913821056
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%",
+   "n": 2,
+   "knobs": {
+    "name": "reads 90%, defers 10%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 600,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 37,
+     "args": 2
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 25275.133333333335,
+    "inNew": 8423.703333333333,
+    "outTok": 30.573333333333334,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 25428,
+    "costCached": 10261.712999999998,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16844.886666666665,
+    "inNew": 8423.703333333333,
+    "outTok": 25.513333333333332,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16972.453333333335,
+    "costCached": 9393.388333333349,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5,
+    "inTok": 45888.54,
+    "inNew": 9302.973333333333,
+    "outTok": 101.51,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 46396.09,
+    "costCached": 13469.079999999993,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.13,
+    "inTok": 28486.696666666667,
+    "inNew": 9187.593333333334,
+    "outTok": 51.23,
+    "decisions": 4.336666666666667,
+    "decisionTok": 6759.3133333333335,
+    "costUncached": 28832.970844444495,
+    "costCached": 11463.777844444432,
+    "seTurns": 0.020563413083351845
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%",
+   "n": 3,
+   "knobs": {
+    "name": "reads 90%, defers 10%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 900,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 68,
+     "args": 2
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 33781.28,
+    "inNew": 8443.553333333333,
+    "outTok": 44.11666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 34001.863333333335,
+    "costCached": 11197.909333333322,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16881.73,
+    "inNew": 8443.553333333333,
+    "outTok": 35,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17056.73,
+    "costCached": 9462.371000000006,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 55742.87,
+    "inNew": 9478.69,
+    "outTok": 136.37,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 56424.72,
+    "costCached": 14786.958,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.2333333333333334,
+    "inTok": 29602.72333333333,
+    "inNew": 9270.56,
+    "outTok": 61.82666666666667,
+    "decisions": 6.006666666666667,
+    "decisionTok": 9197.9,
+    "costUncached": 30034.49533333335,
+    "costCached": 11735.548333333334,
+    "seTurns": 0.025355151081426188
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%",
+   "n": 5,
+   "knobs": {
+    "name": "reads 90%, defers 10%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 1500,
+     "end": 300
+    },
+    "decided": {
+     "reply": 102,
+     "end": 300,
+     "args": 16
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 50915.40666666667,
+    "inNew": 8482.87,
+    "outTok": 71.27333333333333,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 51271.77333333333,
+    "costCached": 13082.490333333339,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16954.72,
+    "inNew": 8482.87,
+    "outTok": 53.93666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17224.403333333332,
+    "costCached": 9599.738333333324,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 8,
+    "inTok": 76416.68666666666,
+    "inNew": 9914.033333333333,
+    "outTok": 205.63666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 77444.87,
+    "costCached": 17592.48200000002,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.3933333333333335,
+    "inTok": 31428.97,
+    "inNew": 9435.423333333334,
+    "outTok": 81.13333333333334,
+    "decisions": 9.443333333333333,
+    "decisionTok": 14273.446666666667,
+    "costUncached": 32024.94928888887,
+    "costCached": 12230.757288888894,
+    "seTurns": 0.03463243314427079
+   }
+  },
+  {
+   "label": "reads 50%, defers 10%",
+   "n": 1,
+   "knobs": {
+    "name": "reads 50%, defers 10%",
+    "pRead": 0.5,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 300,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 96
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16811.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 17.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16899.796666666665,
+    "costCached": 9333.982666666643,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16810.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 16.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16893.796666666665,
+    "costCached": 9328.882666666681,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36319.573333333334,
+    "inNew": 9157.86,
+    "outTok": 68.11666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 36660.15666666667,
+    "costCached": 12214.614666666672,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.32,
+    "inTok": 30146.47,
+    "inNew": 9150.363333333333,
+    "outTok": 50.123333333333335,
+    "decisions": 2.703333333333333,
+    "decisionTok": 4404.3966666666665,
+    "costUncached": 30455.811955555546,
+    "costCached": 11559.315955555532,
+    "seTurns": 0.026977012386927103
+   }
+  },
+  {
+   "label": "reads 50%, defers 10%",
+   "n": 2,
+   "knobs": {
+    "name": "reads 50%, defers 10%",
+    "pRead": 0.5,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 600,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 162,
+     "args": 28
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 25275.133333333335,
+    "inNew": 8423.703333333333,
+    "outTok": 30.573333333333334,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 25428,
+    "costCached": 10261.712999999998,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16844.886666666665,
+    "inNew": 8423.703333333333,
+    "outTok": 25.513333333333332,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16972.453333333335,
+    "costCached": 9393.388333333349,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5,
+    "inTok": 45888.54,
+    "inNew": 9302.973333333333,
+    "outTok": 101.51,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 46396.09,
+    "costCached": 13469.079999999993,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.6333333333333333,
+    "inTok": 33256.72,
+    "inNew": 9261.243333333334,
+    "outTok": 65.87,
+    "decisions": 4.336666666666667,
+    "decisionTok": 6759.3133333333335,
+    "costUncached": 33676.19417777783,
+    "costCached": 12080.265177777772,
+    "seTurns": 0.0374294828120143
+   }
+  },
+  {
+   "label": "reads 50%, defers 10%",
+   "n": 3,
+   "knobs": {
+    "name": "reads 50%, defers 10%",
+    "pRead": 0.5,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 900,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 215,
+     "args": 85
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 33781.28,
+    "inNew": 8443.553333333333,
+    "outTok": 44.11666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 34001.863333333335,
+    "costCached": 11197.909333333322,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16881.73,
+    "inNew": 8443.553333333333,
+    "outTok": 35,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17056.73,
+    "costCached": 9462.371000000006,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 55742.87,
+    "inNew": 9478.69,
+    "outTok": 136.37,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 56424.72,
+    "costCached": 14786.958,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36949.30333333334,
+    "inNew": 9394.17,
+    "outTok": 84.3,
+    "decisions": 6.006666666666667,
+    "decisionTok": 9197.9,
+    "costUncached": 37493.441999999995,
+    "costCached": 12693.822000000007,
+    "seTurns": 0.04602359920072609
+   }
+  },
+  {
+   "label": "reads 50%, defers 10%",
+   "n": 5,
+   "knobs": {
+    "name": "reads 50%, defers 10%",
+    "pRead": 0.5,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 1500,
+     "end": 300
+    },
+    "decided": {
+     "args": 245,
+     "reply": 250,
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 50915.40666666667,
+    "inNew": 8482.87,
+    "outTok": 71.27333333333333,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 51271.77333333333,
+    "costCached": 13082.490333333339,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16954.72,
+    "inNew": 8482.87,
+    "outTok": 53.93666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17224.403333333332,
+    "costCached": 9599.738333333324,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 8,
+    "inTok": 76416.68666666666,
+    "inNew": 9914.033333333333,
+    "outTok": 205.63666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 77444.87,
+    "costCached": 17592.48200000002,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4.65,
+    "inTok": 43744.706666666665,
+    "inNew": 9674.21,
+    "outTok": 117.74,
+    "decisions": 9.443333333333333,
+    "decisionTok": 14273.446666666667,
+    "costUncached": 44523.719288888926,
+    "costCached": 13860.272288888887,
+    "seTurns": 0.06319706045687726
+   }
+  },
+  {
+   "label": "reads none, defers 10%",
+   "n": 1,
+   "knobs": {
+    "name": "reads none, defers 10%",
+    "pRead": 0,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 300,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 211
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16811.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 17.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16899.796666666665,
+    "costCached": 9333.982666666643,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16810.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 16.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16893.796666666665,
+    "costCached": 9328.882666666681,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36319.573333333334,
+    "inNew": 9157.86,
+    "outTok": 68.11666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 36660.15666666667,
+    "costCached": 12214.614666666672,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3.703333333333333,
+    "inTok": 33746.23333333333,
+    "inNew": 9200.86,
+    "outTok": 61.29333333333334,
+    "decisions": 2.703333333333333,
+    "decisionTok": 4404.3966666666665,
+    "costUncached": 34111.42528888885,
+    "costCached": 12020.589288888868,
+    "seTurns": 0.026416749751055273
+   }
+  },
+  {
+   "label": "reads none, defers 10%",
+   "n": 2,
+   "knobs": {
+    "name": "reads none, defers 10%",
+    "pRead": 0,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 600,
+     "end": 300
+    },
+    "decided": {
+     "reply": 275,
+     "end": 300,
+     "args": 126
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 25275.133333333335,
+    "inNew": 8423.703333333333,
+    "outTok": 30.573333333333334,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 25428,
+    "costCached": 10261.712999999998,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16844.886666666665,
+    "inNew": 8423.703333333333,
+    "outTok": 25.513333333333332,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16972.453333333335,
+    "costCached": 9393.388333333349,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5,
+    "inTok": 45888.54,
+    "inNew": 9302.973333333333,
+    "outTok": 101.51,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 46396.09,
+    "costCached": 13469.079999999993,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4.336666666666667,
+    "inTok": 39956.823333333334,
+    "inNew": 9364.14,
+    "outTok": 86.25333333333333,
+    "decisions": 4.336666666666667,
+    "decisionTok": 6759.3133333333335,
+    "costUncached": 40478.214177777816,
+    "costCached": 12944.799177777777,
+    "seTurns": 0.036115241452608776
+   }
+  },
+  {
+   "label": "reads none, defers 10%",
+   "n": 3,
+   "knobs": {
+    "name": "reads none, defers 10%",
+    "pRead": 0,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 900,
+     "end": 300
+    },
+    "decided": {
+     "reply": 292,
+     "end": 300,
+     "args": 310
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 33781.28,
+    "inNew": 8443.553333333333,
+    "outTok": 44.11666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 34001.863333333335,
+    "costCached": 11197.909333333322,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16881.73,
+    "inNew": 8443.553333333333,
+    "outTok": 35,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17056.73,
+    "costCached": 9462.371000000006,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 55742.87,
+    "inNew": 9478.69,
+    "outTok": 136.37,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 56424.72,
+    "costCached": 14786.958,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5.006666666666667,
+    "inTok": 46707.96,
+    "inNew": 9556.866666666667,
+    "outTok": 113.52333333333333,
+    "decisions": 6.006666666666667,
+    "decisionTok": 9197.9,
+    "costUncached": 47398.21533333331,
+    "costCached": 13962.231333333337,
+    "seTurns": 0.04674304944982932
+   }
+  },
+  {
+   "label": "reads none, defers 10%",
+   "n": 5,
+   "knobs": {
+    "name": "reads none, defers 10%",
+    "pRead": 0,
+    "defer": 0.1,
+    "wrong": 0
+   },
+   "asks": {
+    "caller": {
+     "step": 1500,
+     "end": 300
+    },
+    "decided": {
+     "args": 734,
+     "reply": 299,
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 50915.40666666667,
+    "inNew": 8482.87,
+    "outTok": 71.27333333333333,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 51271.77333333333,
+    "costCached": 13082.490333333339,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16954.72,
+    "inNew": 8482.87,
+    "outTok": 53.93666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17224.403333333332,
+    "costCached": 9599.738333333324,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 8,
+    "inTok": 76416.68666666666,
+    "inNew": 9914.033333333333,
+    "outTok": 205.63666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 77444.87,
+    "costCached": 17592.48200000002,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6.443333333333333,
+    "inTok": 61754.89,
+    "inNew": 10014.733333333334,
+    "outTok": 169.83333333333334,
+    "decisions": 9.443333333333333,
+    "decisionTok": 14273.446666666667,
+    "costUncached": 62794.369288888935,
+    "costCached": 16228.228288888884,
+    "seTurns": 0.06156964557343695
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%, wrong 5%",
+   "n": 1,
+   "knobs": {
+    "name": "reads 90%, defers 10%, wrong 5%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0.05
+   },
+   "asks": {
+    "caller": {
+     "step": 300,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 28
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16811.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 17.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16899.796666666665,
+    "costCached": 9333.982666666643,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16810.663333333334,
+    "inNew": 8405.203333333333,
+    "outTok": 16.626666666666665,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16893.796666666665,
+    "costCached": 9328.882666666681,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 36319.573333333334,
+    "inNew": 9157.86,
+    "outTok": 68.11666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 36660.15666666667,
+    "costCached": 12214.614666666672,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 0.9666666666666667,
+    "turns": 3.0933333333333333,
+    "inTok": 28016.616666666665,
+    "inNew": 9120.2,
+    "outTok": 43.35,
+    "decisions": 2.72,
+    "decisionTok": 4406.513333333333,
+    "costUncached": 28292.120177777793,
+    "costCached": 11285.345177777757,
+    "seTurns": 0.01682312294510629
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%, wrong 5%",
+   "n": 2,
+   "knobs": {
+    "name": "reads 90%, defers 10%, wrong 5%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0.05
+   },
+   "asks": {
+    "caller": {
+     "step": 600,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 53,
+     "args": 3
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 3,
+    "inTok": 25275.133333333335,
+    "inNew": 8423.703333333333,
+    "outTok": 30.573333333333334,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 25428,
+    "costCached": 10261.712999999998,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16844.886666666665,
+    "inNew": 8423.703333333333,
+    "outTok": 25.513333333333332,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 16972.453333333335,
+    "costCached": 9393.388333333349,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 5,
+    "inTok": 45888.54,
+    "inNew": 9302.973333333333,
+    "outTok": 101.51,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 46396.09,
+    "costCached": 13469.079999999993,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 0.91,
+    "turns": 3.1866666666666665,
+    "inTok": 29021.5,
+    "inNew": 9195.603333333333,
+    "outTok": 52.71333333333333,
+    "decisions": 4.36,
+    "decisionTok": 6762.6033333333335,
+    "costUncached": 29375.234711111163,
+    "costCached": 11531.927711111099,
+    "seTurns": 0.023971989104218803
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%, wrong 5%",
+   "n": 3,
+   "knobs": {
+    "name": "reads 90%, defers 10%, wrong 5%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0.05
+   },
+   "asks": {
+    "caller": {
+     "step": 900,
+     "end": 300
+    },
+    "decided": {
+     "end": 300,
+     "reply": 91,
+     "args": 5
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 4,
+    "inTok": 33781.28,
+    "inNew": 8443.553333333333,
+    "outTok": 44.11666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 34001.863333333335,
+    "costCached": 11197.909333333322,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16881.73,
+    "inNew": 8443.553333333333,
+    "outTok": 35,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17056.73,
+    "costCached": 9462.371000000006,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 55742.87,
+    "inNew": 9478.69,
+    "outTok": 136.37,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 56424.72,
+    "costCached": 14786.958,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 0.8666666666666667,
+    "turns": 3.32,
+    "inTok": 30424.92,
+    "inNew": 9283.663333333334,
+    "outTok": 63.913333333333334,
+    "decisions": 6.0633333333333335,
+    "decisionTok": 9203.053333333333,
+    "costUncached": 30867.194044444455,
+    "costCached": 11840.063044444441,
+    "seTurns": 0.02896967237479207
+   }
+  },
+  {
+   "label": "reads 90%, defers 10%, wrong 5%",
+   "n": 5,
+   "knobs": {
+    "name": "reads 90%, defers 10%, wrong 5%",
+    "pRead": 0.9,
+    "defer": 0.1,
+    "wrong": 0.05
+   },
+   "asks": {
+    "caller": {
+     "step": 1500,
+     "end": 300
+    },
+    "decided": {
+     "args": 39,
+     "reply": 136,
+     "end": 300
+    }
+   },
+   "direct": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 6,
+    "inTok": 50915.40666666667,
+    "inNew": 8482.87,
+    "outTok": 71.27333333333333,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 51271.77333333333,
+    "costCached": 13082.490333333339,
+    "seTurns": 0
+   },
+   "script": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 2,
+    "inTok": 16954.72,
+    "inNew": 8482.87,
+    "outTok": 53.93666666666667,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 17224.403333333332,
+    "costCached": 9599.738333333324,
+    "seTurns": 0
+   },
+   "caller": {
+    "tasks": 300,
+    "correct": 1,
+    "turns": 8,
+    "inTok": 76416.68666666666,
+    "inNew": 9914.033333333333,
+    "outTok": 205.63666666666666,
+    "decisions": 0,
+    "decisionTok": 0,
+    "costUncached": 77444.87,
+    "costCached": 17592.48200000002,
+    "seTurns": 0
+   },
+   "decided": {
+    "tasks": 300,
+    "correct": 0.72,
+    "turns": 3.5833333333333335,
+    "inTok": 33270.12,
+    "inNew": 9469.766666666666,
+    "outTok": 85.88,
+    "decisions": 9.55,
+    "decisionTok": 14287.893333333333,
+    "costUncached": 33890.02524444445,
+    "costCached": 12469.707244444446,
+    "seTurns": 0.042878151315967276
+   }
+  }
+ ]
+}
