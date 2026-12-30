@@ -218,7 +218,11 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     },
     /** One tool call: { ok, text, image? }. A tool that fails comes back as ok: false with its words; a daemon that is gone throws. */
     async call(name, args = {}, onBehalfOf = '') {
-      const r = await mcp('tools/call', { name, arguments: args }, onBehalfOf ? { 'x-zod-on-behalf': onBehalfOf } : {})
+      const r = await mcp(
+        'tools/call',
+        { name, arguments: args },
+        { 'x-zod-hub': '1', ...(onBehalfOf ? { 'x-zod-on-behalf': onBehalfOf } : {}) },
+      ) // the hub's own call: the daemon does not shorten what it answers by what an earlier run read
       const content = r?.content || []
       const text = content
         .filter((c) => c.type === 'text')

@@ -9,6 +9,7 @@ import { fromOutside } from './decide.js'
 import { decisionArgs, modelsOf } from './decision-args.js'
 import { conversationOf, flatten, readsOnly, withEvidence } from './harness-helpers.js'
 import { planByJev } from './jev-plan.js'
+import { notYetUsed } from './named-things.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
 import { mayReroute, reroute } from './reroute.js'
@@ -18,6 +19,7 @@ import { thinking } from './thought-keep.js'
 const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
 const SAME_LIMIT = 4 // the same step this many times in a row ends the loop with an account
+const PLAN_MIN_CHARS = 200 // a short request is run step by step: splitting a two-step job into five parts made it worse on the real decision model (30 Dec 2026, one observation)
 const MAX_CONSULTS = 3 // after this many unsure steps in a run, the turn ends with an account of what was done
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 
@@ -520,7 +522,11 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     const out = run.budget.over(st, step) // done, stuck and repeating end the loop; this is the limit of last resort
     if (out) return { end: true, value: stopAt(st, provider, messages, history.slice(before), out) }
     await st.compact?.(messages) // results pile up: what no longer fits is summarised before the next decision
-    const canPlan = !run.planned && run.depth < LIMITS.depth && st.planBook.nodes + 2 <= LIMITS.nodes
+    const canPlan =
+      !run.planned &&
+      run.depth < LIMITS.depth &&
+      st.planBook.nodes + 2 <= LIMITS.nodes &&
+      run.objective.length >= PLAN_MIN_CHARS
     const state = {
       objective: run.objective,
       conversation: run.conversation,
@@ -533,8 +539,9 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       rerouted: history.length === run.reroutedAt, // the step right after a new route was ordered
       checklist: planNote(st.planList),
     }
-    const first = await decideStep(st, decider, state, tools)
-    const looked = first && (await lookAgain(st, decider, state, tools, first))
+    const choices = tools.filter((t) => t.function.name !== 'plan_update') // the checklist is the chat model's own aid: the decision model chose it again and again and it cost a chat request each time
+    const first = await decideStep(st, decider, state, choices)
+    const looked = first && (await lookAgain(st, decider, state, choices, first))
     if (!looked) return { end: true, value: fallback(run) }
     return dispatch(run, looked, step)
   }
@@ -543,6 +550,17 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   async function dispatch(run, d, step) {
     if (mayReroute(run, d)) return reroute(run, d, showDecision) // going in circles: take another route before ending
     if (d.op === 'plan') return planStep(run, d)
+    const left =
+      d.op === 'answer' && !run.st.quiet && run.history.length > run.before && (run.consults || 0) < MAX_CONSULTS
+        ? notYetUsed(run.objective, run.history.slice(run.before))
+        : []
+    if (left.length)
+      return consultStep(run, {
+        ...d,
+        op: 'defer',
+        why: `the request also names ${left.join(', ')}, which no step has used`,
+        candidates: [],
+      }) // not finished: one more step, chosen by the chat model
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }
     return callStep(run, d, step)

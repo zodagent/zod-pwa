@@ -346,3 +346,19 @@ describe("listen mode: a client that listens answers the model part of the owner
     ).toBe(403)
   })
 })
+
+describe('a decision model that finishes too early', () => {
+  test('when the request names something no step has used, the run does not end: one more step is asked for', async () => {
+    const w = make({ decide: steps([{ tool: 'fs_read', args: { path: '/a/one.txt' } }]) }) // it says "done" after the first step
+    const seenAsks = []
+    const { end } = await play(w, w.mcp(), 'read /a/one.txt then read /a/two.txt', (a) => {
+      seenAsks.push(a.kind)
+      return a.kind === 'step' && !(a.steps || []).some((s) => s.includes('two.txt'))
+        ? { calls: [{ name: 'fs_read', arguments: { path: '/a/two.txt' } }] }
+        : { text: 'Both read.' }
+    })
+    expect(w.log.tools.map((c) => c[1].path)).toEqual(['/a/one.txt', '/a/two.txt'])
+    expect(seenAsks).toContain('step')
+    expect(end.state).toBe('done')
+  })
+})

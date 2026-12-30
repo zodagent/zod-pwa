@@ -138,3 +138,56 @@ describe('the lobby: what the page has with no daemon hub', () => {
     )
   })
 })
+
+describe('the window follows the daemon', () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  async function open() {
+    const d = daemon()
+    const hub = await connectDaemonHub({ store: paired(), fetchImpl: d.fetchImpl })
+    const got = []
+    hub.sockets.add({ deliver: (t) => got.push(JSON.parse(t).event) })
+    return { hub, got }
+  }
+
+  test('a file changed in the daemon (an MCP run, another window) is one refresh, with the chat list read again', async () => {
+    const { hub, got } = await open()
+    hub.daemonEvent('store', { op: 'put', path: 'chats/agent-1.md' })
+    hub.daemonEvent('store', { op: 'put', path: 'journal/agent-1.md' })
+    hub.daemonEvent('store', { op: 'put', path: 'chats/agent-1.md' })
+    await wait(500)
+    expect(got.filter((e) => e.kind === 'state_patch')).toHaveLength(1)
+    expect(got.find((e) => e.kind === 'state_patch').patch.files.sort()).toEqual([
+      'chats/agent-1.md',
+      'journal/agent-1.md',
+    ])
+    expect(got.filter((e) => e.action === 'refresh_chats')).toHaveLength(1)
+    hub.stop()
+  })
+
+  test('the stream coming back reads everything again; a session appearing or a call finishing refreshes the chat list; settings alone leave it', async () => {
+    const { hub, got } = await open()
+    hub.daemonEvent('open')
+    await wait(500)
+    expect(got.find((e) => e.kind === 'state_patch').patch.files).toBe(true)
+    got.length = 0
+    hub.daemonEvent('activity', { tool: 'fs_read' })
+    await wait(500)
+    expect(got.map((e) => e.action || e.kind)).toEqual(['state_patch', 'refresh_chats'])
+    got.length = 0
+    hub.daemonEvent('store', { op: 'put', path: 'workspace/settings.json' })
+    await wait(500)
+    expect(got.map((e) => e.action || e.kind)).toEqual(['state_patch'])
+    hub.stop()
+  })
+
+  test('an older daemon, or one still starting its hub, is said in the words that fit', async () => {
+    const { lobbyHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    const fetchImpl = async (u) =>
+      String(u).endsWith('/hubhost') ? new Response('', { status: 404 }) : Response.json({})
+    const hub = lobbyHub({ store: paired(), fetchImpl })
+    const r = await hub.handle('GET', '/flow/zod/chats')
+    expect(r.status).toBe(503)
+    expect(r.json.hub).toBe('old')
+    expect(r.json.error).toContain('zod-daemon update')
+  })
+})

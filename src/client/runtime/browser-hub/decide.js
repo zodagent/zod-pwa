@@ -1,5 +1,6 @@
 import { sleep } from './clock.js'
 import { DATA, questionsFor, YES_NO } from './decide-questions.js'
+import { namedThings, notYetUsed } from './named-things.js'
 import { isZodTool } from './zod-tools.js'
 
 // The decision harness of a chat run: a model on the Decisions API (POST {base}/decisions) does not chat or call tools, it answers typed questions about
@@ -25,6 +26,8 @@ const T = {
 }
 // a decision model cannot write arguments: only a few plain values (text, numbers, yes/no) are read off the request by it
 const NOT_EXTRACTED = new Set(['code', 'content', 'script', 'body', 'text'])
+/** The arguments that name something the request can name outright (a path, an address, a query). */
+const NAMED_ARG = /(path|file|dir|directory|folder|url|uri|link|href|src|source|dest|destination|target|query)$/i
 const KINDS = { string: 'extract_text', number: 'extract_number', integer: 'extract_number' }
 const RETRY = /\b(429|500|502|503|504)\b/
 const unsupported = new Set() // models that refuse value questions: remembered across runs
@@ -353,7 +356,8 @@ export function createDecider(cfg) {
     const required = new Set(tool.function.parameters?.required || [])
     const readable = ([k, v]) => !NOT_EXTRACTED.has(k) && (isEnum(v) || v?.type in KINDS || v?.type === 'boolean')
     const wanted = props.filter(readable).slice(0, 8)
-    if (!wanted.length || cfg.extract === false || unsupported.has(cfg.model)) return null
+    if (!wanted.length) return null
+    if (cfg.extract === false || unsupported.has(cfg.model)) return chooseArgs(tool, wanted, required, state, signal)
     let r
     try {
       r = await post(
@@ -370,10 +374,52 @@ export function createDecider(cfg) {
       )
     } catch (e) {
       if (signal?.aborted) throw e
-      if (/\b400\b/.test(String(e?.message))) unsupported.add(cfg.model)
-      return null
+      if (!/\b400\b/.test(String(e?.message))) return null
+      unsupported.add(cfg.model) // it cannot extract text: it chooses among what the request names instead
+      return chooseArgs(tool, wanted, required, state, signal)
     }
     return argsFromAnswers(wanted, required, r.answers)
+  }
+
+  /**
+   * For a decision model that answers choices and yes/no but not "extract this": the plain text arguments (a path, an address, a quoted phrase) are CHOSEN among what the request names
+   * (named-things.js), with "none of them" always on offer. What it does not choose stays missing, for the chat model to write.
+   */
+  async function chooseArgs(tool, wanted, required, state, signal) {
+    const named = namedThings(state.objective)
+    const unused = notYetUsed(state.objective, state.history || [])
+    const things = unused.length ? unused : named // a second call of the same tool is for the next thing the request names, not the one already done
+    const strings = wanted.filter(([k, v]) => v?.type === 'string' && !isEnum(v) && NAMED_ARG.test(k)) // only an argument that names a thing: not an encoding or a mode
+    if (!things.length || !strings.length || cfg.extract === false) return null
+    const questions = Object.fromEntries(
+      strings.map(([k]) => [
+        k,
+        {
+          type: 'choice',
+          instructions: `${k} for ${tool.function.name}: which of these does the request mean? "${clip(state.objective, 400)}"`,
+          criteria: { ...Object.fromEntries(things.map((t) => [t, t])), '(none of these)': 'the request does not say' },
+        },
+      ]),
+    )
+    let r
+    try {
+      r = await post(
+        {
+          model: cfg.model,
+          state: JSON.stringify({ request: state.objective, capability: tool.function.name }),
+          questions,
+        },
+        signal,
+      )
+    } catch (e) {
+      if (signal?.aborted) throw e
+      return null
+    }
+    const answers = Object.fromEntries(
+      Object.entries(r.answers || {}).map(([k, a]) => [k, a?.choice === '(none of these)' ? null : a]),
+    )
+    // the request names things and the tool takes one of them: an unchosen value is missing (the chat model writes it), not left out for the tool's default (a listing of the home folder)
+    return argsFromAnswers(strings, new Set([...required, ...strings.map(([k]) => k)]), answers)
   }
 
   /**

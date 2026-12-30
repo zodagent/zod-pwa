@@ -295,7 +295,7 @@ export function startSplashGate(win = window) {
     stopStream = watchDaemon(win, {
       onOpen: () => toHub('open'),
       onEvent: (name, data) => {
-        if (name === 'store') toHub('store', data)
+        if (name === 'store' || name === 'status' || name === 'activity') toHub(name, data) // the hub follows the daemon: files, sessions, calls
         if (!open) return
         if (name === 'status') void look()
         else if (name === 'activity') say('activity', { item: data })

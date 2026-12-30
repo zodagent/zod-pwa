@@ -5,6 +5,7 @@ import { baseOf, createDaemonLink } from './daemon.js'
 import { createUpdater } from './updates.js'
 
 const EVENT_RETRY_MS = 2000
+const CHANGE_MS = 350 // a burst of changes is one refresh
 
 /** One server-sent stream, to its end: each `data:` line goes to `onData`. */
 async function readEvents(fetchImpl, url, headers, signal, onData) {
@@ -37,6 +38,11 @@ function pairedWith(store) {
   }
 }
 
+const WHY = {
+  old: 'Your Zod daemon is older than this page: it does not run the agent yet. Update it with: zod-daemon update (then restart it).',
+  starting:
+    'The Zod daemon is starting the agent (it may be fetching its runtime). This page opens by itself when it is ready.',
+}
 const NEEDS_DAEMON = {
   ok: false,
   needsDaemon: true,
@@ -79,6 +85,21 @@ function ownRoutes({ link, fetchImpl, page, syncNote }) {
   return { route, updater }
 }
 
+/** How the paired daemon's hub stands: 'running', 'starting' (the daemon is fetching or starting its runtime), 'old' (a daemon from before it ran the hub) or 'down' (not answering); '' when not paired. */
+export async function probeHub(at, fetchImpl) {
+  if (!at) return ''
+  try {
+    const r = await fetchImpl(`${at.base}/api/daemon/hubhost`, {
+      headers: { authorization: `Bearer ${at.token}` },
+      signal: AbortSignal.timeout(2500),
+    })
+    if (r.status === 404) return 'old'
+    return r.ok && (await r.json())?.hub?.running ? 'running' : 'starting'
+  } catch {
+    return 'down'
+  }
+}
+
 /** What the page has when no daemon hub answers: setup only. Everything else says the daemon is needed. */
 export function lobbyHub({ store, fetchImpl = (u, i) => fetch(u, i), page }) {
   const link = createDaemonLink({ store, fetchImpl })
@@ -87,8 +108,12 @@ export function lobbyHub({ store, fetchImpl = (u, i) => fetch(u, i), page }) {
     sockets: new Set(),
     link,
     updater: own.updater,
-    handle: async (method, path, _search = '', body = '') =>
-      (await own.route(method, path, body)) || { status: 503, json: NEEDS_DAEMON },
+    handle: async (method, path, _search = '', body = '') => {
+      const mine = await own.route(method, path, body)
+      if (mine) return mine
+      const state = await probeHub(pairedWith(store), fetchImpl)
+      return { status: 503, json: { ...NEEDS_DAEMON, ...(WHY[state] ? { error: WHY[state] } : {}), hub: state } }
+    },
     emit: () => {},
     visible: () => {},
     daemonEvent: () => {},
@@ -104,12 +129,7 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
   const at = pairedWith(store)
   if (!at) return null
   const auth = { authorization: `Bearer ${at.token}` }
-  try {
-    const r = await fetchImpl(`${at.base}/api/daemon/hubhost`, { headers: auth, signal: AbortSignal.timeout(2500) })
-    if (!r.ok || !(await r.json())?.hub?.running) return null
-  } catch {
-    return null
-  }
+  if ((await probeHub(at, fetchImpl)) !== 'running') return null
   const link = createDaemonLink({ store, fetchImpl }) // pairing and its status are the page's own business with the daemon, not the hub's
   const sockets = new Set()
   const syncNote = () => ({ online: true, migrated: true, pending: 0, unsupported: false, files: 0, hub: 'daemon' })
@@ -139,10 +159,47 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
       }
     }
   }
+  const emit = (e) => {
+    for (const s of sockets) s.deliver(JSON.stringify({ type: 'chat', runId: '', event: e }))
+  }
+
+  // The window follows the daemon: what changes there (a file written by an MCP client's run, another window, an editor; a session that appears; the stream coming back after a
+  // cut) is told to the window as the same events the hub's own writes make, a moment later and once for a burst, and the window reads again what changed.
+  const changed = new Set()
+  let everything = false
+  let chats = false
+  let timer = 0
+  const flush = () => {
+    timer = 0
+    const files = everything ? true : [...changed]
+    const again = chats || everything
+    changed.clear()
+    everything = chats = false
+    emit({ kind: 'state_patch', patch: { files } })
+    if (again) emit({ kind: 'ui_command', action: 'refresh_chats' })
+  }
+  const soon = () => {
+    if (!timer) timer = Number(setTimeout(flush, CHANGE_MS))
+  }
+  const daemonEvent = (name, data) => {
+    if (name === 'open')
+      everything = true // the stream began or came back: whatever was missed
+    else if (name === 'store' && data?.path) {
+      changed.add(String(data.path))
+      if (String(data.path).startsWith('chats/')) chats = true
+    } else if (name === 'status' || name === 'activity')
+      chats = true // a client's session appeared, or one of its calls finished: its chat changed
+    else return
+    soon()
+  }
+
   // the hub's events, as they happen; a dropped stream is opened again
+  let opened = false
   void (async () => {
     while (!signal?.aborted) {
       try {
+        if (opened) daemonEvent('open') // the hub's stream came back: what it said meanwhile is read again
+        opened = true
         await readEvents(fetchImpl, `${at.base}/api/daemon/hubhost/events`, auth, signal, (data) => {
           for (const s of sockets) s.deliver(data)
         })
@@ -158,11 +215,9 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
     sockets,
     link,
     updater: own.updater,
-    emit: (e) => {
-      for (const s of sockets) s.deliver(JSON.stringify({ type: 'chat', runId: '', event: e }))
-    },
+    emit,
     visible: () => {},
-    daemonEvent: () => {},
-    stop: () => {},
+    daemonEvent,
+    stop: () => clearTimeout(timer),
   }
 }
