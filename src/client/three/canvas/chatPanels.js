@@ -290,13 +290,7 @@ function wallCard(_b, X, c, width) {
       page = Math.max(1, Math.floor(st.wallPage || 1)),
       want = (page + 1) * WALL_PAGE, // the page asked for, and the next one so it is ready
       known = Math.max(1, Math.ceil(all.length / WALL_PAGE)),
-      more = !only && !wall.noMore, // the library has more pictures than are loaded yet
-      yes = (k, v, said) => () => {
-        S[k] = v
-        V.persist()
-        dirty()
-        note('success', said)
-      }
+      more = !only && !wall.noMore // the library has more pictures than are loaded yet
     st.wallN = want // how many pictures to keep ready (wallpaper.js)
     // the library is asked for more until there are as many as are wanted (or there are no more)
     if (!V.dry && !only && all.length < want && !wall.listLoading && !wall.noMore) loadList(true)
@@ -314,19 +308,9 @@ function wallCard(_b, X, c, width) {
       y + head,
       w,
       [
-        { label: 'Wallpaper:', dim: true },
-        { label: 'On', on: S.wallOn !== false, fn: yes('wallOn', true, 'The wallpaper is showing.') },
-        { label: 'Off', on: S.wallOn === false, fn: yes('wallOn', false, 'The wallpaper is hidden.') },
         { label: 'Show:', dim: true },
         { label: 'All', on: !only, fn: () => showFavsOnly(false) },
         { label: `♥ Favourites (${favs().length})`, on: only, fn: () => showFavsOnly(true) },
-        { label: 'App colours from the picture:', dim: true },
-        {
-          label: 'On',
-          on: !!S.wallTheme,
-          fn: yes('wallTheme', true, 'The app now takes its colours from the picture.'),
-        },
-        { label: 'Off', on: !S.wallTheme, fn: yes('wallTheme', false, 'The app keeps its own colours.') },
         {
           label: 'Add your own',
           fn: () => {

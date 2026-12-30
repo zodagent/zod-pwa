@@ -1,5 +1,6 @@
 // The setup screen's drawing: the panel inside the splash (or over the app), in the website's design. splashGate.js decides what it shows and what its buttons do.
 
+import { dress } from './gateField.js'
 import { modelPicker, providerForm } from './gateModels.js'
 
 export const PANEL_CSS = `
@@ -48,6 +49,9 @@ export const PANEL_CSS = `
 #zsetup button:disabled{opacity:.5;cursor:default;text-decoration:none}
 /* an input is a line to type on: its words in the row's ink, the hint in the muted one, a hairline under it, the accent under it while it has the keys */
 #zsetup input{flex:1 1 180px;min-width:0;height:34px;box-sizing:border-box;padding:0 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:14px;color:var(--label);caret-color:var(--za,var(--ac));transition:border-color .15s,box-shadow .15s}
+#zsetup input.zf{padding-left:28px;background-repeat:no-repeat;background-position:4px 50%;background-size:15px 15px}
+/* the browser's own autofill paints a pale box over an input: keep the line's look instead */
+#zsetup input:-webkit-autofill,#zsetup input:-webkit-autofill:hover,#zsetup input:-webkit-autofill:focus{-webkit-text-fill-color:var(--label);caret-color:var(--za,var(--ac));box-shadow:0 0 0 1000px var(--zp,var(--paper)) inset;transition:background-color 99999s}
 #zsetup input:hover{border-bottom-color:var(--mut)}
 #zsetup input:focus{outline:none;border-bottom-color:var(--za,var(--ac));box-shadow:0 1px 0 0 var(--za,var(--ac))}
 #zsetup input::placeholder{color:var(--hint)}
@@ -106,7 +110,7 @@ function commandRow(win, cmd) {
 function secretInput(doc, placeholder, label, autocomplete) {
   const i = el(doc, 'input', { type: 'password', placeholder, autocomplete, spellcheck: false })
   i.setAttribute('aria-label', label)
-  return i
+  return dress(doc.defaultView, i, 'password')
 }
 
 /** The input a step shows: the login box, or the one that sets a password. */
@@ -233,6 +237,7 @@ export function buildPanel(win, on) {
     spellcheck: false,
   })
   addr.setAttribute('aria-label', 'Address of the daemon')
+  dress(win, addr, 'address')
   const pass = secretInput(doc, 'Its password, then Enter', 'Daemon password', 'current-password')
   const join = el(doc, 'button', { type: 'submit', textContent: 'Connect ↵' })
   const remoteForm = el(
@@ -270,23 +275,25 @@ export function buildPanel(win, on) {
     textContent: 'Click here to continue to the app ↵',
   })
   // while the way in is not offered yet a braille loader stands in its place; it goes when the button shows
-  // a smooth wave drawn in braille: a dot per column rides two sine waves of different speed, a short tail of dots fading below it, ~30 frames a second
+  // a progress bar drawn in braille that never ends: it fills from the left, a dot-row at a time, and when it is full it empties from the left again, over and over
   const CELLS = 28
-  const LEFT = [0x01, 0x02, 0x04, 0x40], // the dots of a cell's left column, top to bottom
-    RIGHT = [0x08, 0x10, 0x20, 0x80]
+  const STEPS = ['⡀', '⣀', '⣄', '⣤', '⣦', '⣶', '⣷', '⣿'] // one cell, filling bottom to top, left to right
   const rowOf = (t) => {
-    const cols = CELLS * 2,
-      bits = new Array(CELLS).fill(0x2800)
-    for (let x = 0; x < cols; x++) {
-      const k = t / 650 + x * 0.32,
-        y = 1.5 + 1.15 * Math.sin(k) + 0.35 * Math.sin(k * 2.1 - t / 900), // 0..3
-        row = Math.max(0, Math.min(3, Math.round(y))),
-        tail = Math.max(0, Math.min(3, Math.round(y + 1)))
-      const set = (r) => (bits[x >> 1] |= (x & 1 ? RIGHT : LEFT)[r])
-      set(row)
-      if (x % 2 === 0 && tail !== row) set(tail)
-    }
-    return bits.map((b) => String.fromCharCode(b)).join('')
+    const pos = (t / 55) % (CELLS * 2), // the cells' worth of fill (or of emptying) done so far
+      filling = pos < CELLS,
+      p = filling ? pos : pos - CELLS
+    return Array.from({ length: CELLS }, (_, i) => {
+      // the bar's own empty track is a thin low line, so the shape stays visible
+      const cell = (done) => (done >= 1 ? '⣿' : done <= 0 ? '⣀' : STEPS[Math.floor(done * STEPS.length)])
+      const part = Math.max(0, Math.min(1, p - i)) // how full this cell is (while filling) or how empty it has become (while emptying)
+      return filling
+        ? cell(part)
+        : part >= 1
+          ? '⣀'
+          : part <= 0
+            ? '⣿'
+            : STEPS[STEPS.length - 1 - Math.floor(part * STEPS.length)]
+    }).join('')
   }
   const load = el(doc, 'p', { className: 'zload', 'aria-hidden': 'true', textContent: rowOf(0) })
   const t0 = Date.now()

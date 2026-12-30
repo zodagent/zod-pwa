@@ -5,7 +5,6 @@ import { disc, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { imgPlane } from './markdownParser.js'
 import { V } from './shared.js'
-import { setDesktopPicture } from './wallDesktop.js'
 import { isFav, toggleFav } from './wallFavs.js'
 import { removeUpload, setWall, thumbFor, wall } from './wallpaper.js'
 import { thumbLabel } from './wallThumb.js'
@@ -54,50 +53,21 @@ export function tile(u, id, tx, ty, tw, th, removable, noCull) {
   hit(tx, ty, tw, th, id, () => {
     if (!busy) setWall(u)
   })
-  // the three things to do with a picture, on its bottom edge while the pointer is on it: a heart to keep it as a favourite, make it the app's
-  // wallpaper, or make it the computer's desktop wallpaper. A picture that is a favourite or the desktop's carries a small badge even when the pointer is away.
+  // the one thing to do with a picture besides pressing it (which sets it): on its bottom edge while the pointer is on it, a heart to keep it as a favourite. A picture that is a favourite or the desktop's carries a small badge even when the pointer is away.
   const fav = isFav(u),
     hs = H_(`${id}s`),
-    ha = H_(`${id}a`),
-    hd = H_(`${id}d`),
     isDesk = st.settings.wallDesktopUrl === u,
-    bar = hv || hs || ha || hd
+    bar = hv || hs
   if (bar) {
-    const short = tw < 190,
-      bh = 24,
+    const bh = 24,
       by = ty + th - bh - 5,
       sw = 28,
-      aw = short ? 40 : 76,
-      dw = short ? 66 : 104,
-      gap = 4,
       x0 = tx + 5
     rect(tx, by - 5, tw, bh + 10, '#000000', { r: 2, opacity: 0.5 })
     // the heart
     rect(x0, by, sw, bh, hs ? '#ff6b81' : '#1b1a18', { r: 6, opacity: 0.94 })
     icon('heart', x0 + sw / 2, by + bh / 2, 15, hs ? '#1b1a18' : '#ff6b81', 1.8, fav)
     hit(x0, by, sw, bh, `${id}s`, () => toggleFav(u))
-    // the app's wallpaper
-    const ax = x0 + sw + gap
-    rect(ax, by, aw, bh, ha ? '#e8b84a' : on ? '#3a3320' : '#1b1a18', { r: 6, opacity: 0.94 })
-    text(short ? 'App' : on ? 'App wallpaper' : 'Set as app', ax + aw / 2, by + bh / 2, {
-      size: 11.5,
-      weight: 500,
-      color: ha ? '#1b1a18' : on ? '#e8b84a' : '#f1efe9',
-      align: 'c',
-    })
-    hit(ax, by, aw, bh, `${id}a`, () => {
-      if (!busy) setWall(u)
-    })
-    // the desktop's wallpaper
-    const dx = ax + aw + gap
-    rect(dx, by, dw, bh, hd ? '#e8b84a' : isDesk ? '#3a3320' : '#1b1a18', { r: 6, opacity: 0.94 })
-    text(short ? 'Desktop' : isDesk ? 'Desktop wallpaper' : 'Set as desktop', dx + dw / 2, by + bh / 2, {
-      size: 11.5,
-      weight: 500,
-      color: hd ? '#1b1a18' : isDesk ? '#e8b84a' : '#f1efe9',
-      align: 'c',
-    })
-    hit(dx, by, dw, bh, `${id}d`, () => setDesktopPicture(u))
   } else {
     if (fav) {
       disc(tx + tw - 14, ty + th - 14, 11, '#1b1a18', 0.8)

@@ -1,5 +1,6 @@
 // The model rows of the setup screen, for what is not set: the provider (a preset or any OpenAI-compatible address), its key, and a model picked from a list you can search. Same design as
 // the rest of the panel: lines to type on, words as buttons. gatePanel.js puts them in the rows; splashGate.js says what they do.
+import { dress } from './gateField.js'
 import { el } from './gatePanel.js'
 
 const PRESETS = [
@@ -10,16 +11,16 @@ const PRESETS = [
 ]
 const SHOWN = 8 // matches shown at once
 
-const input = (doc, placeholder, label, type = 'text') => {
+const input = (doc, placeholder, label, type = 'text', kind = type === 'password' ? 'key' : 'search') => {
   const i = el(doc, 'input', { type, placeholder, autocomplete: 'off', spellcheck: false })
   i.setAttribute('aria-label', label)
-  return i
+  return dress(doc.defaultView, i, kind)
 }
 
 /** The provider: its presets as words, its address, its key (a local one needs none), and Connect. `on.saveProvider({ base, key }, clear)` does it. */
 export function providerForm(win, on) {
   const doc = win.document
-  const base = input(doc, 'Provider address, https://openrouter.ai/api/v1', 'Provider address')
+  const base = input(doc, 'Provider address, https://openrouter.ai/api/v1', 'Provider address', 'text', 'address')
   const key = input(doc, 'API key: paste it, then Enter (a local provider needs none)', 'Provider key', 'password')
   key.autocomplete = 'off'
   const presets = el(

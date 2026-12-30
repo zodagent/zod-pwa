@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.16] — 2026-12-30
+
+- The splash's inputs (login code, password, API key, addresses, model search) are lines with an icon at the left, like the sidebar's search; the browser's pale autofill box no longer paints over them.
+- The waiting loader is a braille progress bar that fills from the left and then empties from the left, over and over.
+- A wallpaper picture no longer has "Set as app" and "Set as desktop" buttons: pressing a picture sets it, the heart keeps it.
+- The wallpaper picker has no "Wallpaper: On / Off" and no "App colours from the picture: On / Off" rows: only Show (All or Favourites) and Add your own.
+- Hub files touched: none.
+
 ## [4.1.15] — 2026-12-30
 
 - The waiting loader on the splash is a smooth braille wave (a dot riding two sine waves, about 30 frames a second) instead of a row of spinning cells.
