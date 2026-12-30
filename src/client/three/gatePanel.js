@@ -62,7 +62,7 @@ export const PANEL_CSS = `
 #zsetup .zsw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#zsetup .zswb{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:96px;padding:8px 10px;border:1px solid var(--rowline);border-radius:10px;font-size:12.5px}#zsetup .zswb.on{border-color:var(--za,var(--ac))}#zsetup .zswb span{color:inherit}#zsetup .zswb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 #zsetup .zgo{display:block;margin:14px 0 0;padding:0;font-size:15px;font-weight:500}
 #zsetup .zcont{padding:2px 0;margin:14px 0 0;font-weight:600}
-#zsetup .zload{margin:14px 0 0;font:600 15px/1.4 var(--w-mono,monospace);color:var(--za,var(--ac))}
+#zsetup .zload{margin:14px 0 0;font:400 15px/1.4 var(--w-mono,monospace);letter-spacing:.05em;white-space:nowrap;overflow:hidden;color:var(--za,var(--ac))}
 #zsetup .zname{height:44px;font:500 22px var(--w-mono);border-bottom:2px solid var(--rowline);padding:0 2px}
 #zsetup .zstrip{display:flex;gap:0;height:56px;margin-top:12px;border-radius:6px;overflow:hidden}#zsetup .zstrip button{padding:0;border:0;border-radius:0;height:100%}#zsetup .zstrip button:hover{outline:2px solid var(--za,var(--ac));outline-offset:-2px;text-decoration:none}
 #zsetup .zdots2{display:flex;gap:6px;margin:12px 0}#zsetup .zdots2 i{width:22px;height:22px;border-radius:5px;display:block}
@@ -270,11 +270,14 @@ export function buildPanel(win, on) {
     textContent: 'Click here to continue to the app ↵',
   })
   // while the way in is not offered yet a braille loader stands in its place; it goes when the button shows
-  const load = el(doc, 'p', { className: 'zload', 'aria-hidden': 'true', textContent: SPIN[0] })
-  let spinN = 0
+  const CELLS = 26
+  const rowOf = (t) =>
+    Array.from({ length: CELLS }, (_, i) => SPIN[Math.floor(t / 70 + i * 0.9) % SPIN.length]).join('')
+  const load = el(doc, 'p', { className: 'zload', 'aria-hidden': 'true', textContent: rowOf(0) })
+  const t0 = Date.now()
   const spinTimer = win.setInterval(() => {
     if (!load.isConnected || load.hidden) return win.clearInterval(spinTimer)
-    load.textContent = SPIN[++spinN % SPIN.length]
+    load.textContent = rowOf(Date.now() - t0)
   }, 70)
   const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
   const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, load, go, foot)

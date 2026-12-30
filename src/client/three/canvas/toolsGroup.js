@@ -6,7 +6,7 @@ import { hit, icon } from './hitRegions.js'
 import { SP } from './rhythm.js'
 import { V } from './shared.js'
 import { groupModel } from './stepModels.js'
-import { headlineOf, toolPanel } from './toolPanel.js'
+import { headlineOf, liveMark, toolPanel, toolsLive } from './toolPanel.js'
 import { callCount } from './toolWords.js'
 
 // `c` is the middle of a line of text; the lists are drawn from their top, so a line is 12 px either side of its middle (half of SP.fold)
@@ -15,10 +15,13 @@ const TOP = SP.fold / 2
 /** A group of calls as one line (or their steps when open). `key` is where its open/shut is remembered, `idp` keys the rows inside. Returns where the next line's middle is. */
 function toolsGroupLine(group, X, c, key, idp) {
   // one call is its own step line: a headline over it would only say the same sentence twice
-  if (callCount(group) === 1) return toolPanel(group, X, V.TW, c - SP.step / 2, idp) + TOP + SP.unit
-  const open = st.toolOpen[key] != null ? !!st.toolOpen[key] : st.settings.openDetails === true,
+  if (callCount(group) === 1 && !toolsLive(group))
+    return toolPanel(group, X, V.TW, c - SP.step / 2, idp) + TOP + SP.unit
+  const live = toolsLive(group), // while it works the card is open and the line says what is being done, with a clock
+    open = st.toolOpen[key] != null ? !!st.toolOpen[key] : live || st.settings.openDetails === true,
     tl = headlineOf(group) // "Used 3 tools · 2.4 s", or the one thing it did in a sentence
-  icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
+  if (live) liveMark(X + 6, c)
+  else icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
   const tag = groupModel(group) // the model that caused it, at the right, small and quiet
   if (tag) text(tag, X + V.TW - 4, c, { size: 11.5, color: '#77756f', align: 'r' })
   text(tl, X + 20, c, { size: 12.5, color: tl.includes(' failed') ? '#f0a9a4' : H_(key) ? '#d3d1cb' : '#8c8a84' })

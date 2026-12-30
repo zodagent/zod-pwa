@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.1.13] — 2026-12-30
+
+- Tool calls look like Claude Code's: a card with a lighter border that matches the app, a code box for the command with its colours (the command, its flags, strings and operators each in the theme's own tone), the output under it, and one quiet line per decision (who decided, what, how sure) in the same opened step.
+- Settings are one card (Theme and wallpaper, Language, Model with the key, a provider list and API address, and the chat and decision models).
+- Updates live in the footer row only: checking, up to date, install and restart. No chat cards or toasts for them, and a page is never updated until you press it.
+- The first splash lists no checks; the splash shows only what needs you, with a row of braille loaders until the way in is open.
+- Themes carry danger, warning, success and info tones, and there are 14 more built-in themes.
+- Hub files touched: none.
+
 ## [4.1.12] — 2026-12-30
 
 - A reply reads like Claude Code's: the thought (folded), the tool calls as one quiet card, the words, then one line "How it was decided" (who decided and who wrote it) under them, instead of "Who did what" and the "Wrote the reply" rows above and inside. The card follows the theme in both modes.

@@ -156,7 +156,8 @@ export function plainBody(o) {
   if (!o.whyOnly) {
     for (const b of o.lead || []) parts.push(b)
     if (!o.lead?.length) resultPart(o, parts)
-    if (o.by) parts.push({ h: SP.line, draw: (x, y) => text(o.by, x, y + SP.line / 2, { size: 12, color: INK.muted }) })
+    if (o.by && !o.decisions?.length)
+      parts.push({ h: SP.line, draw: (x, y) => text(o.by, x, y + SP.line / 2, { size: 12, color: INK.muted }) })
     detailsPart(o, parts)
   }
   whyPart(o, parts)

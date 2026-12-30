@@ -236,7 +236,7 @@ function settingsItems() {
 
 /* ---------- the update row: always says where things stand, and what you can do about it ---------- */
 export const UPD = { s: null, t: 0, checking: false, until: 0 }
-const CHECK_MS = 0 // a check shows its answer as soon as it has one: no waiting to be seen
+const CHECK_MS = 1400 // a check is shown for at least this long, so "Checking for updates…" can be read before the answer fades in
 
 /** Where updates stand for the screen: "checking" while a check runs (at least CHECK_MS), else what the updater said. Every place that shows the update reads this one. */
 export const updView = () =>
@@ -319,18 +319,27 @@ export function drawUpdateRow(Rr) {
       { ok: 'checkc', update: 'checkUpdate', restart: 'refresh', error: 'warnCircle', unknown: 'warnCircle' }[v.kind],
       24,
       1105,
-      16,
+      14,
       col,
       1.5,
     )
+  // what the row says fades in whenever it changes (it takes 500 ms), so a new state is seen arriving and can be read
+  const said = `${v.kind}|${v.label}`
+  if (UPD.said !== said) {
+    UPD.said = said
+    UPD.saidAt = performance.now()
+  }
+  const fade = Math.min(1, (performance.now() - UPD.saidAt) / 500)
+  if (fade < 1) st.dirty = true
   // a busy badge already drew its own spinner above: its label must not get the automatic one as well
   text(v.label, 44, 1105, {
     size: 13.5,
     weight: v.kind === 'ok' ? 400 : 600,
-    color: up ? '#ffffff' : v.kind === 'ok' ? '#8c8a84' : col,
+    color: up ? '#ffffff' : v.kind === 'ok' ? '#a3a19b' : col,
     nb: 1,
+    opacity: fade,
   })
-  if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: '#8c8a84', align: 'r' })
+  if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: '#8c8a84', align: 'r', opacity: fade })
   hit(8, 1090, 403 + Rr, 32, 'upd', () => updateAct())
   if (v.kind === 'busy') st.dirty = true
 }

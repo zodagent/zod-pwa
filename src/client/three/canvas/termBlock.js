@@ -7,11 +7,20 @@ import { capLines, commandResult } from './commandOut.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { MONO } from './renderCore.js'
 import { SP } from './rhythm.js'
+import { SHELL_INK, shellTokens } from './shellInk.js'
 import { monoLines, outColor, planCode, planResult } from './toolBodies.js'
 import { cutColumns } from './wideText.js'
 
 const OUT_CAP = 12 // lines of output in view before "Show more"
 const per = (w) => Math.max(10, Math.floor(w / 7.4))
+
+/** Draw a command line piece by piece, each in its colour; returns the quote still open for the next line. */
+function drawShellLine(line, x, cy, quote = '') {
+  const { parts, quote: q } = shellTokens(line, quote)
+  let px = x
+  for (const p of parts) px += text(p.t, px, cy, { size: 12.5, fam: MONO, color: SHELL_INK[p.k], raw: 1 })
+  return q
+}
 
 /** @param {{ cmd: string, raw: any, parsed: any, bad: boolean, run: boolean, w: number, key: string, id: string }} o */
 export function commandBlock(o) {
@@ -29,11 +38,12 @@ export function commandBlock(o) {
   return {
     h,
     draw(x, y) {
-      rect(x, y, w, h, res.failed ? INK.boxBad : INK.box, { r: 6 })
+      rect(x, y, w, h, res.failed ? INK.boxBad : INK.box, { r: 8, stroke: res.failed ? '#6a4742' : '#4d4c47' })
+      let quote = ''
       prompt.forEach((ln, i) => {
         const cy = y + pad + i * SP.line + SP.line / 2
-        if (i === 0) text('$', x + pad, cy, { size: 12.5, fam: MONO, color: '#8fe08a' })
-        text(ln, x + pad + 16, cy, { size: 12.5, fam: MONO, color: '#e3e1db', raw: 1 })
+        if (i === 0) text('$', x + pad, cy, { size: 12.5, fam: MONO, color: '#8c8a84' })
+        quote = drawShellLine(ln, x + pad + 16, cy, quote)
       })
       const cy0 = y + pad + SP.line / 2
       copyButton(o.cmd, `${id}cp`, x + w - pad - 8, cy0)

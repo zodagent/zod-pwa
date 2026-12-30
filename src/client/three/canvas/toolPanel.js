@@ -42,12 +42,41 @@ const stateWord = (r) =>
 export const toolRunning = (r) => unfinished(r) && RUNNING.has(st.sel)
 
 /** The folded line of a set of rows: what was done in plain words, how many failed and how long it took. */
+/** Is any call of this set still going? (Its headline then says what is being done, with a clock.) */
+export const toolsLive = (list) => list.some(toolRunning)
+
+/** The braille loader at the left of a headline while its calls work (the clock in the headline moves, so it keeps drawing). */
+export function liveMark(x, y) {
+  text(G.brl('orbit'), x, y, { size: 13, fam: MONO, color: '#e8b84a', align: 'c', nb: 1 })
+  dirty()
+}
+
+// what a running call is doing, as Claude Code says it ("Running a command", "Reading a.js")
+const DOING = {
+  command: () => 'Running a command',
+  file: (v) => `Reading ${v.subj}`.trim(),
+  edit: (v) => `Editing ${v.subj}`.trim(),
+  search: () => 'Searching',
+  page: () => 'Fetching a page',
+  plan: () => 'Running a plan',
+}
+function liveHeadline(list) {
+  const going = list.filter(toolRunning),
+    v = toolVerb(going[0]),
+    what = (DOING[v.kind] || (() => 'Working'))(v),
+    since = Math.min(...going.map((r) => Number(r.startedAt) || Infinity)),
+    clock = Number.isFinite(since) ? fmtDur(Date.now() - since) : ''
+  return `${what}${going.length > 1 ? ` +${going.length - 1}` : ''}${clock ? `  ·  ${clock}` : ''}`
+}
+
 export const headlineOf = (list) =>
-  toolHeadline(list, {
-    bad: list.filter(toolFailed).length,
-    ms: list.reduce((t, r) => t + (Number(r.durationMs) || 0), 0),
-    fmt: fmtDur,
-  })
+  toolsLive(list)
+    ? liveHeadline(list)
+    : toolHeadline(list, {
+        bad: list.filter(toolFailed).length,
+        ms: list.reduce((t, r) => t + (Number(r.durationMs) || 0), 0),
+        fmt: fmtDur,
+      })
 
 /** A reply with a great many calls: one quiet line that shows or hides their panels (always drawn, so an open list can be closed again). Returns the y below it. */
 export function manyToolsLine(m, X, c, key, open) {
@@ -179,8 +208,8 @@ export function toolPanel(list, X0, W0, c, idp) {
     }),
     H = rows.reduce((t, q) => t + q.h, 0)
   // the card: a thin border, the page's own dark inside, a hairline between the steps
-  rect(cardX, c, cardW, H, '#2e2d2b', { r: 10 })
-  rect(cardX + 1, c + 1, cardW - 2, H - 2, '#1b1b1a', { r: 9 })
+  rect(cardX, c, cardW, H, '#5a5954', { r: 10 }) // a mid grey: the theme turns it into a line that shows on its own panel in every theme, dark or light
+  rect(cardX + 1, c + 1, cardW - 2, H - 2, '#222221', { r: 9 })
   let y = c
   rows.forEach((q, n) => {
     const { r, tv, open, bad, run } = q,
@@ -189,7 +218,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       cy = y + RH / 2,
       id = q.hid,
       hv = H_(id)
-    if (n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#262625')
+    if (n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#46453f')
     // the verb is quiet ("Ran", "Read"), the subject (the command, the file) is the line; a chevron right after it says it opens
     const vw = text(tv.verb, X + 2, cy, { size: 13.5, color: hv || open ? '#cfcdc7' : '#a3a19b' })
     // how it went at the right end: a loader while it runs, "failed" in red; a finished call says nothing (its time and model show when the pointer is on it or it is open)

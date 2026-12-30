@@ -41,7 +41,7 @@ export function drawSide() {
       if (r.n === 'Search' && st.searching) {
         // the same row as the others (icon at 26, words at 44), with only a thin line under it: grey, accent while typing; the x clears and closes
         const focus = st.kb === 'search'
-        icon('search', 26, y, 18, focus ? DS.accent : '#a9a7a1', 1.4)
+        icon('search', 26, y, 14, focus ? DS.accent : '#a9a7a1', 1.4)
         if (st.search) editText(st.search, 44, y, { size: 14.5, color: '#efede7', active: focus, maxW: RWd - 96 })
         else {
           text('Search chats', 44 + caretSlot(focus), y, { size: 14.5, color: '#807e78' })
@@ -61,7 +61,7 @@ export function drawSide() {
       }
       const on = st.view === r.n
       // plain words: the open page is gold with a thin mark at the left, a pointed-at one turns white
-      icon(r.ic, 26, y, 18, on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#a9a7a1', 1.4)
+      icon(r.ic, 26, y, 14, on ? DS.accent : H_(`n${r.n}`) ? '#ffffff' : '#a9a7a1', 1.4)
       text(r.n, 44, y, {
         size: 14.5,
         weight: on ? 600 : 400,
@@ -83,7 +83,7 @@ export function drawSide() {
         while (label.length > 4 && mw(label, 12) > 118) label = `${label.slice(0, -2)}…`
         const w = mw(label, 12.5, 500) + 12,
           px = 8 + RWd - 10 - w
-        icon('folder', px - 8, y, 13, hv ? '#ffffff' : has ? DS.accent : '#6f6d68', 1.5)
+        icon('folder', px - 8, y, 14, hv ? '#ffffff' : has ? DS.accent : '#6f6d68', 1.5)
         text(label, px + 6, y, { size: 12.5, weight: 500, color: hv ? '#ffffff' : has ? DS.accent : '#6f6d68', nb: 1 })
         if (hv) rect(px + 6, y + 9, w - 12, 1, '#ffffff', { opacity: 0.6 })
         hit(px, y - 11, w, 22, 'nfold', () => openFolderPick(), { cur: 'pointer' })
@@ -114,7 +114,7 @@ export function drawSide() {
     } else if (r.k === 'tool') {
       // Settings, the wallpaper, the keyboard shortcuts and the theme: plain rows under Search, like the pages
       const id = `tl${r.i}`
-      icon(r.it.ic, 26, y, 18, H_(id) ? '#ffffff' : '#a9a7a1', 1.4)
+      icon(r.it.ic, 26, y, 14, H_(id) ? '#ffffff' : '#a9a7a1', 1.4)
       text(r.it.label, 44, y, { size: 14.5, color: H_(id) ? '#ffffff' : '#c3c1bb', nb: 1 })
       if (r.it.hint) text(r.it.hint, 401 + Rr, y, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
       hit(8, y - 15, RWd, 31, id, () => {
@@ -123,7 +123,7 @@ export function drawSide() {
       })
     } else if (r.k === 'xgrp') {
       const open = !!st.xopen?.[r.l.key]
-      icon(r.l.ic, 26, y, 18, H_(`x${r.l.key}`) ? '#ffffff' : '#a9a7a1', 1.4)
+      icon(r.l.ic, 26, y, 14, H_(`x${r.l.key}`) ? '#ffffff' : '#a9a7a1', 1.4)
       text(r.l.label, 44, y, { size: 14.5, color: H_(`x${r.l.key}`) ? '#ffffff' : '#c3c1bb', nb: 1 })
       text(open ? '−' : '+', 402 + Rr, y, {
         size: 15,
@@ -203,7 +203,7 @@ export function drawSide() {
         })
         st.dirty = true
       }
-      if (pj) icon('folder', 26, y, 13, st.proj === pj.id ? '#e8b84a' : '#9c9a94', 1.4)
+      if (pj) icon('folder', 26, y, 14, st.proj === pj.id ? '#e8b84a' : '#9c9a94', 1.4)
       const w = text(r.label, w0, y, {
         size: 12.5,
         color: act ? '#e8b84a' : H_(`g${r.gi}`) ? '#d6d4ce' : pj && st.proj === pj.id ? '#e8b84a' : '#9c9a94',
@@ -290,7 +290,7 @@ export function drawSide() {
             color: '#e8b84a',
             align: 'c',
           })
-        else icon(kc[0], x + 7, y, kc[0] === 'chat' ? 16 : 15, sel ? DS.accent : hov ? '#cfcdc7' : kc[1], 1.5) // a chat, a routine, a group, a sub-agent: each its own icon
+        else icon(kc[0], x + 7, y, 14, sel ? DS.accent : hov ? '#cfcdc7' : kc[1], 1.5) // a chat, a routine, a group, a sub-agent: each its own icon
       }
       // what was searched for, marked where it is found in the title (each word, in any order)
       const shown = title.toLowerCase(),
@@ -369,7 +369,7 @@ export function drawSide() {
   } else drawUpdateRow(Rr)
 
   // the last row of the sidebar is Settings
-  icon('gear', 26, 1141, 16, H_('usr') ? '#ffffff' : '#a9a7a1', 1.4)
+  icon('gear', 26, 1141, 14, H_('usr') ? '#ffffff' : '#a9a7a1', 1.4)
   text('Settings', 44, 1140, { size: 14.5, color: H_('usr') ? '#ffffff' : '#c3c1bb', nb: 1 })
   text('Ctrl ,', 401 + Rr, 1141, { size: 11.5, color: '#55534e', align: 'r', nb: 1 })
   hit(8, 1126, 403 + Rr, 30, 'usr', () => {
