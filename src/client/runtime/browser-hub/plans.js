@@ -2,10 +2,9 @@
 // done, it is saved with the request it came from. The next time a job is to be split, the saved requests that read most like it are put to the decision model as
 // a yes/no question ("is this the same job, with the same things and names, so that its plan fits as it is?"), and only a clear yes (80%) reuses a plan:
 // the chat-model request that writes a plan is saved, and so is its time. Anything else is planned fresh. Switch it off with planReuse: false.
-import { createPolicyHost } from './policy-host.js'
-import { createTraces } from './traces.js'
 
 const DIR = 'plans'
+const CLEAR_YES = 0.8 // the decision model must be this sure that it is the same job
 const KEEP = 30
 const words = (s) =>
   new Set(
@@ -25,9 +24,7 @@ const idOf = (request) => {
   return h.toString(36)
 }
 
-export function createPlans({ files, getSettings, models = null }) {
-  const traces = createTraces({ files, getSettings })
-  const policy = createPolicyHost({ traces, getSettings, blind: models, files })
+export function createPlans({ files, getSettings }) {
   async function all() {
     const out = []
     for (const e of await files.list(DIR)) {
@@ -47,7 +44,6 @@ export function createPlans({ files, getSettings, models = null }) {
     // The very same request, word for word (as the id sees it), is the same job: no question to the decision model is needed to know that.
     const exact = saved.find((p) => p.id === idOf(request))
     if (exact) {
-      traces?.record('plan_reuse', { exact: 1, near: 1, judged: 0, reused: 1 })
       return exact
     }
     if (!decider?.judge) return null
@@ -71,16 +67,7 @@ export function createPlans({ files, getSettings, models = null }) {
     )
     if (!p) return null
     const best = near.map((s, i) => [s, p[`p${i}`] ?? 0]).sort((a, b) => b[1] - a[1])[0]
-    const reuse = policy.decide('planReuse', { p: best[1] }) === 1
-    traces?.record('plan_reuse', {
-      exact: 0,
-      near: near.length,
-      judged: 1,
-      best: best[1],
-      sim: alike(request, best[0].request),
-      reused: reuse,
-    })
-    return reuse ? best[0] : null
+    return best[1] >= CLEAR_YES ? best[0] : null
   }
 
   /** Keeps the plan that worked (its parts without their results) under the request that asked for it. */
@@ -107,5 +94,5 @@ export function createPlans({ files, getSettings, models = null }) {
     if (p) await files.write(`${DIR}/${id}.json`, JSON.stringify({ ...p, uses: (p.uses || 0) + 1 }))
   }
 
-  return { find, remember, used, traces, policy }
+  return { find, remember, used }
 }

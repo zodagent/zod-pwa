@@ -11,14 +11,13 @@ import { conversationOf, flatten, readsOnly, withEvidence } from './harness-help
 import { planByJev } from './jev-plan.js'
 import { readDependencies, recoveryOf, together, uncovered, unmet } from './parts.js'
 import { boardOf, LIMITS, parsePlan, reopen, schedule } from './planner.js'
-import { sameRun } from './policy-state.js'
 import { mayReroute, reroute } from './reroute.js'
-import { steerStep } from './steer.js'
 import { readTurn } from './stream.js'
 import { thinking } from './thought-keep.js'
 
 const EMERGENCY = 'emergency fallback: the decision model is not answering'
 const MAX_ROUNDS = 3 // recovery rounds after a plan has run
+const SAME_LIMIT = 4 // the same step this many times in a row ends the loop with an account
 const MAX_CONSULTS = 3 // after this many unsure steps in a run, the turn ends with an account of what was done
 const clip = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
 
@@ -27,7 +26,7 @@ export const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000)
 
 export function createHarness({ requestTurn, useTool, converse, journalOf, emit, rid, plans }) {
   /** What the decision model did, as a row in the reply (the "Decided: …" line the chat already draws). */
-  function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length, local = false } = {}) {
+  function showDecision(st, text0, ok = true, ms = 0, { verb = '', at = st.text.length } = {}) {
     const text = st.label ? `[${st.label}] ${text0}` : text0
     const id = rid('d')
     const run = {
@@ -35,7 +34,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       name: 'decision',
       status: 'running',
       doing: text,
-      args: decisionArgs(st, text, verb, local),
+      args: decisionArgs(st, text, verb),
       startedAt: Date.now(),
       at,
     }
@@ -190,6 +189,13 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     return last
   }
 
+  /** How many times in a row the last step's gist repeats at the end of the history. */
+  const sameRun = (history) => {
+    let n = 0
+    for (let i = history.length - 1; i >= 0 && history[i].gist === history.at(-1).gist; i--) n++
+    return n
+  }
+
   /** The decision model's choice for this cycle; null (and why, to the person) when it gave none. The same step four times in a row is reported, not run again. */
   async function decideStep(st, decider, state, tools) {
     let d = null
@@ -221,7 +227,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       return null
     }
     d.ms = Date.now() - t0
-    const repeated = plans.policy.decide('stuck', { same: sameRun(state.history) }) === 1
+    const repeated = sameRun(state.history) >= SAME_LIMIT // the same step succeeded again and again: plain code, not a model
     if (repeated && d.op === 'call')
       return {
         op: 'answer',
@@ -462,7 +468,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       )
     await go()
     const open = await recover(st, decider, nodes, checks, go)
-    st.plan = { done: nodes.filter((n) => n.result?.ok).length, of: nodes.length } // for the policy host: how far the plan got, counted by the harness
+    st.plan = { done: nodes.filter((n) => n.result?.ok).length, of: nodes.length }
     if (nodes.every((n) => n.result?.ok) && !open.length) await keepPlan(ctx, nodes, checks, saved)
     const lines = nodes.map(
       (n, i) => `part ${i + 1} "${n.task}": ${n.result.ok ? 'done' : 'not done'}: ${clip(n.result.text, 240)}`,
@@ -499,11 +505,6 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
   /** The end of a loop. A part of a plan whose tool results are short has them as its result (no chat-model request to restate them); anything else is written. */
   function finishPart(run, d) {
     const { st, provider, messages, history, before } = run
-    if (d.render) {
-      showChoice(st, d) // System 3 rendered the reply from the tool results (levers.js): no chat-model request
-      printer(st).show(d.render)
-      return d.render
-    }
     const text = run.outputs.join('\n')
     if (st.quiet && d.op === 'answer' && run.outputs.length && text.length <= 500) {
       showChoice(st, d)
@@ -532,24 +533,17 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
       rerouted: history.length === run.reroutedAt, // the step right after a new route was ordered
       checklist: planNote(st.planList),
     }
-    const replayed = await plans.policy.replay?.(run, step) // System 3 replays a habit's next call: no decision-model request, no arguments to write (levers.js)
-    if (replayed) return callStep(run, replayed, step)
     const first = await decideStep(st, decider, state, tools)
     const looked = first && (await lookAgain(st, decider, state, tools, first))
     if (!looked) return { end: true, value: fallback(run) }
-    const d = plans.policy.cycle(run, step, first, looked, (t, ms) =>
-      showDecision(run.st, t, true, ms, { local: true }),
-    ) // the host may end the run when the model is in charge
-    return dispatch(run, d, step)
+    return dispatch(run, looked, step)
   }
 
-  /** What the decision leads to: a wait or a switch System 3 ordered, a plan, a consultation, a reuse, a call, or the end of the loop. */
+  /** What the decision leads to: a plan, a consultation, a call, or the end of the loop. */
   async function dispatch(run, d, step) {
     if (mayReroute(run, d)) return reroute(run, d, showDecision) // going in circles: take another route before ending
-    if (d.op === 'wait' || d.op === 'switch') return steerStep(run, d, showDecision) // System 3 ordered it (steer.js), when modelRunsSteps is on
     if (d.op === 'plan') return planStep(run, d)
     if (d.op === 'defer' && (run.consults || 0) < MAX_CONSULTS) return consultStep(run, d)
-    if (d.op === 'call' && (await plans.policy.reuse(run, d, step, showDecision))) return {} // the small model reused the earlier result (off unless switched on)
     if (d.op !== 'call') return { end: true, value: finishPart(run, d) }
     return callStep(run, d, step)
   }
@@ -579,10 +573,7 @@ export function createHarness({ requestTurn, useTool, converse, journalOf, emit,
     }
     for (let step = 0; ; step++) {
       const r = await cycle(run, step)
-      if (r.end) {
-        plans.policy.ended?.(run) // the run's outcome notes (outcomes.js)
-        return r.value
-      }
+      if (r.end) return r.value
     }
   }
 

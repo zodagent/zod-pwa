@@ -7,7 +7,6 @@ import { G, V } from './shared.js'
 import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
-import { blindRows, eraseTraces, exportTraces } from './tracesPanel.js'
 import { setWallTarget, WALL_TARGETS, wallTarget } from './wallDesktop.js'
 import { favs, showFavsOnly } from './wallFavs.js'
 
@@ -295,36 +294,6 @@ export function setSchema() {
       ],
     },
     { id: 'backup', cat: 'DATA', title: 'Backup', tag: 'backup restore folder copy export', rows: [] },
-    {
-      id: 'notes',
-      cat: 'DATA',
-      title: 'Decision notes',
-      desc: 'Numbers about how Zod decided, and what a small helper would have chosen beside it (it decides nothing), so helpers can be checked against real use. Never your words, files or keys; kept on this device only.',
-      tag: 'decision notes traces learn numbers private device export erase',
-      rows: [
-        tg(
-          'Let the model run the agent',
-          'On: Zod System 3, the small learned network on this device, may hand a step to the chat model (System 2) when it is unsure (costs a chat request). Ending runs is a separate switch. Permissions, approvals and the budget still apply. Experimental: its safety is not proven.',
-          'modelInCharge',
-        ),
-        tg(
-          'Also let the model end a run',
-          'Needs the switch above. It can stop work that was not finished: in the lab, ending healthy runs early was an exploit it found. Off by default.',
-          'modelCanEnd',
-        ),
-        tg('Also let the model reuse', 'Needs the first switch. Tools that only look. Off.', 'modelCanReuse'),
-        ...blindRows(tg),
-        tg('Keep decision notes', 'Off: nothing is kept from now on.', 'traces', true),
-        {
-          t: 'button',
-          l: 'Export the notes',
-          d: 'Save them as a file you can look at.',
-          label: 'Export',
-          fn: exportTraces,
-        },
-        { t: 'button', l: 'Erase the notes', d: 'Delete every note kept so far.', label: 'Erase', fn: eraseTraces },
-      ],
-    },
     {
       id: 'provider',
       cat: 'MODELS',

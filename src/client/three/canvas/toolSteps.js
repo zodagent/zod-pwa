@@ -1,4 +1,4 @@
-// A reply's tool rows folded into steps: each call takes the decisions that led to it (System 3 continues, System 1 chooses, System 2 writes the arguments),
+// A reply's tool rows folded into steps: each call takes the decisions that led to it (System 1 chooses, System 2 writes the arguments),
 // and steps that are the same call one after another become ONE line with a count. Pure (no drawing), so it can be tested.
 
 /**
@@ -56,7 +56,7 @@ export function foldSteps(list, verbOf) {
 }
 
 /**
- * The rows inside an opened group, with the System rows that say the same thing merged: "Zod System 3 · continue" five times is one row with a count of 5
+ * The rows inside an opened group, with the System rows that say the same thing merged: "System 1 · chose fs_read" five times is one row with a count of 5
  * (the first one's place, every index kept so each can still be found). The calls themselves are never merged: each has its own input and result.
  * @param {number[]} members
  * @param {(i: number) => { kind: string, verb: string, subj: string }} verbOf

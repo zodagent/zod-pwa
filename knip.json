@@ -2,11 +2,8 @@
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": [
     "buildScripts/*.{js,mjs}",
-    "buildScripts/strategy/*.mjs",
-    "buildScripts/blind/*.mjs",
     "src/client/three/boot.js",
     "src/client/runtime/hub-host/main.js",
-    "src/client/runtime/micro/worker.js",
     "src/client/assets/sw.js",
     "tests/**/*.{js,mjs}"
   ],

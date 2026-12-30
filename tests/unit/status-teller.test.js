@@ -54,9 +54,6 @@ test('the line is worked out from what is really there, most pressing first', ()
     text: 'Writing the reply',
   })
   // the last row is a decision: what it announced
-  expect(
-    statusOf({ ...base, tools: [dec('Zod System 3: continue | margin 3.6 | watching | 0.0 ms', { local: 1 })] }),
-  ).toMatchObject({ phase: 'decide', text: 'Deciding what comes next' })
   expect(statusOf({ ...base, tools: [dec('Chose tools_search: typesafe/jev-1.16: x 90%')] })).toMatchObject({
     phase: 'decide',
     text: 'Choosing tools_search',

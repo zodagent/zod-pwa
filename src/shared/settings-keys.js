@@ -40,55 +40,6 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
-  modelInCharge: {
-    def: false,
-    type: 'bool',
-    about:
-      'Let the small learned model end a run when it judges the work finished or hopeless, or hand a step to the chat model when unsure (off: only the rules and the decision model do).',
-  },
-  modelCanEnd: {
-    def: false,
-    type: 'bool',
-    about:
-      'With "model in charge" on, also let the model end a run it judges finished or hopeless (off: it may only hand a step to the chat model).',
-  },
-  modelRunsSteps: {
-    def: false,
-    type: 'bool',
-    about:
-      'With "model in charge" on, let the small model also order a retry of a failed looking-only step, a short wait when the provider slows down, a switch to the fallback model, and a call to a stronger model. Each is checked in code first; permissions, approvals and the budget still apply. Experimental.',
-  },
-  modelCanReplay: {
-    def: false,
-    type: 'bool',
-    about:
-      'With "model in charge" on, let the small model replay what worked for a request you made before: it repeats the same looking-only calls, with the arguments kept on this device, without asking the decision model or the chat model (off: every step is chosen afresh). Experimental.',
-  },
-  modelCanRender: {
-    def: false,
-    type: 'bool',
-    about:
-      'With "model in charge" on, let the small model put a reply together from the results of tools that only look (the app\'s own, never text from a page or a file) instead of asking the chat model to write it. Experimental.',
-  },
-  modelCanReuse: {
-    def: false,
-    type: 'bool',
-    about:
-      'With "model in charge" on, let the small model reuse the earlier result of a looking-only tool instead of asking the chat model to draft and run the call again; when unsure it asks the decision model (off: the call is always made). Experimental: only simulated so far.',
-  },
-  blindShadow: {
-    def: false,
-    type: 'bool',
-    guard: true,
-    about:
-      'Run the blind controller, a small model downloaded from github.com/zodagent/zod-blind-controller, beside the agent in shadow: it records what it would have ordered and never acts (off: nothing is downloaded or run).',
-  },
-  traces: {
-    def: true,
-    type: 'bool',
-    about:
-      'Keep numeric notes (no text) of how the agent decided, on this device only, so small helpers can be checked against real runs.',
-  },
   planReuse: {
     def: true,
     type: 'bool',

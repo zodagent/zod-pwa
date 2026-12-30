@@ -1,3 +1,0 @@
-1K-hybrid-s107-imitation: validation 0.962 (0a323e9f478d39c1)
-1K-hybrid-s107-imitation+evolution: validation 1.016 (735aa5ca0ca07b1a)
-1K-hybrid-s107-imitation+evolution+reinforce: validation 0.977 (e9a835ba7409a254)

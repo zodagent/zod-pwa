@@ -1,4 +1,3 @@
-import { hintList } from '../../runtime/micro/signals.js'
 import { dirty, H_, select, st } from './appState.js'
 import { startChat, toast } from './chatActions.js'
 import { LV } from './composerAndMarkdown.js'
@@ -48,8 +47,7 @@ const HOME_HINTS = [
 ]
 
 export function typedHint() {
-  // what the nervous system has to say about Zod's own state (a routine that is due, say) comes round between the stock hints, only while it is true
-  const hints = hintList(G.localHints?.() || [], HOME_HINTS),
+  const hints = HOME_HINTS,
     _T0 = performance.now() % 60000,
     per = hints.map((h) => h.length * 38 + 1800 + h.length * 18 + 300)
   let tt = performance.now() % per.reduce((a, b) => a + b, 0),

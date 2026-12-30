@@ -46,7 +46,6 @@ export function createChatRunner({
   agent = null,
   retryMs = 1500,
   notes = null,
-  models = null,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
   const { wordsFor, llmWrite } = createWords({ fetchImpl })
@@ -157,11 +156,7 @@ export function createChatRunner({
     return true
   }
 
-  const { gate } = createGate({
-    approve,
-    show: (...a) => harness.showDecision(...a),
-    note: (st, row) => plans.policy.gated(st, row),
-  })
+  const { gate } = createGate({ approve, show: (...a) => harness.showDecision(...a) })
 
   /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
   async function useTool(ctx, call) {
@@ -527,7 +522,7 @@ export function createChatRunner({
     emit(runId, { kind: 'done', runId })
   }
 
-  const plans = createPlans({ files, getSettings, models })
+  const plans = createPlans({ files, getSettings })
   const provided = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
   const requestTurn = (st, ...a) => (st.writer ? st.writer.turn(st, ...a) : provided(st, ...a))
   const harness = createHarness({

@@ -45,7 +45,6 @@ function decisionNow(row) {
   const a = row.args || {}
   const text = String(a.decision == null ? '' : a.decision).split('\n')[0]
   const src = sourceOf(a)
-  if (src === 'local') return { phase: 'decide', text: 'Deciding what comes next', src }
   const args = /arguments of ([\w.-]+)/.exec(text)
   if (args) return { phase: 'write', text: `Writing the arguments of ${args[1]}`, src: 'chat' }
   if (/^Writing the reply|^The whole reply/.test(text))

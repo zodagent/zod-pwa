@@ -1,3 +1,0 @@
-1K-hybrid-s307-imitation: validation 0.991 (4220b3f185d00cf5)
-1K-hybrid-s307-imitation+evolution: validation 1.018 (af1c7c14569bf063)
-1K-hybrid-s307-imitation+evolution+reinforce: validation 1.026 (e28ff7e770395f75)

@@ -14,8 +14,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createBrowserHub } from '../src/client/runtime/browser-hub/index.js'
 import { createFileStore, memoryAdapter } from '../src/client/runtime/browser-hub/store.js'
 import { createSteps } from '../src/client/runtime/hub-host/steps.js'
-import { rng } from '../src/client/runtime/micro/rng.js'
 import { ROOT } from './lib/paths.js'
+import { rng } from './lib/rng.js'
 
 const PREFIX_DIRECT = Math.ceil((29394 + 4112) / 4) // tokens of the daemon's tool list and instructions
 const PREFIX_STEP = Math.ceil((29394 + 2092 + 4112) / 4) // plus the three hub tools

@@ -10,9 +10,8 @@ import {
 // the lines are the ones the live app wrote for a real run (a detailed task on the published page)
 const CHOSE =
   'Chose memory_recall: typesafe/jev-1.16: earlier notes matter 84% · zod_status 92% · plan 8% · tools_search 0% | done 0% · needs person 11% · stuck 1% · needs memory 84% · 936 ms'
-const LOCAL = 'System 3: continue | margin 2.32 | watching: the decision model decides | 0.3 ms'
 
-test('System 1 and System 2 carry their own (third-party) model names and no Zod; System 3 is Zod with its version', () => {
+test('System 1 and System 2 carry their own (third-party) model names and no Zod', () => {
   expect(decisionHead({ decision: CHOSE })).toEqual({
     verb: 'System 1 · typesafe/jev-1.16',
     subj: 'chose memory_recall',
@@ -26,12 +25,6 @@ test('System 1 and System 2 carry their own (third-party) model names and no Zod
   expect(decisionHead({ decision: 'Consulting the chat model', verb: 'Consulted', models }).verb).toBe(
     'System 1 · typesafe/jev-1.16',
   )
-  expect(decisionHead({ decision: LOCAL, local: 1, v: 'e250e613' })).toEqual({
-    verb: 'Zod System 3 · v e250e613',
-    subj: 'continue',
-    src: 'local',
-    local: true,
-  })
   for (const a of [{ decision: CHOSE }, { decision: 'Writing the reply: x', verb: 'Timed', models }])
     expect(decisionHead(a).verb.startsWith('Zod')).toBe(false)
   expect(modelOf({ decision: 'Writing the reply: x', verb: 'Timed' })).toBe('') // an older saved row: no name known
@@ -73,20 +66,6 @@ test('the other lines say whose work they are, and keep a plain "what" row', () 
   ])
 })
 
-test('System 3 has its own row: its choice, margin, whether it acted, its time and which weights made it', () => {
-  const rows = parseDecision(LOCAL, 'local', { v: 'e250e613', map: 2 })
-  const by = Object.fromEntries(rows)
-  expect(by.by).toBe('Zod System 3 · the metacognitive network, on this device')
-  expect(by.version).toBe('weights e250e613 · mapping 2')
-  expect(by.chose).toBe('continue')
-  expect(by.margin).toBe('2.32')
-  expect(by.status).toContain('watching')
-  expect(by.took).toBe('0.3 ms')
-  // older saved lines are still read as the same thing
-  for (const p of ['Local model: ', 'System 0: ', 'System 3: '])
-    expect(Object.fromEntries(parseDecision(`${p}continue | margin 2.1 | watching: x | 0.2 ms`)).chose).toBe('continue')
-})
-
 test('each row is told apart by who did the work, and a run is totalled per source with its model', () => {
   expect(sourceOf({ decision: CHOSE })).toBe('decision')
   expect(sourceOf({ decision: 'Consulting the chat model for the arguments of models_list', verb: 'Consulted' })).toBe(
@@ -96,13 +75,11 @@ test('each row is told apart by who did the work, and a run is totalled per sour
     'chat',
   )
   expect(sourceOf({ decision: 'x/y:free answered: keeping it for the rest of this run', verb: 'Pinned' })).toBe('chat')
-  expect(sourceOf({ decision: LOCAL, local: 1 })).toBe('local')
   expect(sourceOf({ decision: 'The whole reply took 97 s: 5 decisions 5.5 s, 3 chat model requests 86 s' })).toBe('zod')
   const models = { chat: 'openrouter/free', decision: 'typesafe/jev-1.16' }
   const list = [
     { name: 'decision', args: { decision: CHOSE, models }, durationMs: 900 },
     { name: 'decision', args: { decision: CHOSE, models }, durationMs: 100 },
-    { name: 'decision', args: { decision: LOCAL, local: 1, v: 'e250e613' }, durationMs: 0 },
     { name: 'decision', args: { decision: 'Writing the reply: x', verb: 'Timed', models }, durationMs: 31000 },
     { name: 'decision', args: { decision: 'The whole reply took 97 s' }, durationMs: 0 },
     { name: 'zod_status', args: {}, durationMs: 400 },
@@ -110,7 +87,6 @@ test('each row is told apart by who did the work, and a run is totalled per sour
   expect(sourcesOf(list)).toEqual([
     { src: 'decision', n: 2, ms: 1000, model: 'typesafe/jev-1.16' },
     { src: 'chat', n: 1, ms: 31000, model: 'openrouter/free' },
-    { src: 'local', n: 1, ms: 0, model: 'v e250e613' },
     { src: 'tool', n: 1, ms: 400, model: '' },
   ])
 })
@@ -121,13 +97,6 @@ test('a decision is one plain sentence that starts with who made it, and its num
     'Chose browser_batch: typesafe/jev-1.16: browser_batch 56% · browser_eval 21% · browser_open 7% | done 8% · needs person 47% · stuck 89% · 799 ms'
   const models = { decision: 'typesafe/jev-1.16', chat: 'deepseek/deepseek-v4.1-flash-1214' }
   expect(plainDecision({ decision: chose }).text).toBe('jev-1.16 picked browser_batch (56% sure) in 799 ms')
-  expect(
-    plainDecision({
-      decision: 'System 3: continue | margin 2.32 | watching: the decision model decides | 0.1 ms',
-      local: 1,
-      v: 'e250e613',
-    }).text,
-  ).toBe('Zod System 3 (v e250e613) said “continue” (margin 2.32) in 0.1 ms')
   expect(
     plainDecision({
       verb: 'Consulted',

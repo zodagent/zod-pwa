@@ -19,7 +19,6 @@ import { goHome, homeSend, navStep, openWall, typedHint } from './homePage.js'
 import { fit, focusSink, stepRuler, stepScroll, ti } from './inputAndLoop.js'
 import { bootWall } from './markdownParser.js'
 import { closeModal } from './modals.js'
-import { startNervous } from './nervousLive.js'
 import { newChat } from './newChat.js'
 import { cnAll, goPage } from './pageWidgets.js'
 import { closePick, pickKey } from './pickEngine.js'
@@ -441,8 +440,6 @@ every(() => {
 every(() => {
   if (st.busy || st.stream?.msg?.thinking) dirty()
 }, 110)
-
-startNervous() // the small offline reflexes: they only ever change what the composer's resting line says
 
 let resizeRaf = 0
 
