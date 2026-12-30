@@ -269,7 +269,7 @@ export function drawSide() {
       let title = c.title
       // the title stops before whatever sits on the right (its age, the pin, the folding arrow, the dots), measured, not guessed
       const rightEdge = 401 + Rr - 2,
-        reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0) + 16,
+        reserve = Math.max(36, (LIVE && c.ts && !c.kids ? mw(ago(c.ts), 12) : 0) + 22) + (c.kids ? 26 : 0) + 12,
         maxT = rightEdge - (x + 26) - reserve
       while (mw(title, 14.5) > maxT && title.length > 3) title = title.slice(0, -1)
       if (title !== c.title) title = `${title.trimEnd()}…`
@@ -312,10 +312,10 @@ export function drawSide() {
         raw: 1, // the chat's title is the person's own
       })
       const ds = LIVE && !hov ? chatState(c.id, st.notes, RUNNING) : ''
-      const gap = ds ? 16 : 0 // the dot takes the right edge; the age or the pin moves left of it
+      const gap = ds ? 12 : 0 // the dot takes the right edge; the age or the pin moves left of it
       if (ds) {
         const [col, op] = dotLook(ds)
-        disc(398 + Rr, y, 4, col, op)
+        disc(399 + Rr, y, 2.6, col, op)
         if (ds === 'work') dirty() // it breathes: keep drawing
       }
       if (c.pin && !hov && !sel) icon('pin', 401 + Rr - gap, y, 12, '#8c8a84', 1.4)

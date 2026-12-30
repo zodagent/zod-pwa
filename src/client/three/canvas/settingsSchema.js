@@ -8,6 +8,17 @@ import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
 
+const OPENROUTER = 'https://openrouter.ai/api/v1'
+// ready-made providers: each is an OpenAI-compatible address; picking one fills the address in below
+const PROVIDERS = [
+  ['OpenRouter', OPENROUTER],
+  ['OpenAI', 'https://api.openai.com/v1'],
+  ['DeepSeek', 'https://api.deepseek.com/v1'],
+  ['Groq', 'https://api.groq.com/openai/v1'],
+  ['Ollama (this computer)', 'http://127.0.0.1:11434/v1'],
+]
+const providerOf = (url) => PROVIDERS.find(([, u]) => u === (url || OPENROUTER))?.[0] || 'Other'
+
 export function setSchema() {
   const S = st.settings,
     set_ = (k) => (v) => {
@@ -104,11 +115,31 @@ export function setSchema() {
       tag: 'provider model key',
       rows: [
         {
+          t: 'select',
+          l: 'Provider',
+          d: 'Pick one and its address is filled in, or choose Other and type your own below.',
+          opts: [...PROVIDERS.map(([n]) => n), 'Other'],
+          get: () => providerOf(S.llmBaseUrl),
+          set: (v) => {
+            const hit = PROVIDERS.find(([n]) => n === v)
+            if (hit) S.llmBaseUrl = hit[1]
+            else if (providerOf(S.llmBaseUrl) !== 'Other') S.llmBaseUrl = 'https://' // Other: type the address in the field below
+            V.persist()
+          },
+        },
+        {
+          t: 'input',
+          l: 'API address',
+          d: 'The OpenAI-compatible address (ends in /v1).',
+          key: 'llmBaseUrl',
+          ph: OPENROUTER,
+        },
+        {
           t: 'input',
           l: 'Key',
           d: 'Saved on this computer only.',
           key: 'llmApiKey',
-          ph: 'sk-or-…',
+          ph: 'Paste your key',
           secret: true,
         },
         {
