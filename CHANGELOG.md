@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.1.10] — 2026-12-30
+
+- Tool calls in a chat are one quiet card: a line per step ("Ran" quiet, the command or file as the line, a chevron after it that opens it), a hairline between steps, nothing at the right end unless it failed or is running (its time and model show when you point at it or open it). Opened, a command shows as a code block with its output under it.
+- Theme and Wallpaper on the splash are folded to their name and what is set; "Change" opens the choices.
+- When the app opened, the splash showed its first (checking) rows for a moment as it faded: gone.
+
 ## [4.1.9] — 2026-12-30
 
 - Nothing on the splash can be put off any more (no "Later"): the password, the extension, the chat model and the decision model are each done there. The one way out is the extension, in a browser that cannot run it (not Chrome, Edge or Brave).

@@ -4,7 +4,7 @@
 import { dirty, H_, RUNNING, st } from './appState.js'
 import { drawThumb, fitImage } from './chatImages.js'
 import { sourceOf } from './decisionParse.js'
-import { LABEL, verbColor } from './decisionRow.js'
+import { LABEL } from './decisionRow.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { MONO } from './renderCore.js'
@@ -16,6 +16,8 @@ import { inputOf } from './toolBodies.js'
 import { plainBody } from './toolPlain.js'
 import { foldSteps } from './toolSteps.js'
 import { toolHeadline, toolVerb } from './toolWords.js'
+
+const CARD_PAD = 12
 
 export const fmtDur = (ms) => {
   const n = Math.round(Number(ms) || 0)
@@ -69,6 +71,10 @@ function sumStat(rows) {
 
 /** The tool calls of one reply as one list. `c` is its top; returns its bottom. `idp` keys the hit areas. */
 export function toolPanel(list, X0, W0, c, idp) {
+  const cardX = X0
+  const cardW = W0
+  X0 += CARD_PAD // the rows sit inside a quiet card, a hairline between them (like a terminal's list of steps)
+  W0 -= CARD_PAD * 2
   const RH = SP.step,
     anyOpen = st.settings.openDetails === true, // folded unless the person turned "show the details" on
     // the calls folded into steps: one line per call (the decisions that led to it folded under it), and the same call again and again as one line with a count
@@ -83,8 +89,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       if (open) for (const s of f.steps) entries.push({ i: s.tool, decisions: s.decisions, indent: SP.indent })
     }
   }
-  const maxMs = Math.max(1, ...list.map((r) => Number(r.durationMs) || 0)),
-    rows = entries.map((e) => {
+  const rows = entries.map((e) => {
       if (e.head) {
         const ms = e.head.steps.map((q) => list[q.tool])
         return {
@@ -165,30 +170,36 @@ export function toolPanel(list, X0, W0, c, idp) {
       }
     }),
     H = rows.reduce((t, q) => t + q.h, 0)
+  // the card: a thin border, the page's own dark inside, a hairline between the steps
+  rect(cardX, c, cardW, H, '#2e2d2b', { r: 10 })
+  rect(cardX + 1, c + 1, cardW - 2, H - 2, '#1b1b1a', { r: 9 })
   let y = c
-  rows.forEach((q) => {
+  rows.forEach((q, n) => {
     const { r, tv, open, bad, run } = q,
       X = X0 + q.indent,
       W = W0 - q.indent,
       cy = y + RH / 2,
       id = q.hid,
       hv = H_(id)
-    const vw = text(tv.verb, X + SP.indent, cy, { size: 13.5, color: verbColor(tv) })
-    const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
-    let right = X + W - 34 - (dur ? mw(dur, 12) + 64 : 0) - (r.image?.url ? 40 : 0)
-    // how it went, in words (no dots): a loader while it runs, then "done" or "failed" in a quiet colour
+    if (n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#262625')
+    // the verb is quiet ("Ran", "Read"), the subject (the command, the file) is the line; a chevron right after it says it opens
+    const vw = text(tv.verb, X + 2, cy, { size: 13.5, color: '#8c8a84' })
+    // how it went at the right end: a loader while it runs, "failed" in red; a finished call says nothing (its time and model show when the pointer is on it or it is open)
+    let right = X + W - 4
     if (run) {
       text(G.brl('orbit'), right, cy, { size: 13, fam: MONO, color: '#e8b84a', align: 'r' })
-      right -= 28
-    } else {
-      const word = bad ? 'failed' : 'done'
-      text(word, right, cy, { size: 11.5, color: bad ? '#e5857d' : '#6fa886', align: 'r' })
-      right -= mw(word, 11.5) + 14
+      right -= 26
+    } else if (bad) {
+      text('failed', right, cy, { size: 11.5, color: '#e5857d', align: 'r' })
+      right -= mw('failed', 11.5) + 12
     }
-    if (q.tag) {
-      // the model behind it, small and quiet, just before the time
-      text(q.tag, right, cy, { size: 11.5, color: '#77756f', align: 'r' })
-      right -= mw(q.tag, 11.5) + 12
+    const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
+    if (!run && !bad && (hv || open)) {
+      const extra = [q.tag, dur].filter(Boolean).join(' · ')
+      if (extra) {
+        text(extra, right, cy, { size: 11.5, color: '#77756f', align: 'r' })
+        right -= mw(extra, 11.5) + 12
+      }
     }
     if (q.count > 1) {
       // the same call again and again, as one line: how many times
@@ -199,32 +210,22 @@ export function toolPanel(list, X0, W0, c, idp) {
     const st0 = /** @type {{ stat?: { add?: number, del?: number } }} */ (tv).stat,
       statW = st0 ? (st0.add ? mw(`+${st0.add}`, 12, 600) + 8 : 0) + (st0.del ? mw(`−${st0.del}`, 12, 600) + 8 : 0) : 0
     let subj = tv.subj
-    while (
-      subj.length > 4 &&
-      mw(subj, 13.5, 500, tv.mono ? MONO : undefined) > right - (X + SP.indent + vw + 10) - statW
-    )
-      subj = subj.slice(0, -2)
+    const room = right - (X + 2 + vw + 10) - statW - 22 // (22: the chevron after it)
+    while (subj.length > 4 && mw(subj, 13.5, 500, tv.mono ? MONO : undefined) > room) subj = subj.slice(0, -2)
     if (subj !== tv.subj) subj += '…'
-    const sw = text(subj, X + SP.indent + vw + 10, cy, {
+    const sw = text(subj, X + 2 + vw + 8, cy, {
       size: 13.5,
       weight: 500,
       fam: tv.mono ? MONO : undefined,
-      color: bad ? '#f0a9a4' : hv || open ? '#f1efe9' : '#cfcdc7',
+      color: bad ? '#f0a9a4' : hv || open ? '#f1efe9' : '#d6d4ce',
     })
+    let sx = X + 2 + vw + 8 + sw + 8
     if (st0) {
       // the lines a file gained and lost, in the colours of a diff
-      let sx = X + SP.indent + vw + 10 + sw + 10
       if (st0.add) sx += text(`+${st0.add}`, sx, cy, { size: 12, weight: 600, color: '#6fd08a' }) + 8
-      if (st0.del) text(`−${st0.del}`, sx, cy, { size: 12, weight: 600, color: '#e5857d' })
+      if (st0.del) sx += text(`−${st0.del}`, sx, cy, { size: 12, weight: 600, color: '#e5857d' }) + 8
     }
-    if (dur) {
-      // a small bar says how long it took next to the slowest call
-      const bw = Math.min(40, Math.max(4, Math.round(((Number(r.durationMs) || 0) / maxMs) * 40))) // never longer than its 40 px track (a row slower than the slowest call listed drew through its own time)
-      text(dur, X + W - 34, cy, { size: 12, color: '#a3a19b', align: 'r' })
-      rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, 40, 3, '#262625')
-      rect(X + W - 34 - mw(dur, 12) - 12 - 40, cy - 1.5, bw, 3, bad ? '#e5534b' : '#3fb97a', { opacity: 0.8 })
-    }
-    text(open ? '−' : '+', X + W - 14, cy, { size: 15, color: hv ? '#ffffff' : '#6f6d68', align: 'c', nb: 1 })
+    icon(open ? 'chevD' : 'chevR', sx + 5, cy + 0.5, 11, hv || open ? '#cfcdc7' : '#77756f', 1.6)
     hit(X, y, W, RH, id, () => {
       st.toolOpen[q.okey] = !open
       dirty()

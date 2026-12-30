@@ -173,17 +173,28 @@ function reveal(win, rows, forever = false) {
   return forever ? 0 : rows.length * EACH + CHECK
 }
 
-/** The look's rows: the words of a choice, and the wallpaper's browser. */
+const OPENED = new Set() // the look's rows the person opened (kept as the panel is drawn again after a choice)
+
+/** The look's rows (theme, wallpaper): folded to their name and what is chosen, a "Change" opens the choices (the wallpaper's: another one, or browse). */
 function addChoices(win, li, s, on) {
+  if (!s.choices && !s.browse) return
   const doc = win.document
+  const body = el(doc, 'div', { className: 'zblock', hidden: !OPENED.has(s.id) })
   if (s.browse) {
     const w = wallBrowser(win, on)
-    const last = li.lastElementChild
-    if (last?.classList.contains('zc')) last.append(w.toggle)
-    else li.append(el(doc, 'div', { className: 'zc' }, w.toggle))
-    li.append(w.box)
+    const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
+    go.onclick = () => on[s.action.id]?.(go)
+    body.append(el(doc, 'div', { className: 'zc' }, go, w.toggle), w.box)
   }
-  if (s.choices) li.append(themeBox(win, s, on))
+  if (s.choices) body.append(themeBox(win, s, on))
+  const change = el(doc, 'button', { type: 'button', textContent: OPENED.has(s.id) ? 'Done' : 'Change' })
+  change.onclick = () => {
+    body.hidden = !body.hidden
+    if (body.hidden) OPENED.delete(s.id)
+    else OPENED.add(s.id)
+    change.textContent = body.hidden ? 'Change' : 'Done'
+  }
+  li.append(el(doc, 'div', { className: 'zc' }, change), body)
 }
 
 function stepItem(win, s, on) {
@@ -202,7 +213,7 @@ function stepItem(win, s, on) {
     li.append(f.row)
     focus = f.focus
   }
-  if (s.action) {
+  if (s.action && !s.browse) {
     const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))

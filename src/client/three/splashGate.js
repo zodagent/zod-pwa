@@ -229,6 +229,12 @@ function createMounter(win, splash0, makePanel) {
     m.mounted = ''
     m.shown = ''
   }
+  /** The first opening: the splash is left to fade as it is, and later put up again if the daemon is lost. */
+  m.forget = () => {
+    m.ui?.mirror(null)
+    m.mounted = ''
+    m.shown = ''
+  }
   const asOverlay = () => {
     m.overlay = el(win.document, 'div', { id: 'zgate' }, m.ui.panel)
     m.overlay.addEventListener('keydown', (e) => e.stopPropagation()) // the app's shortcuts and composer listen on the window: typing here is not for them
@@ -349,7 +355,7 @@ export function startSplashGate(win = window) {
       if (!open) {
         open = true
         win.__zgate = 0
-        mounter.unmount()
+        mounter.forget() // the splash fades away as it is (its setup rows stay: no other screen shows through as it goes)
         say('ready')
       } else if (mounter.mounted) {
         mounter.unmount()

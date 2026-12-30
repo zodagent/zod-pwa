@@ -132,6 +132,7 @@ export function startFakeDaemon({ port: want = 0 } = {}) {
   port = server.port
   return {
     port,
+    dir, // (the stand-in's folder: a check may put a chat file in it)
     code,
     /** The fragment that logs a page in. */
     hash: `#code=${code}&daemon=${port}`,
