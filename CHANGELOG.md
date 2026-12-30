@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.18] — 2026-12-31
+
+- The "Use the wallpaper's colours" feature is removed: the app's colours come from the theme only, never from the picture (a saved switch for it is ignored).
+- Hub files touched: none.
+
 ## [4.1.17] — 2026-12-31
 
 - The big headers over cards and settings groups ("Model", "No routines yet", "No connectors yet", "No shortcuts of your own yet", the usage line) are gone, and so are the group titles and descriptions in Settings: the rows are the page.

@@ -77,20 +77,7 @@ export function setSchema() {
       title: 'Wallpaper',
       tag: 'wallpaper',
       desc: 'Pictures come from WallWidgy. Your choice is kept in this browser.',
-      rows: [
-        { t: 'preview' },
-        {
-          t: 'toggle',
-          l: 'Use the wallpaper’s colours',
-          d: 'Tint the sidebar, panels and buttons with colours taken from the picture. A colour theme you choose in Theme comes first.',
-          get: () => !!S.wallTheme,
-          set: (v) => {
-            S.wallTheme = v
-            V.persist()
-            applyLook()
-          },
-        },
-      ],
+      rows: [{ t: 'preview' }],
     },
     {
       id: 'language',
@@ -205,7 +192,7 @@ export function setSchema() {
     look.desc =
       'Colours, light or dark, and the picture behind Zod. Pictures come from WallWidgy and your choice is kept in this browser.'
     look.tag = `${look.tag} ${wall.tag}`
-    look.rows = /** @type {any} */ ([...look.rows, { t: 'sub', l: 'WALLPAPER' }, ...wall.rows])
+    look.rows = /** @type {any} */ ([...look.rows, ...wall.rows])
     secs.splice(secs.indexOf(wall), 1)
   }
   return LIVE ? liveSetSecs(secs) : secs

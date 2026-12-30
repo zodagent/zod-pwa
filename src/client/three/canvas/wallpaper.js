@@ -153,7 +153,6 @@ export async function setWall(url, quiet) {
     wall.blur[1] = bl
     try {
       wall.pal = G.paletteFrom(bl.image)
-      if (st.settings.wallTheme) G.applyLook?.()
     } catch (_e) {
       wall.pal = null
     }
@@ -285,7 +284,6 @@ export async function setVideoWall(url, name) {
     wall.s[1] = [el.videoWidth, el.videoHeight]
     try {
       wall.pal = G.paletteFrom(bc)
-      if (st.settings.wallTheme) G.applyLook?.()
     } catch (_e) {
       wall.pal = null
     }

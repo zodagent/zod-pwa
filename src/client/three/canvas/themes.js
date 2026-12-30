@@ -388,13 +388,6 @@ export function applyLook() {
     mode = pal.mode
     key = ct
   }
-  // the wallpaper's own colours, when the person asked for them and has not chosen a colour theme of their own
-  if (!pal && S.wallTheme && wall.pal) {
-    const m = mode === 'light' ? 'light' : 'dark'
-    pal = wall.pal[m]
-    mode = m
-    key = `wall:${m}:${wall.url || ''}`
-  }
   V.PAL = pal
   // the key names the palette by what is in it: custom themes all share one name, and a texture drawn in the old colours must not be reused
   V.PALKEY = pal ? `${key}:${fingerprint(pal)}` : key
