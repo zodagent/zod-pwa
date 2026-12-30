@@ -2,6 +2,7 @@
 // does not slow it) and, where a worker cannot start, in the page itself.
 
 import { createDaemonBacked } from './daemon-backed.js'
+import { connectDaemonHub } from './daemon-hub.js'
 import { createBrowserHub } from './index.js'
 import { connectWorker } from './remote.js'
 import { createFileStore, idbAdapter, memoryAdapter } from './store.js'
@@ -69,6 +70,14 @@ const keepSecret = (win, k, v) => {
     const all = { ...readSecrets(win), [k]: v }
     win.localStorage.setItem('zod-browser:secrets', JSON.stringify(all))
   } catch {}
+}
+
+/** The hub the paired daemon runs (daemon-hub.js), or null: no daemon, no hub there yet, or a page that is asked not to (?hub=page). */
+async function daemonHub(win, real, stop) {
+  if (/[?&]hub=(page|worker)\b/.test(win.location.search) || win.localStorage.getItem('zod:daemonhub') === 'off')
+    return null
+  const store = { get: (k) => readSecrets(win)[k] || '', set: (k, val) => keepSecret(win, k, val) }
+  return connectDaemonHub({ store, fetchImpl: real, signal: stop.signal })
 }
 
 /** The hub in a worker, or null (a page that is asked not to use one, or where it cannot start). */
@@ -158,9 +167,10 @@ async function installBrowserHub(win = window) {
     v = await (await real(`${versionUrl}?t=${Date.now()}`, { cache: 'no-store' })).json()
   } catch {}
   const stop = new AbortController()
-  const remote = await workerHub(win, v, versionUrl)
+  const viaDaemon = await daemonHub(win, real, stop)
+  const remote = viaDaemon || (await workerHub(win, v, versionUrl))
   const hub = remote || (await pageHub(win, real, v, versionUrl, stop))
-  if (remote) {
+  if (remote && !viaDaemon) {
     const tell = () => remote.visible(!win.document.hidden)
     win.document.addEventListener('visibilitychange', tell, { signal: stop.signal })
     tell()
@@ -207,8 +217,8 @@ async function installBrowserHub(win = window) {
   await pairFromAddress(win, hub)
   win.__zodBrowserHub = hub
   win.__zodBrowserMode = true
-  win.__zodHubWorker = !!remote
-  win.document.documentElement.dataset.browserHub = remote ? 'worker' : '1'
+  win.__zodHubWorker = !!remote && !viaDaemon
+  win.document.documentElement.dataset.browserHub = viaDaemon ? 'daemon' : remote ? 'worker' : '1'
   return hub
 }
 
