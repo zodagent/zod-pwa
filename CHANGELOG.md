@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.14] — 2026-12-30
+
+- The log-out icon in the corner and its notch are 30% smaller.
+- Hub files touched: none.
+
 ## [4.1.13] — 2026-12-30
 
 - Tool calls look like Claude Code's: a card with a lighter border that matches the app, a code box for the command with its colours (the command, its flags, strings and operators each in the theme's own tone), the output under it, and one quiet line per decision (who decided, what, how sure) in the same opened step.

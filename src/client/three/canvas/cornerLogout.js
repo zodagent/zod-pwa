@@ -5,7 +5,7 @@ import { LIVE } from './chatActions.js'
 import { btn } from './modals.js'
 import { V } from './shared.js'
 
-const SIZE = 44
+const SIZE = 31 // the notch, 30% smaller than before
 
 /** The corner's notch box [x, y, w, h] for the wallpaper's carve (it runs 40 past the window's edge so only the inner corner curves), or null where there is no room or no daemon. */
 export function cornerBox() {
@@ -27,7 +27,7 @@ export function drawCornerLogout() {
     'power',
     x,
     y,
-    18,
+    13, // the icon, 30% smaller than before
     async () => {
       await fetch('/api/daemon/unlink', { method: 'POST' }).catch(() => {})
       location.reload()
