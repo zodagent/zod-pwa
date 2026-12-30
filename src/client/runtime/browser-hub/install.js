@@ -77,7 +77,34 @@ async function daemonHub(win, real, stop) {
   if (/[?&]hub=(page|worker)\b/.test(win.location.search) || win.localStorage.getItem('zod:daemonhub') === 'off')
     return null
   const store = { get: (k) => readSecrets(win)[k] || '', set: (k, val) => keepSecret(win, k, val) }
-  return connectDaemonHub({ store, fetchImpl: real, signal: stop.signal })
+  const hub = await connectDaemonHub({ store, fetchImpl: real, signal: stop.signal })
+  if (hub) await moveLegacy(win, hub)
+  return hub
+}
+
+/**
+ * What this browser still holds from the days it kept the data itself (the model keys in its storage, the chats, settings and memory in IndexedDB) goes up to the daemon once, is
+ * checked there, and is then removed from the browser (daemon-backed.js does the move and the checking; a file that does not verify stops it and nothing is deleted).
+ */
+async function moveLegacy(win, hub) {
+  const secrets = readSecrets(win)
+  let legacy
+  try {
+    legacy = win.indexedDB ? idbAdapter() : memoryAdapter()
+  } catch {
+    legacy = memoryAdapter()
+  }
+  const holds = (await legacy.keys().catch(() => [])).length > 0 || !!(secrets.llmApiKey || secrets.decisionApiKey)
+  if (!holds) return
+  const backed = createDaemonBacked({
+    legacy,
+    initial: secrets,
+    persistSecret: (k, val) => keepSecret(win, k, val),
+    getApi: () => (method, path, body) => hub.link.api(method, path, body, true),
+  })
+  await backed.start()
+  await backed.sync()
+  win.__zodLegacyMove = backed.status()
 }
 
 /** After pairing in this page's life: when the daemon's hub is up, reload so the page uses it (its files and keys are the daemon's, not this page's). */
