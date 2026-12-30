@@ -2,6 +2,7 @@ import { st } from './appState.js'
 import { LIVE, toggleTheme } from './chatActions.js'
 import { ZD } from './demoData.js'
 import { modelChoices } from './modelList.js'
+import { downloadBackup, restoreBackup } from './settingsBackup.js'
 import { liveSetSecs } from './settingsSections.js'
 import { V } from './shared.js'
 import { cap } from './sidebar.js'
@@ -180,6 +181,28 @@ export function setSchema() {
             V.persist()
           },
           show: () => modelChoices('decision').length > 0,
+        },
+      ],
+    },
+    {
+      id: 'backup',
+      cat: 'DATA',
+      title: 'Backup',
+      tag: 'backup restore download export file',
+      rows: [
+        {
+          t: 'button',
+          l: 'Backup',
+          d: 'Save everything to one file on this computer: chats, notes, routines, settings, pictures, keys and tokens. Keep the file private.',
+          label: 'Download',
+          fn: downloadBackup,
+        },
+        {
+          t: 'button',
+          l: 'Restore',
+          d: 'Put everything in a backup file back, keys included. It replaces what has the same name.',
+          label: 'Choose file',
+          fn: restoreBackup,
         },
       ],
     },

@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.2.0] — 2026-12-31
+
+- The backup is full: every file the daemon keeps (chats, notes, routines, settings, your own pictures), the model keys and tokens, and this app's look settings, in one file. Restore puts all of it back, keys included. The file holds secrets: keep it private.
+- Passwords and API keys show as dots, with an eye at the right end of the field that shows or hides the characters (Settings and the setup screen).
+- Hub files touched: none.
+
+## [4.1.19] — 2026-12-31
+
+- Settings has a small Backup page: one button downloads a backup file (zod-backup-<date>.json: chats, notes, routines and settings; nothing key-shaped), one button chooses a backup file and puts it back. It replaces the folder backup. The data is the daemon's; the page only reads and writes it through the files API.
+- Hub files touched: none.
+
 ## [4.1.18] — 2026-12-31
 
 - The "Use the wallpaper's colours" feature is removed: the app's colours come from the theme only, never from the picture (a saved switch for it is ignored).

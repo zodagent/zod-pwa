@@ -12,16 +12,28 @@ const picture = (paths, colour) =>
       .join('')}</svg>`,
   )}")`
 
-/** Give an input its icon (`kind`: password, key, address or search) and return it. */
+/** Give an input its icon (`kind`: password, key, address or search) and return it. A password or a key also gets an eye at its right end. */
 export function dress(win, input, kind) {
   const paths = ICONS[KIND[kind] || 'search']
   input.classList.add('zf')
+  const secret = kind === 'password' || kind === 'key' // starts hidden, as dots; the eye shows the characters or hides them again
   const paint = (on) => {
     const accent = on ? win.getComputedStyle(input).getPropertyValue('--za').trim() : ''
-    input.style.backgroundImage = picture(paths, accent || '#8c8a84')
+    const pics = [picture(paths, accent || '#8c8a84')]
+    if (secret) pics.push(picture(input.type === 'password' ? ICONS.eye : ICONS.eyeOff, '#8c8a84'))
+    input.style.backgroundImage = pics.join(',')
+    input.style.backgroundPosition = secret ? '4px 50%, right 4px center' : '4px 50%'
+    input.style.backgroundSize = secret ? '15px 15px, 16px 16px' : '15px 15px'
+    if (secret) input.style.paddingRight = '30px'
   }
   paint(false)
   input.addEventListener('focus', () => paint(true))
   input.addEventListener('blur', () => paint(false))
+  if (secret)
+    input.addEventListener('click', (e) => {
+      if (e.offsetX < input.clientWidth - 30) return // only the eye at the right end
+      input.type = input.type === 'password' ? 'text' : 'password'
+      paint(true)
+    })
   return input
 }

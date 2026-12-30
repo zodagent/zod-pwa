@@ -1,6 +1,5 @@
 import { dirty, st } from './appState.js'
 import { LIVE, liveHydrate, toast } from './chatActions.js'
-import { backupRows } from './settingsBackup.js'
 import { V } from './shared.js'
 
 /** Clear every chat (Settings > Danger): the server's files go, then the window is emptied. */
@@ -21,13 +20,7 @@ async function clearChatsLive() {
 }
 
 // pages whose rows are read live (from the daemon or the app) every time they are drawn
-const LIVE_PAGES = {
-  backup: (sec) => ({
-    ...sec,
-    desc: 'Keep a copy of Zod in a folder on this computer, and bring it back.',
-    rows: backupRows(),
-  }),
-}
+const LIVE_PAGES = {}
 
 export function liveSetSecs(secs) {
   return secs.map((sec) => {

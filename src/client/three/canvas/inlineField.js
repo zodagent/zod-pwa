@@ -5,7 +5,7 @@
 import { dirty, H_, st } from './appState.js'
 import { editText } from './caret.js'
 import { rect, text } from './drawPrimitives.js'
-import { hit } from './hitRegions.js'
+import { hit, icon } from './hitRegions.js'
 import { G } from './shared.js'
 
 const isFocused = (obj, key) => st.kb === 'field' && st.field?.obj === obj && st.field.key === key
@@ -32,9 +32,27 @@ export function inlineField(x, y, w, obj, key, id, o = {}) {
   const foc = isFocused(obj, key),
     val = String(obj[key] ?? ''),
     my = y + 11
-  if (foc || val) editText(val, x + 2, my, { size: 13, color: '#e3e1db', active: foc, maxW: w - 8, secret: !!o.secret })
+  // a key or password shows as dots; the eye at the right end shows it or hides it again (hidden every time the page opens)
+  st.reveal ||= {}
+  const shown = !!st.reveal[id],
+    eye = o.secret ? 26 : 0
+  if (foc || val)
+    editText(val, x + 2, my, {
+      size: 13,
+      color: '#e3e1db',
+      active: foc,
+      maxW: w - 8 - eye,
+      secret: !!o.secret && !shown,
+    })
   else text(o.placeholder || 'Type here…', x + 2, my, { size: 13, color: '#6f6d68', nb: 1 })
   rect(x, y + 22, w, foc ? 2 : 1, foc ? '#e8b84a' : H_(id) ? '#77756f' : '#3a3936')
-  hit(x, y, w, 28, id, () => focusField(obj, key), { kb: 'field', cur: 'text' })
+  hit(x, y, w - eye, 28, id, () => focusField(obj, key), { kb: 'field', cur: 'text' })
+  if (o.secret) {
+    icon(shown ? 'eyeOff' : 'eye', x + w - 12, my, 15, H_(`${id}e`) ? '#f1efe9' : '#8c8a84', 1.5)
+    hit(x + w - 24, y, 24, 28, `${id}e`, () => {
+      st.reveal[id] = !shown
+      dirty()
+    })
+  }
   return 30
 }

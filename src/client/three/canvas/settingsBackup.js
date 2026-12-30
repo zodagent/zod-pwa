@@ -1,181 +1,98 @@
-// Settings > Backup: back up Zod (chats, notes, routines, settings) into a folder on this computer, and restore from it. The daemon writes the files, so
-// without a paired daemon the page says so and offers its download instead.
-import { dirty, st } from './appState.js'
+// Settings > Backup, as small as it can be: one button saves a backup file to this computer (a download), one button puts a backup file back.
+// It is a FULL backup: every file the daemon keeps for Zod (chats, notes, routines, settings, your own pictures, everything but the downloaded model
+// packs), this app's own look settings, and the model keys and tokens, in one readable JSON, zod-backup-<date>.json. It holds secrets: keep it private.
 import { toast } from './chatActions.js'
-import { openDownload } from './daemonNeeded.js'
-import { confirmAct } from './settingsNetwork.js'
-import { G, V } from './shared.js'
 
-const B = { v: null, t: 0, busy: '', dirs: [], dt: 0, dsig: '' }
-const GREEN = '#4ec27a'
-const AMBER = '#d99a1f'
+const SKIP = /^cache\// // downloaded model packs: they are fetched again when wanted
+const SECRETS = ['llmApiKey', 'decisionApiKey'] // the keys the daemon holds for the hub
+const LOCAL = /^zod3\./ // this browser's own copies of the look (theme, wallpaper) and the like; never the pairing token of this device
+const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16)
+const api = (rel) => `/api/files/${rel.split('/').map(encodeURIComponent).join('/')}`
 
-async function post(path, body) {
-  const r = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body || {}),
-  })
-  return r.json()
-}
-
-async function load(force) {
-  if (!force && B.t && performance.now() - B.t < 5000) return
-  B.t = performance.now() || 1
-  try {
-    B.v = await post('/api/backup', { folder: st.settings.backupFolder })
-  } catch {
-    B.v = { ok: false, error: 'The app could not be reached.' }
+async function allFiles(dir = '') {
+  const out = []
+  const r = await (await fetch(dir ? `${api(dir)}/` : '/api/files/')).json()
+  for (const e of r.entries || []) {
+    const p = dir ? `${dir}/${e.name}` : e.name
+    if (SKIP.test(`${p}/`)) continue
+    if (e.dir) out.push(...(await allFiles(p)))
+    else {
+      const t = await fetch(api(p))
+      if (t.ok) out.push([p, await t.text()])
+    }
   }
-  dirty()
+  return out
 }
 
-/** The sub-folders of a path, as the daemon lists them, written as ~/… when they are under the home folder. */
-async function dirsAt(path) {
+const secretOf = async (name) => {
   try {
-    const r = await (await fetch(`/api/workspace/browse?path=${encodeURIComponent(path)}`)).json()
-    const tidy = (p) => (r.home && p.startsWith(r.home) ? `~${p.slice(r.home.length)}` : p)
-    return r.ok ? (r.dirs || []).map((d) => tidy(`${r.path.replace(/\/$/, '')}/${d}`)) : []
+    return String((await (await fetch(`/api/daemon/hub/secret?name=${name}`)).json()).v || '')
   } catch {
-    return []
+    return ''
   }
 }
 
-/** The folders to pick from: those in the home folder and in the folder above the one typed. */
-async function loadDirs() {
-  const typed = String(st.settings.backupFolder || '').trim()
-  const sig = `${typed}|${B.v?.paired}`
-  if (!B.v?.paired || (B.dsig === sig && performance.now() - B.dt < 15000)) return
-  B.dsig = sig
-  B.dt = performance.now() || 1
-  const parent = typed.replace(/[\\/][^\\/]*$/, '')
-  const lists = await Promise.all([dirsAt(''), parent && parent !== typed ? dirsAt(parent) : []])
-  B.dirs = [...new Set(lists.flat())].sort()
-  dirty()
-}
-
-async function act(name, path, done) {
-  if (B.busy) return
-  if (B.v && !B.v.paired) return toast(B.v.error || 'Backup needs the Zod daemon.', null, 'warning')
-  B.busy = name
-  dirty()
+/** Save a full backup to a file on this computer. */
+export async function downloadBackup() {
   try {
-    const r = await post(path, { folder: st.settings.backupFolder })
-    if (r.ok) done(r)
-    else toast(r.error || 'That did not work.', null, 'danger')
-  } catch {
-    toast('The app could not be reached.', null, 'danger')
-  }
-  B.busy = ''
-  void load(true)
-}
-
-export function backupRows() {
-  void load()
-  void loadDirs()
-  const v = B.v
-  const rows = []
-  if (!v) rows.push({ t: 'info', l: 'Backup', value: 'Checking…', valueColor: '#8c8a84', d: '' })
-  else if (!v.paired)
-    rows.push(
-      {
-        t: 'info',
-        l: 'Backup',
-        value: 'Needs the daemon',
-        valueColor: AMBER,
-        d: 'The desktop daemon writes the backup files. Install it and pair it, then this works.',
-      },
-      {
-        t: 'button',
-        l: 'Install the desktop daemon',
-        d: 'One command; the download page has it for your system.',
-        label: 'Open the download page',
-        fn: openDownload,
-      },
+    toast('Preparing the backup…')
+    const files = Object.fromEntries(await allFiles())
+    const secrets = {}
+    for (const k of SECRETS) {
+      const v = await secretOf(k)
+      if (v) secrets[k] = v
+    }
+    const local = {}
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (LOCAL.test(k)) local[k] = localStorage.getItem(k)
+    }
+    const body = JSON.stringify({ app: 'zod', full: true, made: new Date().toISOString(), files, secrets, local })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+    a.download = `zod-backup-${stamp()}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+    toast(
+      `Full backup saved: ${Object.keys(files).length} files, ${Object.keys(secrets).length} keys. Keep it private.`,
     )
-  else
-    rows.push({
-      t: 'info',
-      l: 'Backup',
-      value: 'Ready',
-      valueColor: GREEN,
-      d: v.last
-        ? `Newest in the folder: ${v.last}`
-        : v.folder
-          ? 'No backup in that folder yet.'
-          : 'Choose a folder below.',
-    })
-  rows.push(
-    v?.paired
-      ? {
-          t: 'select',
-          l: 'Backup folder',
-          d: 'Type to search the folders on this computer, or type a new path (it is made if it is not there). Each backup is one file in it.',
-          custom: true,
-          noun: 'folders',
-          key: 'backupFolder',
-          wide: true,
-          cap: 6,
-          opts: B.dirs,
-          get: () => st.settings.backupFolder || '',
-          set: (x) => {
-            st.settings.backupFolder = x
-            V.persist()
-            void load(true)
-          },
-        }
-      : {
-          t: 'input',
-          l: 'Backup folder',
-          d: 'A folder on this computer, for example ~/Zod backup.',
-          key: 'backupFolder',
-          ph: '~/Zod backup',
-        },
-    ...(v?.paired
-      ? [
-          {
-            t: 'button',
-            l: 'Browse folders',
-            d: 'Look through the folders on this computer, open sub-folders, go back up, and choose one.',
-            label: 'Browse',
-            fn: () =>
-              G.browseFor?.('the backup', (path, home) => {
-                st.settings.backupFolder = home && path.startsWith(home) ? `~${path.slice(home.length)}` : path
-                V.persist()
-                toast(`Backups will go to ${st.settings.backupFolder}.`, null, 'success')
-                void load(true)
-                G.chatPanel('settings', 'backup')
-              }),
-          },
-        ]
-      : []),
-    {
-      t: 'button',
-      l: 'Back up now',
-      d: 'Chats, notes, routines and settings, never keys.',
-      label: B.busy === 'run' ? 'Backing up…' : 'Back up',
-      fn: () =>
-        void act('run', '/api/backup/run', (r) =>
-          toast(
-            `Backed up ${r.files} files to ${r.file}${r.skipped ? ` (${r.skipped} left out: they held something key-shaped)` : ''}.`,
-            null,
-            'success',
-          ),
-        ),
-    },
-    {
-      t: 'button',
-      l: 'Restore the newest backup',
-      d: 'Puts the files of the newest backup in the folder back. Files with the same name are replaced; nothing else is removed.',
-      label: B.busy === 'restore' ? 'Restoring…' : 'Restore',
-      fn: () =>
-        confirmAct('backup-restore', () =>
-          act('restore', '/api/backup/restore', (r) => {
-            toast(`Restored ${r.files} files from ${r.file}. Reloading…`, null, 'success')
-            setTimeout(() => location.reload(), 1200)
-          }),
-        ),
-    },
-  )
-  return rows
+  } catch {
+    toast('The backup could not be made. Is the daemon running?', null, 'danger')
+  }
+}
+
+/** Choose a backup file and put everything in it back: files, keys and this app's look. */
+export function restoreBackup() {
+  const pick = document.createElement('input')
+  pick.type = 'file'
+  pick.accept = '.json,application/json'
+  pick.onchange = async () => {
+    const f = pick.files?.[0]
+    if (!f) return
+    try {
+      const doc = JSON.parse(await f.text())
+      if (doc?.app !== 'zod' || typeof doc.files !== 'object')
+        return toast('That is not a Zod backup file.', null, 'warning')
+      let n = 0
+      for (const [path, text] of Object.entries(doc.files)) {
+        if (typeof text !== 'string' || /(^|\/)\.\.(\/|$)/.test(path) || SKIP.test(path)) continue
+        const r = await fetch(api(path), { method: 'PUT', body: text })
+        if (r.ok) n++
+      }
+      for (const [name, value] of Object.entries(doc.secrets || {}))
+        if (SECRETS.includes(name) && typeof value === 'string')
+          await fetch('/api/daemon/hub/secret', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name, value }),
+          })
+      for (const [k, v] of Object.entries(doc.local || {}))
+        if (LOCAL.test(k) && typeof v === 'string') localStorage.setItem(k, v)
+      toast(`Restored ${n} files and ${Object.keys(doc.secrets || {}).length} keys. Reloading…`)
+      setTimeout(() => location.reload(), 1200)
+    } catch {
+      toast('That file could not be read.', null, 'danger')
+    }
+  }
+  pick.click()
 }
