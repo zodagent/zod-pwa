@@ -22,7 +22,9 @@ export const PANEL_CSS = `
 #zsetup .zd{color:var(--mut);font-size:13px}
 #zsetup .zd:empty{display:none}
 #zsetup .zc{display:flex;gap:6px;align-items:center;margin-top:8px}
-#zsetup li .zc{grid-column:2}
+#zsetup li .zc{grid-column:2;flex-wrap:wrap}
+#zsetup li .zc input{min-width:0;flex:1 1 180px}
+#zsetup li.opt b::after{content:'optional';margin-left:8px;font:400 11px var(--w-font);color:var(--mut);border:1px solid var(--soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
 #zsetup [hidden],#zsetup .zskip[hidden]{display:none}
 #zsetup code{flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--soft);background:var(--card);font:400 12px/1.4 var(--w-mono);word-break:break-all;user-select:all}
 #zsetup button,#zsetup input{font:inherit;color:inherit}
@@ -73,8 +75,8 @@ function secretInput(doc, placeholder, label, autocomplete) {
   return i
 }
 
-/** The input a step shows: the login box, or the two boxes that set a password. */
-function fieldRow(win, kind, on, say) {
+/** The input a step shows: the login box, or the one that sets a password. */
+function fieldRow(win, kind, on) {
   const doc = win.document
   if (kind === 'login') {
     const box = secretInput(doc, 'Password or code', 'Daemon password or pairing code', 'current-password')
@@ -84,35 +86,27 @@ function fieldRow(win, kind, on, say) {
     box.onkeydown = (e) => e.key === 'Enter' && send()
     return { row: el(doc, 'div', { className: 'zc' }, box, go), focus: box }
   }
-  const one = secretInput(doc, 'New password', 'New daemon password', 'new-password')
-  const two = secretInput(doc, 'Again', 'Repeat the new password', 'new-password')
+  const one = secretInput(doc, 'New password (12 characters or more)', 'New daemon password', 'new-password')
   const save = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Save' })
-  const send = () => {
-    if (one.value !== two.value) return say('The two do not match.')
-    if (one.value)
-      on.setPassword(one.value, () => {
-        one.value = ''
-        two.value = ''
-      })
-  }
+  const send = () => one.value && on.setPassword(one.value, () => (one.value = ''))
   save.onclick = send
-  two.onkeydown = (e) => e.key === 'Enter' && send()
-  return { row: el(doc, 'div', { className: 'zc' }, one, two, save), focus: one }
+  one.onkeydown = (e) => e.key === 'Enter' && send()
+  return { row: el(doc, 'div', { className: 'zc' }, one, save), focus: null } // optional: it does not take the focus from the step that holds the page
 }
 
-function stepItem(win, s, on, say) {
+function stepItem(win, s, on) {
   const doc = win.document
   const li = el(
     doc,
     'li',
-    { className: s.state },
+    { className: `${s.state}${s.optional ? ' opt' : ''}` },
     el(doc, 'span', { className: 'zk', textContent: SYMBOL[s.state] }),
     el(doc, 'span', {}, el(doc, 'b', { textContent: s.title })),
     el(doc, 'span', { className: 'zd', textContent: s.detail }),
   )
   let focus = null
   if (s.field) {
-    const f = fieldRow(win, s.field, on, say)
+    const f = fieldRow(win, s.field, on)
     li.append(f.row)
     focus = f.focus
   }
@@ -180,7 +174,7 @@ export function buildPanel(win, on) {
     said: () => status.textContent,
     show(v) {
       let focus = null
-      const items = v.steps.map((s) => stepItem(win, s, on, say))
+      const items = v.steps.map((s) => stepItem(win, s, on))
       for (const it of items) focus ||= it.focus
       list.replaceChildren(
         el(doc, 'h2', { textContent: v.headline }),

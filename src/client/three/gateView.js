@@ -2,7 +2,6 @@
 import { ARCH_WORDS, detectEnv, installCommand, OS_WORDS } from './canvas/daemonSetup.js'
 
 export const MIN_API = 3 // the daemon's control API level this page was written for (status.apiLevel); an older daemon works, with less, and the gate says to update it
-const ESCAPE_MS = 45000 // how long the extension step waits before it offers to go on without it (in a browser that could use it)
 
 const SHELL = { windows: 'Open PowerShell', mac: 'Open Terminal', linux: 'Open a terminal' }
 
@@ -64,14 +63,16 @@ const passwordStep = (j, paired) => {
     return {
       id: 'password',
       title: 'Set a password',
-      detail: 'At least 12 characters. It keeps your files and chats yours, here and from other computers.',
+      detail: 'At least 12 characters. It keeps your chats yours from other computers.',
       state: 'now',
+      optional: true,
       field: 'password',
     }
   return {
     id: 'password',
-    title: set ? 'Password set' : 'Set a password',
+    title: set && paired && j.password === true ? 'Password set' : 'Set a password',
     detail: '',
+    optional: true,
     state: set && j.password === true ? 'done' : paired ? 'done' : 'wait',
   }
 }
@@ -94,8 +95,31 @@ const extensionStep = (j, env, o, paired, ext) => {
     title: ext ? 'Extension connected' : 'Add the extension',
     detail: extensionDetail(j, env, o, paired, ext),
     state: ok ? 'done' : paired ? 'now' : 'wait',
+    optional: true,
     ...(can ? { action: { id: 'extension', label: 'Set up the extension' } } : {}),
   }
+}
+
+/** The daemon's agent (the hub it runs): ready, still starting (it may be fetching its runtime once), or missing because the daemon is older than this page. */
+const agentStep = (j, paired) => {
+  const h = j.hub // undefined: a daemon that does not say, taken as ready
+  if (!paired) return { id: 'agent', title: 'Agent', detail: '', state: 'wait' }
+  if (h === 'old')
+    return {
+      id: 'agent',
+      title: 'Update the daemon',
+      detail: 'It is older than this page and cannot run the agent yet.',
+      state: 'now',
+      cmd: 'zod-daemon update',
+    }
+  if (h === 'starting' || h === 'down')
+    return {
+      id: 'agent',
+      title: 'Starting the agent',
+      detail: 'The daemon is starting it (the first time it fetches its runtime). This page opens by itself.',
+      state: 'now',
+    }
+  return { id: 'agent', title: 'Agent ready', detail: '', state: 'done' }
 }
 
 const UNSUPPORTED = {
@@ -106,20 +130,19 @@ const UNSUPPORTED = {
   steps: [],
 }
 
-const phaseOf = (running, paired, passOk, extOk) =>
-  !running ? 'install' : !paired ? 'login' : !passOk ? 'password' : !extOk ? 'extension' : 'ready'
+// only these hold the page: the daemon, logging in, and its agent. The password and the extension are shown, never required.
+const phaseOf = (running, paired, agentOk) => (!running ? 'install' : !paired ? 'login' : !agentOk ? 'agent' : 'ready')
 const HEADLINES = {
   install: 'Set up Zod',
   login: 'Log in',
-  password: 'Set a password',
-  extension: 'Almost there',
+  agent: 'Starting Zod',
   ready: 'Connected.',
 }
 const headlineOf = (phase, o) => (phase === 'install' && o.lost ? 'The daemon is not running.' : HEADLINES[phase])
 
 /**
  * What the splash shows for what the daemon says (the answer of /api/daemon, or null while it is not known) and for this machine.
- * { phase: 'checking' | 'unsupported' | 'install' | 'login' | 'password' | 'extension' | 'ready', headline, note?, canSkipExt, canRemote, steps: [{ id, title, detail, state, cmd?, alt?, action?, field? }] }
+ * { phase: 'checking' | 'unsupported' | 'install' | 'login' | 'agent' | 'ready', headline, note?, canSkipExt, canRemote, steps: [{ id, title, detail, state, cmd?, alt?, action?, field? }] }
  * state: 'done' | 'now' | 'wait'. field: an input the step shows ('login' | 'password'). o: { env, command, noExt, lost, waited (ms on the extension step) }.
  */
 export function gateView(j, o = {}) {
@@ -134,14 +157,15 @@ export function gateView(j, o = {}) {
   const steps = [
     daemonStep(j, env, o, command, machineOf(j), running && Number(j.apiLevel || 0) < MIN_API),
     loginStep(j, running, paired),
+    agentStep(j, paired),
     passwordStep(j, paired),
-    extensionStep(j, env, o, paired && j.password !== false, ext), // the extension waits for the password
+    extensionStep(j, env, o, paired, ext),
   ]
-  const phase = phaseOf(running, paired, j.password !== false, ext || !!o.noExt)
+  const phase = phaseOf(running, paired, !j.hub || j.hub === 'running')
   return {
     phase,
     headline: headlineOf(phase, o),
-    canSkipExt: phase === 'extension' && (!env.chromium || !!j.remote || (o.waited || 0) >= ESCAPE_MS),
+    canSkipExt: false,
     canRemote: phase === 'install' || phase === 'login',
     steps: phase === 'ready' ? [] : steps,
   }

@@ -78,7 +78,7 @@ describe('splash gate: what it shows', () => {
   test('no daemon: the install line for this system is the current step, the rest wait', () => {
     const v = gateView({ running: false }, { env: linux })
     expect(v.phase).toBe('install')
-    expect(ids(v)).toEqual(['daemon:now', 'login:wait', 'password:wait', 'extension:wait'])
+    expect(ids(v)).toEqual(['daemon:now', 'login:wait', 'agent:wait', 'password:wait', 'extension:wait'])
     expect(v.steps[0].cmd).toContain('install.sh | sh')
     expect(v.steps[0].detail).toContain('terminal')
   })
@@ -104,7 +104,7 @@ describe('splash gate: what it shows', () => {
       { env: mac },
     )
     expect(v.phase).toBe('login')
-    expect(ids(v)).toEqual(['daemon:done', 'login:now', 'password:done', 'extension:wait'])
+    expect(ids(v)).toEqual(['daemon:done', 'login:now', 'agent:wait', 'password:done', 'extension:wait'])
     expect(v.steps[0].detail).toContain('v0.9.14 · macOS (ARM64)')
     expect(v.steps[1].field).toBe('login')
     expect(v.steps[1].detail).toContain('password')
@@ -116,41 +116,46 @@ describe('splash gate: what it shows', () => {
     const login = gateView(fresh, { env: linux })
     expect(login.phase).toBe('login')
     expect(login.steps[1].detail).toContain('pairing code')
-    expect(login.steps[2]).toMatchObject({ id: 'password', state: 'wait' })
+    expect(login.steps[3]).toMatchObject({ id: 'password', state: 'wait' })
     const set = gateView({ ...fresh, paired: true }, { env: linux })
-    expect(set.phase).toBe('password')
-    expect(ids(set)).toEqual(['daemon:done', 'login:done', 'password:now', 'extension:wait'])
-    expect(set.steps[2].field).toBe('password')
-    expect(set.steps[2].detail).toContain('12 characters')
+    expect(set.phase).toBe('ready') // the password is offered, never required: the page is in
+    const shown = gateView({ ...fresh, paired: true, hub: 'starting' }, { env: linux })
+    expect(shown.phase).toBe('agent')
+    expect(ids(shown)).toEqual(['daemon:done', 'login:done', 'agent:now', 'password:now', 'extension:now'])
+    expect(shown.steps[3].field).toBe('password')
+    expect(shown.steps[3].optional).toBe(true)
+    expect(shown.steps[3].detail).toContain('12 characters')
   })
 
   test('a daemon too old to say whether it has a password is not asked for one', () => {
     expect(gateView({ ...up, password: undefined, extension: { connected: true } }, { env: linux }).phase).toBe('ready')
   })
 
-  test('logged in with a password set but no extension: the extension step holds the page and has the one button', () => {
-    const v = gateView({ ...up, extension: { connected: false } }, { env: linux })
-    expect(v.phase).toBe('extension')
-    expect(ids(v)).toEqual(['daemon:done', 'login:done', 'password:done', 'extension:now'])
-    expect(v.steps[3].action.id).toBe('extension')
+  test('logged in with no extension: the page is in; while the panel is up the extension is a row with its one button, and it never holds the page', () => {
+    expect(gateView({ ...up, extension: { connected: false } }, { env: linux }).phase).toBe('ready')
+    const v = gateView({ ...up, extension: { connected: false }, hub: 'starting' }, { env: linux })
+    expect(v.phase).toBe('agent')
+    expect(ids(v)).toEqual(['daemon:done', 'login:done', 'agent:now', 'password:done', 'extension:now'])
+    expect(v.steps[4].action.id).toBe('extension')
+    expect(v.steps[4].optional).toBe(true)
     expect(v.canSkipExt).toBe(false)
   })
 
-  test('the way past the extension: at once where it cannot work, after a wait where it can', () => {
-    const none = { ...up, extension: { connected: false } }
-    expect(gateView(none, { env: firefox }).canSkipExt).toBe(true)
-    expect(gateView(none, { env: firefox }).steps[3].action).toBeUndefined()
-    expect(gateView(none, { env: linux, waited: 10000 }).canSkipExt).toBe(false)
-    expect(gateView(none, { env: linux, waited: 60000 }).canSkipExt).toBe(true)
-    expect(gateView(none, { env: linux, noExt: true }).phase).toBe('ready')
+  test('the agent: an older daemon is told to update, one still starting says so, one that does not say is taken as ready', () => {
+    const old = gateView({ ...up, hub: 'old' }, { env: linux })
+    expect(old.phase).toBe('agent')
+    expect(old.steps[2]).toMatchObject({ id: 'agent', state: 'now', cmd: 'zod-daemon update' })
+    expect(gateView({ ...up, hub: 'starting' }, { env: linux }).steps[2].title).toContain('Starting')
+    expect(gateView({ ...up, hub: 'running' }, { env: linux }).phase).toBe('ready')
+    expect(gateView(up, { env: linux }).phase).toBe('ready')
   })
 
-  test('running, logged in, password set and the extension connected lets the page in', () => {
+  test('running, logged in and the agent up lets the page in', () => {
     expect(gateView(up, { env: linux }).phase).toBe('ready')
   })
 
   test('a daemon older than this page works but is told to update', () => {
-    const v = gateView({ ...up, apiLevel: 2, extension: { connected: false } }, { env: linux })
+    const v = gateView({ ...up, apiLevel: 2, hub: 'starting' }, { env: linux })
     expect(v.steps[0].detail).toContain('zod-daemon update')
     expect(MIN_API).toBeGreaterThanOrEqual(3)
   })
@@ -169,21 +174,21 @@ describe('splash gate: a daemon on another computer', () => {
   test('the install and connect screens offer it; the extension screen does not need it', () => {
     expect(gateView({ running: false }, { env: linux }).canRemote).toBe(true)
     expect(gateView({ running: true, paired: false, password: true }, { env: linux }).canRemote).toBe(true)
-    expect(gateView({ ...up, extension: { connected: false } }, { env: linux }).canRemote).toBe(false)
+    expect(gateView({ ...up, extension: { connected: false }, hub: 'starting' }, { env: linux }).canRemote).toBe(false)
   })
 
   test('connected to one: the first step says so, with the address', () => {
-    const v = gateView({ ...remoteUp, extension: { connected: false } }, { env: linux })
+    const v = gateView({ ...remoteUp, extension: { connected: false }, hub: 'starting' }, { env: linux })
     expect(v.steps[0].title).toContain('another computer')
     expect(v.steps[0].detail).toContain('https://home.example.com')
-    expect(v.phase).toBe('extension')
+    expect(v.phase).toBe('agent')
+    expect(gateView({ ...remoteUp, extension: { connected: false } }, { env: linux }).phase).toBe('ready')
   })
 
-  test('the extension belongs on that computer, so the way past it is offered at once', () => {
-    const v = gateView({ ...remoteUp, extension: { connected: false } }, { env: linux })
-    expect(v.canSkipExt).toBe(true)
-    expect(v.steps[3].detail).toContain("daemon's computer")
-    expect(v.steps[3].action.id).toBe('extension')
+  test('the extension belongs on that computer, and says so', () => {
+    const v = gateView({ ...remoteUp, extension: { connected: false }, hub: 'starting' }, { env: linux })
+    expect(v.steps[4].detail).toContain("daemon's computer")
+    expect(v.steps[4].action.id).toBe('extension')
   })
 
   test('when it does not answer: no install line for this computer, a way back to a local daemon', () => {

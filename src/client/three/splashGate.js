@@ -75,7 +75,7 @@ async function post(win, path, body) {
 
 const WAITING = {
   install: 'Waiting for the daemon. This page notices it by itself.',
-  extension: 'Waiting for the extension. This page notices it by itself.',
+  agent: 'Waiting for the daemon to start its agent. This page opens by itself.',
 }
 
 /** Tells the app what changed in what the daemon reports (not the gate's business, the page's: the plug, the chat list). Remembers the last thing it said. */
@@ -242,7 +242,7 @@ export function startSplashGate(win = window) {
     const draw = (v, j) => {
       mounter.mount(open ? 'overlay' : 'splash')
       const { ui } = mounter
-      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}`
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}`
       if (key !== mounter.shown) {
         mounter.shown = key
         ui.show(v)

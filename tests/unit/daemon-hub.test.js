@@ -191,3 +191,43 @@ describe('the window follows the daemon', () => {
     expect(r.json.error).toContain('zod-daemon update')
   })
 })
+
+describe('what the page asks of the daemon itself works with no hub up (the password, the extension, the activity feed)', () => {
+  test("the daemon's own routes go on with this browser's token, field by field; the hub's do not", async () => {
+    const { lobbyHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    const seen = []
+    const fetchImpl = async (u, i = {}) => {
+      const x = new URL(String(u))
+      seen.push({
+        path: x.pathname + x.search,
+        auth: i.headers?.authorization,
+        body: i.body ? JSON.parse(i.body) : null,
+      })
+      return Response.json({ ok: true })
+    }
+    const hub = lobbyHub({ store: paired(), fetchImpl })
+    expect(
+      (
+        await hub.handle(
+          'POST',
+          '/api/daemon/password',
+          '',
+          JSON.stringify({ password: 'a-long-password-1', current: '', evil: 1 }),
+        )
+      ).status,
+    ).toBe(200)
+    expect(seen.at(-1)).toEqual({
+      path: '/api/daemon/password',
+      auth: `Bearer ${TOKEN}`,
+      body: { password: 'a-long-password-1', current: '' },
+    })
+    await hub.handle('GET', '/api/daemon/activity', '?since=3')
+    expect(seen.at(-1).path).toBe('/api/daemon/activity?since=3')
+    await hub.handle('POST', '/api/daemon/extension/install', '', '{}')
+    expect(seen.at(-1).path).toBe('/api/daemon/extension/install')
+    const n = seen.filter((x) => !x.path.endsWith('/hubhost')).length // (a 503 also looks at how the hub stands, to say why)
+    expect((await hub.handle('POST', '/api/daemon/hub/put', '', '{}')).status).toBe(503) // the store is the hub's: not for a page with no hub
+    expect((await hub.handle('POST', '/api/daemon/shell', '', '{}')).status).toBe(503) // not on the list
+    expect(seen.filter((x) => !x.path.endsWith('/hubhost')).length).toBe(n)
+  })
+})
