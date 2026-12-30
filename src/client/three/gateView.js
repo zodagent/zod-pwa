@@ -197,21 +197,31 @@ const CHECKING = [
   ['decision', 'Decision model'],
 ].map(([id, title]) => ({ id, title, detail: 'Checking…', state: 'wait' }))
 
+// the app's looks, as the Settings picker shows them: a tile each with the page's colour, the text's and the accents
 const THEMES = [
-  ['dark', 'Dark'],
-  ['light', 'Light'],
-  ['auto', 'Like the system'],
+  ['dark', 'Dark', ['#1d1c1b', '#efede7', ['#e8b84a', '#8c8a84', '#c9a227']]],
+  ['light', 'Light', ['#f6f5f1', '#2b2a28', ['#c9a227', '#8c8a84', '#e8b84a']]],
+  ['auto', 'Like the system', ['#2a2927', '#efede7', ['#e8b84a', '#f6f5f1', '#8c8a84']]],
 ]
-/** The look, chosen on the spot: never in the way of opening (done always); the words are what can be pressed. */
+/** The look, chosen on the spot: never in the way of opening (done always). Palette tiles for the looks, a line to type a colour, and the wallpaper (another one, or browse). */
 function lookSteps(paired, look) {
   if (!look) return []
+  const custom = look.colour === 'custom'
   return [
     {
       id: 'theme',
       title: 'Theme',
-      detail: THEMES.find(([id]) => id === look.theme)?.[1] || '',
+      detail: custom ? 'Your colour' : THEMES.find(([id]) => id === look.theme)?.[1] || '',
       state: paired ? 'done' : 'wait',
-      choices: THEMES.map(([id, label]) => ({ id, label, on: id === look.theme })),
+      choices: THEMES.map(([id, label, [bg, fg, dots]]) => ({
+        id,
+        label,
+        bg,
+        fg,
+        dots,
+        on: !custom && id === look.theme,
+      })),
+      colour: true,
     },
     {
       id: 'wallpaper',

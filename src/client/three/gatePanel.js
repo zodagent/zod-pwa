@@ -58,6 +58,8 @@ export const PANEL_CSS = `
 #zsetup .zcol input,#zsetup .zcol button{flex:0 0 auto}
 #zsetup .zcol button[type=submit]{align-self:flex-start}
 #zsetup .zthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#zsetup .zthumbb{padding:0;border:0;background:none;line-height:0;border-radius:8px;overflow:hidden;aspect-ratio:16/10}#zsetup .zthumbb:hover{outline:2px solid var(--za,var(--ac))}#zsetup .zthumb{width:100%;height:100%;object-fit:cover;display:block}
+#zsetup .zsw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#zsetup .zswb{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:96px;padding:8px 10px;border:1px solid var(--rowline);border-radius:10px;font-size:12.5px}#zsetup .zswb.on{border-color:var(--za,var(--ac))}#zsetup .zswb span{color:inherit}#zsetup .zswb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+#zsetup .zgo{display:block;margin:14px 0 0;padding:0;font-size:15px;font-weight:500}
 #zsetup .zlist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
 #zsetup .zlist button{color:var(--label);font-size:13px;text-align:left}
 #zsetup .zfoot{margin:14px 0 0;font-size:11.5px;color:var(--hint)}
@@ -166,6 +168,38 @@ function reveal(win, rows, forever = false) {
   return forever ? 0 : rows.length * EACH + CHECK
 }
 
+const dot = (doc, color) => {
+  const d = el(doc, 'i', {})
+  d.style.background = color
+  return d
+}
+
+/** A line to type a colour on ("teal", "#7a5cff"): the theme is made from it. */
+function colourLine(win, on) {
+  const doc = win.document
+  const one = el(doc, 'input', {
+    placeholder: 'A colour of your own, a name or #7a5cff, then Enter',
+    autocomplete: 'off',
+    spellcheck: false,
+  })
+  one.setAttribute('aria-label', 'A colour for the theme')
+  const form = el(doc, 'form', { className: 'zc', noValidate: true }, one)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    if (one.value.trim()) on.colour(one.value.trim(), () => (one.value = ''))
+  }
+  const wall = el(doc, 'button', { type: 'button', textContent: 'From the wallpaper', onclick: () => on.fromWall() })
+  const tries = el(
+    doc,
+    'div',
+    { className: 'zc' },
+    ...['teal', 'orange', 'violet', 'rose', 'mint', 'amber', 'slate'].map((w) =>
+      el(doc, 'button', { type: 'button', textContent: w, onclick: () => on.colour(w, () => {}) }),
+    ),
+  )
+  return el(doc, 'div', { className: 'zblock' }, form, el(doc, 'div', { className: 'zc' }, wall), tries)
+}
+
 /** The look's rows: the words of a choice, and the wallpaper's browser. */
 function addChoices(win, li, s, on) {
   const doc = win.document
@@ -177,14 +211,18 @@ function addChoices(win, li, s, on) {
     li.append(w.box)
   }
   if (s.choices) {
-    const row = el(doc, 'div', { className: 'zc' })
+    const row = el(doc, 'div', { className: 'zsw' })
     for (const c of s.choices) {
-      const b = el(doc, 'button', { type: 'button', textContent: c.on ? `${c.label} ✓` : c.label })
+      const b = el(doc, 'button', { type: 'button', title: c.label, className: c.on ? 'zswb on' : 'zswb' })
+      b.style.background = c.bg
+      b.style.color = c.fg
+      b.append(el(doc, 'span', { textContent: c.label }), el(doc, 'span', {}, ...c.dots.map((d) => dot(doc, d))))
       b.onclick = () => on.theme(c.id)
       row.append(b)
     }
     li.append(row)
   }
+  if (s.colour) li.append(colourLine(win, on))
 }
 
 function stepItem(win, s, on) {
@@ -275,8 +313,14 @@ export function buildPanel(win, on) {
     hidden: true,
     onclick: on.skipExt,
   })
+  const go = el(doc, 'button', {
+    type: 'button',
+    className: 'zgo',
+    hidden: true,
+    textContent: 'Click here to continue to the app ↵',
+  })
   const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
-  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, foot)
+  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, go, foot)
   panel.setAttribute('aria-label', 'Set up Zod')
   return {
     panel,
@@ -289,6 +333,11 @@ export function buildPanel(win, on) {
       mirror.was = el?.textContent || ''
     },
     said: () => status.textContent,
+    /** Every check is shown: the way into the app, a button (and Enter). */
+    offerGo(fn) {
+      go.hidden = false
+      go.onclick = fn
+    },
     /** `animate`: the rows come one by one, each a spinner for a moment, then what it found. Returns how long that takes (ms). */
     show(v, animate = false) {
       let focus = null

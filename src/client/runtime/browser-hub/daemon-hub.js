@@ -207,7 +207,7 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
     hubState: async () => 'running',
     modelsInfo: async () => {
       const j = /** @type {any} */ (await handle('GET', '/api/unified')).json
-      return j?.model ? { chat: j.model, decision: j.decision } : null
+      return j?.model ? { chat: j.model, decision: j.decision, look: j.look } : null
     },
   })
 

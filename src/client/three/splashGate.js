@@ -11,7 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
-import { hasColours, lookNow, setTheme, setWall, showTheme, shuffleWall, wallPage } from './gateLook.js'
+import { colourTheme, hasColours, lookNow, randomWall, showLook, showWall, wallAccent, wallPage } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -95,20 +95,37 @@ function createReporter(say) {
 }
 
 /** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
-function createActions(win, ui, look, setSkip) {
-  return {
+function createActions(win, ui, look, setSkip, lastJ) {
+  const actions = {
     wallPage: (offset, limit) => wallPage(win, offset, limit),
-    pickWall(url) {
-      setWall(win, url)
-      void look()
-    },
-    theme(id) {
-      setTheme(win, id)
+    async pickWall(url) {
+      showWall(win, url)
+      await post(win, '/api/settings/patch', { patch: { wallUrl: url, wallOn: true } })
       void look()
     },
     async wallpaper(btn) {
       if (btn) btn.textContent = 'Choosing…'
-      await shuffleWall(win)
+      const url = await randomWall(win)
+      if (url) await actions.pickWall(url)
+      else void look()
+    },
+    /** One of the app's looks (dark, light, the system's). */
+    async theme(id) {
+      await post(win, '/api/settings/patch', { patch: { appearance: id, colorTheme: 'default' } })
+      void look()
+    },
+    /** The theme from the wallpaper's own colours. */
+    async fromWall() {
+      const c = await wallAccent(win)
+      if (c) await actions.colour(c, () => {})
+      else ui()?.say("This picture's colours cannot be read: pick one by name instead.")
+    },
+    /** A colour of one's own ("teal", "#7a5cff"): the theme is made from it, in the mode in use. */
+    async colour(text, clear) {
+      const t = colourTheme(win, text, lookNow(lastJ()).theme === 'light' ? 'light' : 'dark')
+      if (!t) return ui()?.say('That is not a colour: try a name such as teal, or a code such as #7a5cff.')
+      await post(win, '/api/settings/patch', { patch: { appearance: t.mode, colorTheme: 'custom' } })
+      clear()
       void look()
     },
     skipExt() {
@@ -191,6 +208,7 @@ function createActions(win, ui, look, setSkip) {
       void look()
     },
   }
+  return actions
 }
 
 /** Where the panel is: in the splash (first load) or over the app (the daemon was lost later, the app underneath made inert). */
@@ -272,7 +290,17 @@ export function startSplashGate(win = window) {
   try {
     const splash = win.document.getElementById('zboot')
     if (!splash || !shouldGate(win)) return null
-    if (lookNow(win).theme !== 'auto' || !hasColours(win)) showTheme(win, lookNow(win).theme) // the theme in use: the splash wears the app's colours for it from the first moment
+    let lastJ = null // the daemon's last answer
+    let wornLook = '' // the colours the splash wears now
+    if (!hasColours(win)) showLook(win, lookNow(null)) // never run here: the app's own default (dark)
+    /** The splash wears the colours of the look the daemon says is in use (the app's own colours for it). */
+    const wear = (j) => {
+      const l = lookNow(j)
+      const k = `${l.theme}|${l.colour}`
+      if (!j?.models?.look || k === wornLook) return
+      wornLook = k
+      showLook(win, l)
+    }
     win.__zgate = 1 // the frame loop keeps the splash up while this is set
     const env = detectEnv()
     let noExt = false
@@ -319,6 +347,7 @@ export function startSplashGate(win = window) {
           if (id === 'extension') win.localStorage.setItem(NOEXT_KEY, '1')
         } catch {}
       },
+      () => lastJ,
     )
 
     const letIn = () => {
@@ -339,7 +368,7 @@ export function startSplashGate(win = window) {
     const draw = (v, j, animate = false) => {
       mounter.mount('splash')
       const { ui } = mounter
-      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(win))}`
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(j))}`
       if (key !== mounter.shown) {
         mounter.shown = key
         const first = animate && !showed && v.phase !== 'checking'
@@ -364,7 +393,7 @@ export function startSplashGate(win = window) {
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(win) }), j, !open)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j) }), j, !open)
       }
     }
     /** All in place on the first look: show each check once, one by one, then wait for a key (or a click) before the app opens. True while it waits. */
@@ -379,12 +408,18 @@ export function startSplashGate(win = window) {
       }
       if (go) return false
       if (!waitKey) {
-        waitKey = () => {
+        const enter = () => {
           go = true
           void look()
         }
-        for (const t of ['keydown', 'pointerdown']) win.addEventListener(t, waitKey, { once: true })
-        mounter.ui?.say('Press any key to continue to the app')
+        // a click on the button, or Enter when nothing that takes the keys has the focus: never a click on anything else (those are for the setup)
+        waitKey = (e) => {
+          const t = e.target
+          if (e.key === 'Enter' && !(t && /^(INPUT|TEXTAREA|BUTTON|SELECT)$/.test(t.tagName))) enter()
+        }
+        win.addEventListener('keydown', waitKey)
+        mounter.ui?.say('Everything is in place.')
+        mounter.ui?.offerGo(enter)
       }
       clearTimeout(timer)
       timer = Number(setTimeout(look, 3000)) // (still watching the daemon while it waits)
@@ -394,8 +429,10 @@ export function startSplashGate(win = window) {
       if (stopped) return
       const j = await askDaemon(win)
       if (stopped) return
+      lastJ = j
+      wear(j)
       const waited = extSince ? Date.now() - extSince : 0
-      const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(win) })
+      const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j) })
       if (v.phase === 'ready') {
         bad = 0
         lastGood = j
@@ -434,7 +471,7 @@ export function startSplashGate(win = window) {
     return () => {
       if (stopped) return
       stopped = true
-      if (waitKey) for (const t of ['keydown', 'pointerdown']) win.removeEventListener(t, waitKey)
+      if (waitKey) win.removeEventListener('keydown', waitKey)
       clearTimeout(timer)
       stopStream()
       win.removeEventListener('storage', onStorage)

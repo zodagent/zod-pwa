@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.8] — 2026-12-30
+
+- Clicking things on the splash no longer takes you into the app: with every check shown it says "Click here to continue to the app" (a button, or Enter when nothing else has the focus).
+- The theme is set the way Settings does: a tile for Dark, Light and Like the system (page colour, text colour, three accents) a line to type a colour of your own (a name or a code), quick colour words, and "From the wallpaper" (its strongest colour), from which a theme is made. The splash wears the app's colours for the theme in use and changes as you choose; the theme, colour theme and wallpaper are written to the daemon's settings (the app opens with them). A wallpaper picked or browsed shows on the splash at once; the splash still picks a random one each time it loads. Touches hub file `browser-hub/index.js` (the `look` settings and `/api/unified` `look`).
+
 ## [4.1.7] — 2026-12-30
 
 - The first splash (before the page's code arrives) and the setup screen are the same page now: the same rows (with Theme and Wallpaper), the same layout and the app's own colours for the theme in use (not a plain white). Wallpaper can be browsed on the splash (thumbnails, "More") besides "Another one". Log out moved to the window's bottom right corner as an icon (a door) like the plug and bell at the top.

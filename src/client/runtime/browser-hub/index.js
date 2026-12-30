@@ -30,6 +30,13 @@ const NOT_HERE = {
 }
 const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
 const MODEL_SETTINGS = new Set(['llmBaseUrl', 'llmModel', 'decisionModel', 'decisionBaseUrl'])
+// the look the setup screen sets: the appearance, the colour theme, the wallpaper (the window reads them as it always did)
+const LOOK_OK = {
+  appearance: (v) => ['dark', 'light', 'auto'].includes(v),
+  colorTheme: (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v),
+  wallUrl: (v) => typeof v === 'string' && /^(https?:\/\/|\/)[^\s"')]{1,1500}$/.test(v),
+  wallOn: (v) => typeof v === 'boolean',
+}
 // what a page may ask of the daemon besides pairing: calls with no body, and calls whose body is picked field by field (nothing else is passed on)
 const DAEMON_PLAIN = new Set(['pause', 'resume', 'restart', 'quit', 'extension/install', 'sessions/clear'])
 const DAEMON_WITH_BODY = {
@@ -332,7 +339,9 @@ export function createBrowserHub({
     if (path === '/api/settings/patch' && method === 'POST') {
       // the setup screen sets the provider and the models: only these keys, merged into the settings (never a key or a permission)
       const patch = Object.fromEntries(
-        Object.entries(body.patch || {}).filter(([k, v]) => MODEL_SETTINGS.has(k) && typeof v === 'string'),
+        Object.entries(body.patch || {}).filter(
+          ([k, v]) => (MODEL_SETTINGS.has(k) && typeof v === 'string') || LOOK_OK[k]?.(v),
+        ),
       )
       await setSettings(patch)
       return json({ ok: true, set: Object.keys(patch) })
@@ -365,6 +374,11 @@ export function createBrowserHub({
           },
           model: linked(),
           listener: listener?.status?.() || { active: false },
+          look: {
+            appearance: settingsCache.appearance || 'dark',
+            colorTheme: settingsCache.colorTheme || 'default',
+            wallUrl: settingsCache.wallUrl || '',
+          },
           decision: (() => {
             const d = decisionOf(settingsCache, (k) => secretStore.get(k))
             return {

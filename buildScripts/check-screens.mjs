@@ -177,7 +177,7 @@ while (!mode) {
   )
   const j = s ? JSON.parse(s) : {}
   // all in place, the splash waits for a key before it opens the app: press one, as a person does
-  if (await evalJs(`/Press any key/.test(document.getElementById('zst')?.textContent || '')`))
+  if (await evalJs(`!!document.querySelector('#zsetup .zgo:not([hidden])')`))
     await press('Enter', { code: 'Enter', windowsVirtualKeyCode: 13 })
   if (j.app) mode = 'app'
   else if (j.install) mode = 'install'
