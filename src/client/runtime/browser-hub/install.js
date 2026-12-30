@@ -80,6 +80,15 @@ async function daemonHub(win, real, stop) {
   return connectDaemonHub({ store, fetchImpl: real, signal: stop.signal })
 }
 
+/** After pairing in this page's life: when the daemon's hub is up, reload so the page uses it (its files and keys are the daemon's, not this page's). */
+async function switchToDaemonHub(win, real, stop) {
+  await new Promise((r) => setTimeout(r, 600)) // the worker hands the new token to the page's storage a moment after pairing
+  const probe = new AbortController()
+  const hub = await daemonHub(win, real, probe)
+  probe.abort()
+  if (hub && !stop.signal.aborted) win.location.reload()
+}
+
 /** The hub in a worker, or null (a page that is asked not to use one, or where it cannot start). */
 async function workerHub(win, v, versionUrl) {
   const off = /[?&]hub=page\b/.test(win.location.search) || win.localStorage.getItem('zod:worker') === 'off'
@@ -184,6 +193,7 @@ async function installBrowserHub(win = window) {
     )
     if (url.origin === win.location.origin && HUB_PATH.test(url.pathname)) {
       const method = init.method || (typeof input === 'object' && input.method) || 'GET'
+      const pairing = !viaDaemon && method === 'POST' && url.pathname === '/api/daemon/pair'
       let body = init.body
       if (body === undefined && typeof input === 'object' && input.text) body = await input.clone().text()
       const r = await hub.handle(
@@ -192,6 +202,7 @@ async function installBrowserHub(win = window) {
         url.search,
         typeof body === 'string' ? body : body ? String(body) : '',
       )
+      if (pairing && r.status === 200) void switchToDaemonHub(win, real, stop) // paired just now: if the daemon runs the hub, the page takes it
       if (r.dataUrl) {
         const [head, b64] = r.dataUrl.split(',')
         const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))

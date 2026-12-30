@@ -118,12 +118,16 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     return { ok: true, port: target.port, url: target.url }
   }
 
-  async function api(method, path, body, withStatus = false) {
+  async function api(method, path, body, withStatus = false, extra = {}) {
     if (!conn) throw new Error('not paired with the daemon')
     const send = () =>
       fetchImpl(`${baseOf(conn)}${path}`, {
         method,
-        headers: { authorization: `Bearer ${conn.token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+        headers: {
+          authorization: `Bearer ${conn.token}`,
+          ...(body ? { 'content-type': 'application/json' } : {}),
+          ...extra,
+        },
         body: body ? JSON.stringify(body) : undefined,
       })
     const gone = () =>
@@ -159,8 +163,8 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
     return r.json()
   }
 
-  async function mcp(method, params) {
-    const msg = await api('POST', '/mcp', { jsonrpc: '2.0', id: Date.now(), method, params })
+  async function mcp(method, params, extra = {}) {
+    const msg = await api('POST', '/mcp', { jsonrpc: '2.0', id: Date.now(), method, params }, false, extra)
     if (msg?.error) throw new Error(msg.error.message || 'the daemon refused')
     return msg?.result
   }
@@ -213,8 +217,8 @@ export function createDaemonLink({ store, fetchImpl = (url, init = undefined) =>
       }
     },
     /** One tool call: { ok, text, image? }. A tool that fails comes back as ok: false with its words; a daemon that is gone throws. */
-    async call(name, args = {}) {
-      const r = await mcp('tools/call', { name, arguments: args })
+    async call(name, args = {}, onBehalfOf = '') {
+      const r = await mcp('tools/call', { name, arguments: args }, onBehalfOf ? { 'x-zod-on-behalf': onBehalfOf } : {})
       const content = r?.content || []
       const text = content
         .filter((c) => c.type === 'text')

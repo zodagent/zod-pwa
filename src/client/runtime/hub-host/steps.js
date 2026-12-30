@@ -68,6 +68,17 @@ export function createSteps({ hub, windowOpen = () => false, waitMs = WAIT_MS, n
       return
     }
     r.refused.push(clip(e.text || '', 200))
+    // the owner is told, in the app's notifications and (through the daemon) on the desktop, so a refusal is not silent
+    void hub.notes
+      .add({
+        id: `refused-${e.id}`,
+        kind: 'approval',
+        tone: 'warn',
+        title: `${r.client || 'A client'} was refused`,
+        body: `${clip(e.text || '', 200)} (open Zod to allow such things)`,
+        runId: r.id,
+      })
+      .catch(() => {})
     queueMicrotask(() => hub.runner.answer(e.id, false)) // the hub registers the ask just after it announces it
   }
 

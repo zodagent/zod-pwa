@@ -263,3 +263,29 @@ describe('approvals for a third party (the owner decides, never the caller)', ()
     expect(r.state).toBe('done')
   })
 })
+
+describe('what the owner can see of a third party', () => {
+  test('the chat file says whose run it is and ends with one paragraph of what was done', async () => {
+    const w = make({ decide: steps([{ tool: 'fs_read', args: { path: '/a' } }]) })
+    const { end } = await play(w, w.mcp(), 'read /a', (a) => ({ text: a.kind === 'reply' ? 'It says x.' : '' }))
+    const chat = (await w.host.call({ caller: w.owner, method: 'GET', path: `/api/files/chats/${end.run}.md` })).text
+    expect(chat).toContain('test-client: read /a')
+    expect(chat).toMatch(
+      /Done for test-client \(session mcp-aaa\): 1 tool call \(fs_read\), \d+ decision-model requests?; its own model was asked 1 time \(1 reply\)/,
+    )
+  })
+
+  test('a call refused for want of a window is left as a notification for the owner, and the desktop is told', async () => {
+    const told = []
+    const w = make({
+      decide: steps([{ tool: 'shell_run', args: { command: 'rm -rf /tmp/x' } }]),
+      window: false,
+      notify: (t, b) => told.push([t, b]),
+    })
+    await play(w, w.mcp(), 'delete it', (a) => ({ text: a.kind === 'reply' ? 'refused' : '' }))
+    const dir = join(w.dir, 'files', 'workspace', 'notifications')
+    const list = readdirSync(dir).map((n) => readFileSync(join(dir, n), 'utf8'))
+    expect(JSON.stringify(list)).toContain('test-client was refused')
+    expect(told.some(([t]) => t === 'Zod needs your OK')).toBe(true)
+  })
+})

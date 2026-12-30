@@ -20,6 +20,7 @@ const host = createHubHost({
   secretsFile: join(dir, 'secrets.json'),
   daemon: { url: env.ZOD_DAEMON_URL || '', token: env.ZOD_DAEMON_TOKEN || '' },
   version: env.ZOD_HUB_VERSION || '0.0.0',
+  notify: (title, body) => process.stdout.write(`ZOD_HUB_NOTIFY ${JSON.stringify({ title, body })}\n`), // the daemon shows it on the desktop
 })
 await host.ready()
 const server = serveHub({ host, token })

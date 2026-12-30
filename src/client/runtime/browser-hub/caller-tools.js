@@ -16,3 +16,19 @@ export function ownedOf(writer) {
     },
   }))
 }
+
+const clipText = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s))
+
+export const callerTitle = (caller, prompt) =>
+  `${clipText(caller.client || 'MCP client', 24)}: ${clipText(String(prompt).replace(/\s+/g, ' '), 60)}`
+
+/** One paragraph for the chat file: who asked, what the decision models did and what the client's model was asked. */
+export function callerNote(caller, st) {
+  const w = st.writer?.stats || { asks: 0, byKind: {} }
+  const kinds = Object.entries(w.byKind)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(', ')
+  const steps = st.toolRuns.filter((t) => t.name !== 'decision')
+  const decisions = st.times.filter((t) => t.kind === 'decision').length
+  return `Done for ${caller.client || 'an MCP client'} (session ${caller.session}): ${steps.length} tool call${steps.length === 1 ? '' : 's'}${steps.length ? ` (${[...new Set(steps.map((t) => t.name))].join(', ')})` : ''}, ${decisions} decision-model request${decisions === 1 ? '' : 's'}; its own model was asked ${w.asks} time${w.asks === 1 ? '' : 's'}${kinds ? ` (${kinds})` : ''}.`
+}

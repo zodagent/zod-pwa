@@ -8,7 +8,7 @@ import { isRoutineTool, openAiTools, ROUTINE_TOOLS } from './agent-tools.js'
 import { createAgents } from './agents.js'
 import { parseArgs } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
-import { callerTools, ownedOf } from './caller-tools.js'
+import { callerNote, callerTitle, callerTools, ownedOf } from './caller-tools.js'
 import { createWords, SUMMARISE } from './chat-words.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider } from './decide.js'
@@ -219,7 +219,7 @@ export function createChatRunner({
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
       const scoped = scopeCall(call.name, args, ctx.settings.workFolder)
       if (scoped.error) return end(false, scoped.error)
-      const r = await agent.link.call(call.name, scoped.args)
+      const r = await agent.link.call(call.name, scoped.args, ctx.caller?.session) // a third party's step is on that client's own record in the daemon
       return end(
         r.ok,
         emptyHelp(call.name, r) || withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
@@ -267,6 +267,7 @@ export function createChatRunner({
   async function execute(runId, prompt, extra, ctl) {
     const began = Date.now()
     const run = await load(runId, prompt)
+    if (extra?.caller) run.title = callerTitle(extra.caller, prompt) // the chat file of a third party's run says whose it is
     if (extra?.folder && !extra.sub) Object.assign(run, folderMeta(extra.folder)) // the chat file records its folder: it stays there in any window
     const settings = {
       ...getSettings(),
@@ -319,6 +320,15 @@ export function createChatRunner({
     )
     await respond(st, run, st.provider, messages, tools, decider)
     totalRow(st, began)
+    if (caller)
+      run.messages.push({
+        mid: rid('a'),
+        role: 'assistant',
+        text: callerNote(caller, st),
+        time: clock(),
+        senderId: 'assistant',
+        senderName: 'Zod',
+      }) // what Zod did for the client, in one paragraph: in the chat file, not in the reply the client gets
     const done = extra?.sub || extra?.caller ? null : finishedNote(run, prompt, runId)
     if (done) await notes?.add(done).catch(() => {})
     return finish(runId, run)

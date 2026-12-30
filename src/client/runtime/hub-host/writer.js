@@ -147,7 +147,14 @@ export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 1
         {
           instruction: INSTRUCTION[kind] || INSTRUCTION.reply,
           ...compactAsk(messages),
-          ...(offered.length ? { tools: offered.map((t) => t.function.name) } : {}), // names only: the caller has their definitions (the daemon's own tool list, and the tools it gave)
+          ...(offered.length
+            ? {
+                tools:
+                  offered.length > 12
+                    ? [...own.keys(), '(any tool of the daemon)']
+                    : offered.map((t) => t.function.name),
+              }
+            : {}), // names only: the caller has their definitions (the daemon's own tool list, and the tools it gave)
           ...(toolChoice ? { must: toolChoice.function?.name } : {}),
         },
         st.signal,

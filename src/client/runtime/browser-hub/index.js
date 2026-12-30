@@ -460,5 +460,5 @@ export function createBrowserHub({
     return json({ ok: false, error: 'not found' }, 404)
   }
 
-  return { handle, emit, runner, sockets, files, refresh, updater, logs, link, routines }
+  return { handle, emit, runner, sockets, files, refresh, updater, logs, link, routines, notes }
 }
