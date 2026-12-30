@@ -138,10 +138,9 @@ async function installBrowserHub(win = window) {
   const viaDaemon = await daemonHub(win, real, stop, page)
   const hub = viaDaemon || lobbyHub({ store: storeOf(win), fetchImpl: real, page })
   if (!viaDaemon) waitForDaemonHub(win, real, stop)
-  // a tab nobody is looking at, with no chat answering, updates itself quietly
+  // the page only looks whether a newer build is out: it is installed when the person presses the update row, never by itself
   const look = async () => {
     await hub.updater.check()
-    if (hub.updater.status().state === 'available' && win.document.hidden) void hub.updater.apply()
   }
   const timer = win.setInterval(look, 10 * 60 * 1000)
   stop.signal.addEventListener('abort', () => win.clearInterval(timer))

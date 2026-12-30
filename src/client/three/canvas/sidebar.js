@@ -39,21 +39,24 @@ export function drawSide() {
     if (y < 20 || y > SB + 20) return
     if (r.k === 'nav') {
       if (r.n === 'Search' && st.searching) {
-        rect(20, y - 14, RWd - 24, 28, '#262625', { r: 8, stroke: st.kb === 'search' ? '#6a6965' : '#3b3b39' })
-        icon('search', 38, y, 16, '#a9a7a1', 1.4)
-        if (st.search)
-          editText(st.search, 56, y, { size: 14.5, color: '#efede7', active: st.kb === 'search', maxW: RWd - 92 })
+        // the same row as the others (icon at 26, words at 44), with only a thin line under it: grey, accent while typing; the x clears and closes
+        const focus = st.kb === 'search'
+        icon('search', 26, y, 18, focus ? DS.accent : '#a9a7a1', 1.4)
+        if (st.search) editText(st.search, 44, y, { size: 14.5, color: '#efede7', active: focus, maxW: RWd - 96 })
         else {
-          text('Search chats', 56 + caretSlot(st.kb === 'search'), y, { size: 14.5, color: '#807e78' })
-          if (st.kb === 'search') shapeshifter(56, y, 20, '', 14.5)
+          text('Search chats', 44 + caretSlot(focus), y, { size: 14.5, color: '#807e78' })
+          if (focus) shapeshifter(44, y, 20, '', 14.5)
         }
-        hit(20, y - 14, 312 + Rr, 28, 'sbox', () => {}, { kb: 'search', cur: 'text' })
-        icon('x', 388 + Rr, y, 14, H_('sx') ? '#f1efe9' : '#a9a7a1', 1.5)
-        hit(370 + Rr, y - 12, 28, 24, 'sx', () => {
-          st.searching = false
-          st.search = ''
-          dirty()
-        })
+        rect(20, y + 14, RWd - 24, 1, focus ? DS.accent : '#3b3b39')
+        hit(8, y - 15, RWd - 40, 31, 'sbox', () => {}, { kb: 'search', cur: 'text' })
+        if (st.search || focus) {
+          icon('x', 388 + Rr, y, 14, H_('sx') ? '#f1efe9' : '#8c8a84', 1.5)
+          hit(370 + Rr, y - 12, 28, 24, 'sx', () => {
+            st.searching = false
+            st.search = ''
+            dirty()
+          })
+        }
         return
       }
       const on = st.view === r.n

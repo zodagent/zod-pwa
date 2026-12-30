@@ -69,11 +69,13 @@ describe('splash gate: when the page waits', () => {
   })
 })
 
+const by = (v, id) => v.steps.find((x) => x.id === id)
+
 describe('splash gate: what it shows', () => {
   test('nothing known yet: a quiet checking state, no steps', () => {
     const v = gateView(null)
     expect(v.phase).toBe('checking')
-    expect(v.steps.map((x) => x.id)).toEqual(['daemon', 'login', 'agent', 'password', 'extension', 'chat', 'decision'])
+    expect(v.steps.map((x) => x.id)).toEqual(['daemon', 'login', 'password', 'extension'])
     expect(v.steps.every((x) => x.state === 'wait')).toBe(true)
   })
 
@@ -126,21 +128,13 @@ describe('splash gate: what it shows', () => {
     const login = gateView(fresh, { env: linux })
     expect(login.phase).toBe('login')
     expect(login.steps[1].detail).toContain('pairing code')
-    expect(login.steps[3]).toMatchObject({ id: 'password', state: 'wait' })
+    expect(by(login, 'password')).toMatchObject({ id: 'password', state: 'wait' })
     const set = gateView({ ...fresh, paired: true }, { env: linux })
     expect(set.phase).toBe('setup') // the password is asked for here (or put off with Later): the page opens when every check is ticked or put off
-    expect(ids(set)).toEqual([
-      'daemon:done',
-      'login:done',
-      'agent:done',
-      'password:now',
-      'extension:now',
-      'chat:done',
-      'decision:done',
-    ])
-    expect(set.steps[3]).toMatchObject({ field: 'password' })
-    expect(set.steps[3].skip).toBeUndefined()
-    expect(set.steps[3].detail).toContain('12 characters')
+    expect(ids(set)).toEqual(['daemon:done', 'login:done', 'password:now', 'extension:now'])
+    expect(by(set, 'password')).toMatchObject({ field: 'password' })
+    expect(by(set, 'password').skip).toBeUndefined()
+    expect(by(set, 'password').detail).toContain('12 characters')
     const later = gateView(
       { ...fresh, paired: true, extension: { connected: true } },
       { env: linux, skipped: { password: true } },
@@ -157,22 +151,14 @@ describe('splash gate: what it shows', () => {
     const none = { ...up, extension: { connected: false } }
     const v = gateView(none, { env: linux })
     expect(v.phase).toBe('setup')
-    expect(ids(v)).toEqual([
-      'daemon:done',
-      'login:done',
-      'agent:done',
-      'password:done',
-      'extension:now',
-      'chat:done',
-      'decision:done',
-    ])
-    expect(v.steps[4].action.id).toBe('extension')
-    expect(v.steps[4].skip).toBeUndefined() // nothing can be put off where the browser can run the extension
+    expect(ids(v)).toEqual(['daemon:done', 'login:done', 'password:done', 'extension:now'])
+    expect(by(v, 'extension').action.id).toBe('extension')
+    expect(by(v, 'extension').skip).toBeUndefined() // nothing can be put off where the browser can run the extension
     expect(gateView(none, { env: linux, skipped: { extension: true } }).phase).toBe('setup')
     expect(gateView(none, { env: linux, noExt: true }).phase).toBe('setup')
     // the one way out: a browser that cannot run it (not Chrome, Edge or Brave)
     const firefox = { ...linux, chromium: false, browser: 'firefox' }
-    expect(gateView(none, { env: firefox }).steps[4].skip).toBe('extension')
+    expect(by(gateView(none, { env: firefox }), 'extension').skip).toBe('extension')
     expect(gateView(none, { env: firefox, skipped: { extension: true } }).phase).toBe('ready')
   })
 
@@ -196,27 +182,27 @@ describe('splash gate: what it shows', () => {
     }
     const v = gateView(none, { env: linux })
     expect(v.phase).toBe('setup')
-    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', provider: true })
-    expect(v.steps[5].skip).toBeUndefined()
-    expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
+    expect(by(v, 'chat')).toMatchObject({ id: 'chat', state: 'now', provider: true })
+    expect(by(v, 'chat').skip).toBeUndefined()
+    expect(by(v, 'decision')).toMatchObject({ id: 'decision', state: 'wait' })
     // the decision model is the base of Zod: not set up yet it is asked for (the search opens), Later skips it, off in Settings is not asked
     const chatOnly = { ...up, models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '' } } }
     const ask = gateView(chatOnly, { env: linux })
     expect(ask.phase).toBe('setup')
-    expect(ask.steps[6]).toMatchObject({
+    expect(by(ask, 'decision')).toMatchObject({
       title: 'Choose a decision model',
       state: 'now',
       pick: 'decision',
       openPick: true,
     })
-    expect(ask.steps[6].skip).toBeUndefined()
+    expect(by(ask, 'decision').skip).toBeUndefined()
     expect(gateView(chatOnly, { env: linux, skipped: { model: true } }).phase).toBe('setup') // nothing is put off
     const off = {
       ...chatOnly,
       models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '', off: true } },
     }
     expect(gateView(off, { env: linux }).phase).toBe('ready')
-    expect(gateView(off, { env: linux }).steps[6]).toMatchObject({ title: 'Decision model off', state: 'done' })
+    expect(by(gateView(off, { env: linux }), 'decision')).toBeUndefined() // in place: nothing to say
     expect(gateView({ ...up, models: { chat: { ready: true, name: 'm' } } }, { env: linux }).phase).toBe('ready')
     expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('setup')
     const linked = gateView(
@@ -232,8 +218,8 @@ describe('splash gate: what it shows', () => {
     expect(linked.phase).toBe('ready')
     // a connected model can be changed (searched in the provider's list); the decision model too
     const cfg = gateView({ ...linked_(), extension: { connected: false } }, { env: linux })
-    expect(cfg.steps[5].pick).toBe('chat')
-    expect(cfg.steps[6].pick).toBe('decision')
+    expect(by(cfg, 'chat')).toBeUndefined() // connected models are not listed: they are changed in Settings
+    expect(by(cfg, 'decision')).toBeUndefined()
   })
 
   test('running, logged in and the agent up lets the page in', () => {
@@ -273,8 +259,8 @@ describe('splash gate: a daemon on another computer', () => {
 
   test('the extension belongs on that computer, and says so', () => {
     const v = gateView({ ...remoteUp, extension: { connected: false }, hub: 'starting' }, { env: linux })
-    expect(v.steps[4].detail).toContain("daemon's computer")
-    expect(v.steps[4].action.id).toBe('extension')
+    expect(by(v, 'extension').detail).toContain("daemon's computer")
+    expect(by(v, 'extension').action.id).toBe('extension')
   })
 
   test('when it does not answer: no install line for this computer, a way back to a local daemon', () => {
@@ -287,7 +273,7 @@ describe('splash gate: a daemon on another computer', () => {
 })
 
 describe('splash gate: the look', () => {
-  test('theme and wallpaper are rows with what is chosen; they never hold the page', () => {
+  test('the splash has no theme or wallpaper rows', () => {
     const up = {
       running: true,
       paired: true,
@@ -297,13 +283,6 @@ describe('splash gate: the look', () => {
       extension: { connected: true },
     }
     const v = gateView(up, { env: linux, look: { theme: 'dark', colour: 'default', wall: 'Mario sitting roof' } })
-    expect(v.phase).toBe('ready')
-    const theme = v.steps.find((s) => s.id === 'theme')
-    expect(theme.choices.map((c) => `${c.id}${c.on ? '*' : ''}`)).toEqual(['dark*', 'light', 'auto'])
-    expect(v.steps.find((s) => s.id === 'wallpaper')).toMatchObject({
-      detail: 'Mario sitting roof',
-      action: { id: 'wallpaper' },
-    })
-    expect(gateView(up, { env: linux }).steps.some((s) => s.id === 'theme')).toBe(false)
+    expect(v.steps.some((s) => s.id === 'theme' || s.id === 'wallpaper')).toBe(false)
   })
 })

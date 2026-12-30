@@ -1,6 +1,6 @@
 // The setup screen's drawing: the panel inside the splash (or over the app), in the website's design. splashGate.js decides what it shows and what its buttons do.
 
-import { modelPicker, providerForm, themeBox, wallBrowser } from './gateModels.js'
+import { modelPicker, providerForm } from './gateModels.js'
 
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
@@ -47,8 +47,9 @@ export const PANEL_CSS = `
 #zsetup button:hover,#zsetup button:focus-visible{text-decoration:underline;outline:none}
 #zsetup button:disabled{opacity:.5;cursor:default;text-decoration:none}
 /* an input is a line to type on: its words in the row's ink, the hint in the muted one, a hairline under it, the accent under it while it has the keys */
-#zsetup input{flex:1 1 180px;min-width:0;height:30px;box-sizing:border-box;padding:0;border:0;border-bottom:1px solid var(--rowline);border-radius:0;background:none;font-size:13px;color:var(--label)}
-#zsetup input:focus{outline:none;border-bottom-color:var(--za,var(--ac))}
+#zsetup input{flex:1 1 180px;min-width:0;height:34px;box-sizing:border-box;padding:0 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:14px;color:var(--label);caret-color:var(--za,var(--ac));transition:border-color .15s,box-shadow .15s}
+#zsetup input:hover{border-bottom-color:var(--mut)}
+#zsetup input:focus{outline:none;border-bottom-color:var(--za,var(--ac));box-shadow:0 1px 0 0 var(--za,var(--ac))}
 #zsetup input::placeholder{color:var(--hint)}
 #zsetup li.opt b::after{content:' · optional';font:400 12.5px var(--w-font);color:var(--mut)}
 #zsetup .zm2{margin:12px 0 0;min-height:1.5em;font-size:12.5px;color:var(--mut)}
@@ -60,6 +61,9 @@ export const PANEL_CSS = `
 #zsetup .zthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#zsetup .zthumbb{padding:0;border:0;background:none;line-height:0;border-radius:8px;overflow:hidden;aspect-ratio:16/10}#zsetup .zthumbb:hover{outline:2px solid var(--za,var(--ac))}#zsetup .zthumb{width:100%;height:100%;object-fit:cover;display:block}
 #zsetup .zsw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#zsetup .zswb{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:96px;padding:8px 10px;border:1px solid var(--rowline);border-radius:10px;font-size:12.5px}#zsetup .zswb.on{border-color:var(--za,var(--ac))}#zsetup .zswb span{color:inherit}#zsetup .zswb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 #zsetup .zgo{display:block;margin:14px 0 0;padding:0;font-size:15px;font-weight:500}
+#zsetup .zcont{padding:8px 14px;margin:14px 0 0 -14px;border-radius:8px;font-weight:600;animation:zpulse 1.8s ease-in-out infinite}
+@keyframes zpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--za,var(--ac)) 55%,transparent);background:color-mix(in srgb,var(--za,var(--ac)) 8%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--za,var(--ac)) 0%,transparent);background:color-mix(in srgb,var(--za,var(--ac)) 20%,transparent)}}
+@media (prefers-reduced-motion:reduce){#zsetup .zcont{animation:none;background:color-mix(in srgb,var(--za,var(--ac)) 14%,transparent)}}
 #zsetup .zname{height:44px;font:500 22px var(--w-mono);border-bottom:2px solid var(--rowline);padding:0 2px}
 #zsetup .zstrip{display:flex;gap:0;height:56px;margin-top:12px;border-radius:6px;overflow:hidden}#zsetup .zstrip button{padding:0;border:0;border-radius:0;height:100%}#zsetup .zstrip button:hover{outline:2px solid var(--za,var(--ac));outline-offset:-2px;text-decoration:none}
 #zsetup .zdots2{display:flex;gap:6px;margin:12px 0}#zsetup .zdots2 i{width:22px;height:22px;border-radius:5px;display:block}
@@ -173,30 +177,6 @@ function reveal(win, rows, forever = false) {
   return forever ? 0 : rows.length * EACH + CHECK
 }
 
-const OPENED = new Set() // the look's rows the person opened (kept as the panel is drawn again after a choice)
-
-/** The look's rows (theme, wallpaper): folded to their name and what is chosen, a "Change" opens the choices (the wallpaper's: another one, or browse). */
-function addChoices(win, li, s, on) {
-  if (!s.choices && !s.browse) return
-  const doc = win.document
-  const body = el(doc, 'div', { className: 'zblock', hidden: !OPENED.has(s.id) })
-  if (s.browse) {
-    const w = wallBrowser(win, on)
-    const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
-    go.onclick = () => on[s.action.id]?.(go)
-    body.append(el(doc, 'div', { className: 'zc' }, go, w.toggle), w.box)
-  }
-  if (s.choices) body.append(themeBox(win, s, on))
-  const change = el(doc, 'button', { type: 'button', textContent: OPENED.has(s.id) ? 'Done' : 'Change' })
-  change.onclick = () => {
-    body.hidden = !body.hidden
-    if (body.hidden) OPENED.delete(s.id)
-    else OPENED.add(s.id)
-    change.textContent = body.hidden ? 'Change' : 'Done'
-  }
-  li.append(el(doc, 'div', { className: 'zc' }, change), body)
-}
-
 function stepItem(win, s, on) {
   const doc = win.document
   const li = el(
@@ -218,7 +198,6 @@ function stepItem(win, s, on) {
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
   }
-  addChoices(win, li, s, on)
   if (s.provider) li.append(providerForm(win, on))
   if (s.pick) {
     const p = modelPicker(win, s.pick, on, !!s.openPick)
@@ -287,7 +266,7 @@ export function buildPanel(win, on) {
   })
   const go = el(doc, 'button', {
     type: 'button',
-    className: 'zgo',
+    className: 'zgo zcont',
     hidden: true,
     textContent: 'Click here to continue to the app ↵',
   })

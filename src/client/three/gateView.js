@@ -189,50 +189,11 @@ const agentStep = (j, paired) => {
 const CHECKING = [
   ['daemon', 'Daemon'],
   ['login', 'Login'],
-  ['agent', 'Agent'],
   ['password', 'Password'],
   ['extension', 'Extension'],
-  ['chat', 'Chat model'],
-  ['decision', 'Decision model'],
 ].map(([id, title]) => ({ id, title, detail: 'Checking…', state: 'wait' }))
 
-// the app's looks, as the Settings picker shows them: a tile each with the page's colour, the text's and the accents
-const THEMES = [
-  ['dark', 'Dark', ['#1d1c1b', '#efede7', ['#e8b84a', '#8c8a84', '#c9a227']]],
-  ['light', 'Light', ['#f6f5f1', '#2b2a28', ['#c9a227', '#8c8a84', '#e8b84a']]],
-  ['auto', 'Like the system', ['#2a2927', '#efede7', ['#e8b84a', '#f6f5f1', '#8c8a84']]],
-]
-/** The look, chosen on the spot: never in the way of opening (done always). Palette tiles for the looks, a line to type a colour, and the wallpaper (another one, or browse). */
-function lookSteps(paired, look) {
-  if (!look) return []
-  const custom = look.colour !== 'default' // a colour theme (made here, or chosen in Settings)
-  const named = look.colour === 'custom' ? 'Your colour' : look.colour.charAt(0).toUpperCase() + look.colour.slice(1)
-  return [
-    {
-      id: 'theme',
-      title: 'Theme',
-      detail: custom ? named : THEMES.find(([id]) => id === look.theme)?.[1] || '',
-      state: paired ? 'done' : 'wait',
-      choices: THEMES.map(([id, label, [bg, fg, dots]]) => ({
-        id,
-        label,
-        bg,
-        fg,
-        dots,
-        on: !custom && id === look.theme,
-      })),
-      colour: true,
-    },
-    {
-      id: 'wallpaper',
-      title: 'Wallpaper',
-      detail: look.wall || 'None yet.',
-      state: paired ? 'done' : 'wait',
-      action: { id: 'wallpaper', label: 'Another one' },
-      browse: true,
-    },
-  ]
-}
+const QUIET = new Set(['agent', 'chat', 'decision'])
 
 const UNSUPPORTED = {
   phase: 'unsupported',
@@ -282,7 +243,6 @@ export function gateView(j, o = {}) {
     passwordStep(j, paired, o),
     extensionStep(j, env, o, paired, ext),
     ...modelSteps(j, paired, o),
-    ...lookSteps(paired, o.look),
   ]
   const agentOk = !j.hub || j.hub === 'running'
   const phase = phaseOf(
@@ -296,6 +256,7 @@ export function gateView(j, o = {}) {
     headline: headlineOf(phase, o),
     canSkipExt: false,
     canRemote: phase === 'install' || phase === 'login',
-    steps: phase === 'install' ? steps.slice(0, 1) : steps, // (no daemon: only that check, the rest cannot be known; also when ready: the splash shows them being checked, one by one, before it opens the app)
+    // (the agent and the two models are only listed while they need something: once they are in place they have nothing to say; the models live in Settings)
+    steps: phase === 'install' ? steps.slice(0, 1) : steps.filter((x) => !QUIET.has(x.id) || x.state !== 'done'), // (no daemon: only that check, the rest cannot be known; also when ready: the splash shows them being checked, one by one, before it opens the app)
   }
 }

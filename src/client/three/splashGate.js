@@ -11,7 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
-import { colourTheme, hasColours, lookNow, randomWall, showLook, showWall, wallPage, wallPalette } from './gateLook.js'
+import { hasColours, lookNow, showLook } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -95,34 +95,8 @@ function createReporter(say) {
 }
 
 /** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
-function createActions(win, ui, look, setSkip, lastJ) {
+function createActions(win, ui, look, setSkip) {
   const actions = {
-    wallPage: (offset, limit) => wallPage(win, offset, limit),
-    async pickWall(url) {
-      showWall(win, url)
-      await post(win, '/api/settings/patch', { patch: { wallUrl: url, wallOn: true } })
-      void look()
-    },
-    async wallpaper(btn) {
-      if (btn) btn.textContent = 'Choosing…'
-      const url = await randomWall(win)
-      if (url) await actions.pickWall(url)
-      else void look()
-    },
-    /** One of the app's looks (dark, light, the system's). */
-    async theme(id) {
-      await post(win, '/api/settings/patch', { patch: { appearance: id, colorTheme: 'default' } })
-      void look()
-    },
-    wallPalette: () => wallPalette(win),
-    /** A colour of one's own ("teal", "#7a5cff"): the theme is made from it, in the mode in use. */
-    async colour(text, clear) {
-      const t = colourTheme(win, text, lookNow(lastJ(), win).theme === 'light' ? 'light' : 'dark')
-      if (!t) return ui()?.say('That is not a colour: try a name such as teal, or a code such as #7a5cff.')
-      await post(win, '/api/settings/patch', { patch: { appearance: t.mode, colorTheme: 'custom' } })
-      clear()
-      void look()
-    },
     skipExt() {
       setSkip('extension')
       void look()
@@ -291,7 +265,6 @@ export function startSplashGate(win = window) {
   try {
     const splash = win.document.getElementById('zboot')
     if (!splash || !shouldGate(win)) return null
-    let lastJ = null // the daemon's last answer
     let wornLook = '' // the colours the splash wears now
     if (!hasColours(win)) showLook(win, lookNow(null, win)) // never run here: the app's own default (dark)
     /** The splash wears the colours of the look the daemon says is in use (the app's own colours for it). */
@@ -348,7 +321,6 @@ export function startSplashGate(win = window) {
           if (id === 'extension') win.localStorage.setItem(NOEXT_KEY, '1')
         } catch {}
       },
-      () => lastJ,
     )
 
     const letIn = () => {
@@ -430,7 +402,6 @@ export function startSplashGate(win = window) {
       if (stopped) return
       const j = await askDaemon(win)
       if (stopped) return
-      lastJ = j
       wear(j)
       const waited = extSince ? Date.now() - extSince : 0
       const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j, win) })

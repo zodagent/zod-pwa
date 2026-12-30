@@ -236,7 +236,7 @@ function settingsItems() {
 
 /* ---------- the update row: always says where things stand, and what you can do about it ---------- */
 export const UPD = { s: null, t: 0, checking: false, until: 0 }
-const CHECK_MS = 4000 // a check the person can see lasts at least this long, so its loaders are seen (the answer itself can come in a blink)
+const CHECK_MS = 0 // a check shows its answer as soon as it has one: no waiting to be seen
 
 /** Where updates stand for the screen: "checking" while a check runs (at least CHECK_MS), else what the updater said. Every place that shows the update reads this one. */
 export const updView = () =>
@@ -267,7 +267,7 @@ export async function liveUpdate(check) {
 }
 
 if (LIVE) {
-  setTimeout(() => liveUpdate(true), 4000)
+  setTimeout(() => liveUpdate(true), 300)
   every(() => {
     if (!document.hidden) liveUpdate(false)
   }, 20000)
