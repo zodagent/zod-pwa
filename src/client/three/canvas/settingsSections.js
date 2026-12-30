@@ -1,7 +1,6 @@
 import { dirty, st } from './appState.js'
 import { LIVE, liveHydrate, toast } from './chatActions.js'
 import { backupRows } from './settingsBackup.js'
-import { daemonRows } from './settingsDaemon.js'
 import { V } from './shared.js'
 
 /** Clear every chat (Settings > Danger): the server's files go, then the window is emptied. */
@@ -28,8 +27,6 @@ const LIVE_PAGES = {
     desc: 'Keep a copy of Zod in a folder on this computer, and bring it back.',
     rows: backupRows(),
   }),
-  // the daemon's status and controls go before the last row (Set it up)
-  browser: (sec) => ({ ...sec, rows: [...sec.rows.slice(0, -1), ...daemonRows(), ...sec.rows.slice(-1)] }),
 }
 
 export function liveSetSecs(secs) {
