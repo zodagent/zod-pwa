@@ -34,7 +34,7 @@ function stream(host, hubEvents, headers) {
 const STATUS = (port) => ({
   ok: true,
   version: '0.9.14',
-  apiLevel: 3,
+  apiLevel: 4,
   port,
   paused: false,
   os: 'linux',
@@ -95,7 +95,7 @@ export function startFakeDaemon({ port: want = 0 } = {}) {
           app: 'zod-bridge',
           daemon: true,
           version: '0.9.14',
-          apiLevel: 3,
+          apiLevel: 4,
           password: false,
           os: 'linux',
           arch: 'amd64',
