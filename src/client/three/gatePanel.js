@@ -3,42 +3,43 @@
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
    light by default, dark when the system is */
-#zboot.zsu-on,#zgate{--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){#zboot.zsu-on,#zgate{--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:rgba(241,239,233,.6)}}
+#zboot.zsu-on,#zgate{--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--label:#26251e;--rowline:rgba(38,37,30,.12);--field:#fff;--fieldline:rgba(38,37,30,.2);--btn:#efede6;--btnline:rgba(38,37,30,.22);--btnhov:#e6e3da;--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){#zboot.zsu-on,#zgate{--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#1f1e1c;--fieldline:#2f2e2b;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}}
 #zboot.zsu-on{background:var(--zp);color:var(--zi)}
 #zboot.zsu-on .zg,#zboot.zsu-on .zbb,#zboot.zsu-on .zs,#zboot.zsu-on .zn{display:none}
 #zboot.zsu-on .zp{background-color:var(--card);left:min(520px,46%)}
 #zboot.zsu-on .zm{flex:none;width:min(520px,46%);min-width:0}
 @media (max-width:900px){#zboot.zsu-on .zm{width:100%}#zboot.zsu-on .zp{display:none}}
-#zsetup{width:100%;max-width:420px;min-width:0;font:400 14px/1.5 var(--w-font,Inter,Arial,sans-serif);color:var(--zi,var(--ink));-webkit-font-smoothing:antialiased}
-#zsetup h2{margin:0 0 20px;font:500 30px/1.15 var(--w-font,Inter,Arial,sans-serif);letter-spacing:-.02em}
+#zsetup{width:100%;max-width:460px;min-width:0;font:400 14px/1.5 var(--w-font,Inter,Arial,sans-serif);color:var(--label);-webkit-font-smoothing:antialiased}
+/* the rows are Settings' rows: the label, its quiet description under it, a hairline between rows, the control on the right or across the row, fields and buttons of its size and colours */
+#zsetup h2{margin:0 0 8px;font:500 26px/1.15 var(--w-font,Inter,Arial,sans-serif);letter-spacing:-.02em;color:var(--label)}
 #zsetup ol{list-style:none;margin:0;padding:0}
-#zsetup li{display:grid;grid-template-columns:18px 1fr;gap:2px 8px;margin:0 0 16px}
+#zsetup li{display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:start;padding:15px 0 16px;border-bottom:1px solid var(--rowline)}
+#zsetup li:last-child{border-bottom:0}
 #zsetup li.wait{opacity:.5}
-#zsetup .zk{grid-row:1/3;font-size:12px;line-height:1.7;color:var(--za,var(--ac))}
+#zsetup .zk{grid-column:2;grid-row:1;font-size:13px;line-height:22px;color:var(--za,var(--ac));text-align:right;min-width:18px}
 #zsetup li.wait .zk{color:var(--mut)}
 #zsetup li.now .zk{animation:zsup 1.4s ease-in-out infinite}
-#zsetup b{font-weight:500;font-size:15px}
-#zsetup .zd{color:var(--mut);font-size:13px}
+#zsetup li>span:nth-child(2){grid-column:1;grid-row:1}
+#zsetup b{font-weight:400;font-size:15px;color:var(--label)}
+#zsetup .zd{grid-column:1;grid-row:2;color:var(--mut);font-size:12.5px;line-height:18px}
 #zsetup .zd:empty{display:none}
-#zsetup .zc{display:flex;gap:6px;align-items:center;margin-top:8px}
-#zsetup li .zc{grid-column:2;flex-wrap:wrap}
-#zsetup li .zc input{min-width:0;flex:1 1 180px}
-#zsetup li.opt b::after{content:'optional';margin-left:8px;font:400 11px var(--w-font);color:var(--mut);border:1px solid var(--soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
+#zsetup .zc{grid-column:1/-1;display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
 #zsetup [hidden],#zsetup .zskip[hidden]{display:none}
-#zsetup code{flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--soft);background:var(--card);font:400 12px/1.4 var(--w-mono);word-break:break-all;user-select:all}
+#zsetup code{flex:1 1 220px;min-width:0;padding:9px 12px;border-radius:8px;border:1px solid var(--fieldline);background:var(--field);font:400 13px/1.45 var(--w-mono);word-break:break-all;user-select:all;color:var(--label)}
 #zsetup button,#zsetup input{font:inherit;color:inherit}
-#zsetup button{cursor:pointer;height:32px;border:1px solid var(--line);background:transparent;border-radius:8px;padding:0 14px;font-size:13px}
-#zsetup button:hover,#zsetup button:focus-visible{border-color:var(--zi)}
+#zsetup button{cursor:pointer;height:34px;border:1px solid var(--btnline);background:var(--btn);border-radius:8px;padding:0 16px;font-size:13.5px;font-weight:500}
+#zsetup button:hover,#zsetup button:focus-visible{background:var(--btnhov);outline:none}
 #zsetup button.zgo{border-color:var(--zi);background:var(--zi);color:var(--zp)}
-#zsetup button.zgo:hover,#zsetup button.zgo:focus-visible{opacity:.86}
+#zsetup button.zgo:hover,#zsetup button.zgo:focus-visible{opacity:.86;background:var(--zi)}
 #zsetup button:disabled{opacity:.5;cursor:default}
-#zsetup input{flex:1;min-width:0;height:32px;box-sizing:border-box;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:14px}
-#zsetup input:focus{outline:none;border-color:var(--za)}
+#zsetup input{flex:1 1 180px;min-width:0;height:34px;box-sizing:border-box;padding:0 12px;border-radius:8px;border:1px solid var(--fieldline);background:var(--field);font-size:13.5px;color:var(--label)}
+#zsetup input:focus{outline:none;border-color:var(--mut)}
 #zsetup input::placeholder{color:var(--mut)}
-#zsetup .zm2{margin:6px 0 0;min-height:1.5em;font-size:13px;color:var(--mut)}
-#zsetup .zskip{display:block;width:auto;height:auto;margin:10px 0 0;border:0;padding:0;font-size:14px;text-align:left;white-space:nowrap;color:var(--za,var(--ac));background:none}
-#zsetup .zskip:hover,#zsetup .zskip:focus-visible{text-decoration:underline;border:0}
+#zsetup li.opt b::after{content:'optional';margin-left:8px;font:400 11px var(--w-font);color:var(--mut);border:1px solid var(--rowline);border-radius:999px;padding:1px 7px;vertical-align:1px}
+#zsetup .zm2{margin:12px 0 0;min-height:1.5em;font-size:12.5px;color:var(--mut)}
+#zsetup .zskip{display:block;width:auto;height:auto;margin:12px 0 0;border:0;padding:0;font-size:13px;font-weight:400;text-align:left;white-space:nowrap;color:var(--za,var(--ac));background:none}
+#zsetup .zskip:hover,#zsetup .zskip:focus-visible{text-decoration:underline;border:0;background:none}
 #zgate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;background:var(--paper);color:var(--ink);font:400 15px/1.4 var(--w-font)}
 @keyframes zsup{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#zsetup li.now .zk{animation:none}}

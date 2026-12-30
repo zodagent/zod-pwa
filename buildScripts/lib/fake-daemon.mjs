@@ -43,7 +43,7 @@ const STATUS = (port) => ({
   access: { browser: true, files: true, shell: true, pairing: true },
 })
 
-export function startFakeDaemon() {
+export function startFakeDaemon({ port: want = 0 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'zod-fake-daemon-'))
   const tokens = new Set()
   const code = 'FAKE0001'
@@ -81,7 +81,7 @@ export function startFakeDaemon() {
   })
   const server = Bun.serve({
     hostname: '127.0.0.1',
-    port: 0,
+    port: want,
     idleTimeout: 0,
     async fetch(req) {
       const h = cors(req)
