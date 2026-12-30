@@ -8,7 +8,7 @@ import { isRoutineTool, openAiTools, ROUTINE_TOOLS } from './agent-tools.js'
 import { createAgents } from './agents.js'
 import { parseArgs } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
-import { callerNote, callerTitle, callerTools, ownedOf } from './caller-tools.js'
+import { callerNote, callerTitle, ownedOf } from './caller-tools.js'
 import { createWords, SUMMARISE } from './chat-words.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider } from './decide.js'
@@ -243,11 +243,9 @@ export function createChatRunner({
     }
   }
 
-  const callerList = async () => callerTools(agent?.link.paired() ? await agent.link.tools() : [])
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
-  async function toolsFor(settings, only = null, caller = null) {
+  async function toolsFor(settings, only = null) {
     if (settings.planMode) return []
-    if (caller) return callerList() // a third party: the daemon's own tools only, never Zod's settings, chats, library or schedules
     const own = settings.subAgent ? ZOD_TOOLS.filter((t) => !SUB_BLOCKED.has(t.function.name)) : ZOD_TOOLS // a background agent only looks
     const mine = libraryTools(await library.skills(), settings.subAgent ? [] : await library.agents()) // skill_use and agent_run, with the person's own choices
     const base = [...own, ...mine]
@@ -317,7 +315,7 @@ export function createChatRunner({
       ? { context: '', persona: '', only: null }
       : await library.expand(prompt, settings.workFolder)
     const persona = caller ? '' : extra?.persona || mentioned.persona
-    const tools = [...(await toolsFor(settings, extra?.only ?? mentioned.only, caller)), ...ownedOf(extra?.writer)]
+    const tools = [...(await toolsFor(settings, extra?.only ?? mentioned.only)), ...ownedOf(extra?.writer)]
     const decider = tools.length ? deciderFor(settings) : null
     const st = newState(runId, ctl, settings)
     st.tools = tools

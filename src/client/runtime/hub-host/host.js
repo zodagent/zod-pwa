@@ -74,7 +74,8 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
   async function call(req) {
     const caller = req?.caller
     if (req?.op === 'step') return step(req, caller)
-    if (caller?.kind !== 'owner') return { status: 403, json: { ok: false, error: 'this is the owner of Zod only' } }
+    if (caller?.kind !== 'owner' && !(caller?.kind === 'mcp' && caller.session))
+      return { status: 403, json: { ok: false, error: 'no caller: the daemon says who asks' } } // (an owner, or a third-party agent: both may do what the person can)
     if (/^https?:\/\//.test(String(req.site || ''))) site = String(req.site)
     return hub.handle(
       String(req.method || 'GET'),

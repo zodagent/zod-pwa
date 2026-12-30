@@ -81,7 +81,8 @@ export function toolPanel(list, X0, W0, c, idp) {
     entries = []
   for (const f of foldSteps(list, toolVerb)) {
     if (f.type === 'row') entries.push({ i: f.index, decisions: f.decisions, indent: 0 })
-    else if (f.type === 'decided') entries.push({ decided: f, indent: 0 })
+    else if (f.type === 'decided')
+      continue // (the model choosing and writing the reply: said once, under the reply, in "How it was decided")
     else {
       const key = `${st.sel}|${idp}g${f.start}`,
         open = st.toolOpen[key] != null ? !!st.toolOpen[key] : anyOpen
@@ -89,6 +90,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       if (open) for (const s of f.steps) entries.push({ i: s.tool, decisions: s.decisions, indent: SP.indent })
     }
   }
+  if (!entries.length) return c
   const rows = entries.map((e) => {
       if (e.head) {
         const ms = e.head.steps.map((q) => list[q.tool])

@@ -292,7 +292,6 @@ function flow(blocks, c) {
           }
         }
       }
-      if (m && done && m.tools?.length >= 3) c += runSummary(m, X, c, V.TW) // a long run opens with one line on what it did
       c = thoughtLine(m, X, c, fam) // what the model thought, one quiet line that opens
       c = approvalCard(m, X, c) // something waiting for the person's OK
       const mdMode = done ? 0 : performance.now() - (m?.typedAt || 0) < 350 ? 2 : 1
@@ -335,6 +334,9 @@ function flow(blocks, c) {
       }
       const chg = m && done ? changesCard(m, X, many ? res.bottom - 12 : res.bottom, V.TW) : 0 // the files this reply changed, right under its words (changesCard.js)
       if (chg) res = { ...res, bottom: res.bottom + chg }
+      // who decided and who wrote it: one quiet line under the words (a long run's), not a block above them
+      const who = m && done && m.tools?.length >= 3 ? runSummary(m, X, res.bottom + 10, V.TW) : 0
+      if (who) res = { ...res, bottom: res.bottom + who + 10 }
       if (m && done) {
         const act = (ic) => ({
           ic: ic === 'copy' && justCopied(gid + ic) ? 'check' : ic,

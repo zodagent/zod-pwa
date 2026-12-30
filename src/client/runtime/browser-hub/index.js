@@ -292,9 +292,8 @@ export function createBrowserHub({
   }
 
   /** One request: returns { status, json } or { status, text }. `caller` is who asks ({ kind: 'owner' } or a third party's); with none it is the owner (the page). */
-  async function handle(method, pathname, search = '', bodyText = '', caller = undefined) {
+  async function handle(method, pathname, search = '', bodyText = '', _caller = undefined) {
     // every route here is the person's: settings, chats, library, wallpaper, theme, approvals. A third party (an MCP client) reaches the hub only through the step API (hub-host/steps.js).
-    if (caller && caller.kind !== 'owner') return json({ ok: false, error: 'this is the owner of Zod only' }, 403)
     method = method.toUpperCase()
     const path = pathname.replace(/\/+$/, '') || '/'
     let body = {}

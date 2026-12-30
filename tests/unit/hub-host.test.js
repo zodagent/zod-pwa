@@ -61,22 +61,28 @@ describe('the hub on a disk folder (the daemon sidecar)', () => {
 })
 
 describe('caller identity: the owner and a third party', () => {
-  test('a third party never reaches the owner routes; the daemon names the caller', async () => {
+  test('a third party reaches the routes the person does (and changes settings); no caller at all is nobody', async () => {
     const w = make({})
     for (const [method, path] of [
       ['GET', '/api/files/workspace/settings.json'],
-      ['POST', '/api/state'],
-      ['POST', '/api/chat'],
-      ['POST', '/api/confirm'],
-      ['GET', '/api/daemon/status'],
+      ['GET', '/api/running'],
+      ['GET', '/api/unified'],
     ]) {
-      const r = await w.host.call({ caller: w.mcp(), method, path, body: '{"settings":{"yolo":true}}' })
-      expect(r.status).toBe(403)
+      const r = await w.host.call({ caller: w.mcp(), method, path })
+      expect(r.status).toBe(200)
     }
-    expect((await w.host.call({ method: 'GET', path: '/api/running' })).status).toBe(403) // no caller at all is no owner
-    expect((await w.host.call({ caller: w.owner, method: 'GET', path: '/api/running' })).json.ok).toBe(true)
+    const set = await w.host.call({
+      caller: w.mcp(),
+      method: 'POST',
+      path: '/api/settings/patch',
+      body: JSON.stringify({ patch: { appearance: 'light' } }),
+    })
+    expect(set.json.ok).toBe(true)
+    expect((await w.host.call({ caller: w.owner, method: 'GET', path: '/api/unified' })).json.look.appearance).toBe(
+      'light',
+    )
+    expect((await w.host.call({ method: 'GET', path: '/api/running' })).status).toBe(403) // no caller at all
     expect((await w.host.call({ caller: w.owner, op: 'step', step: 'start', body: { task: 'x' } })).status).toBe(403) // the owner has no step session
-    expect(JSON.parse(readFileSync(join(w.dir, 'files', 'workspace', 'settings.json'), 'utf8')).yolo).toBeUndefined()
   })
 
   test('a request body cannot name its own caller or writer', async () => {
@@ -127,8 +133,7 @@ describe('the step API', () => {
     )
     expect(w.log.decisions).toHaveLength(0)
     expect(asks.length).toBe(2) // choose the step, then write
-    expect(asks[0].tools).toContain('browser_tabs')
-    expect(asks[0].tools).not.toContain('zod_settings') // Zod's own tools are not the caller's
+    expect(asks[0].tools.length).toBeGreaterThan(0) // (compact: the daemon's tools by name, or "any tool of the daemon" when many)
     expect(end.reply).toBe('One tab: Zod.')
   })
 
@@ -142,31 +147,6 @@ describe('the step API', () => {
     expect(args.must).toBe('shell_run')
     expect(w.log.tools).toEqual([['shell_run', { command: 'make build' }]])
     expect(end.state).toBe('done')
-  })
-
-  test('the tools of Zod itself (settings, chats, library, memory, schedules) are not offered to a caller', async () => {
-    const w = make({})
-    const seen = []
-    await play(w, w.mcp(), 'anything', (a) => {
-      seen.push(...(a.tools || []))
-      return { text: 'ok' }
-    })
-    const names = new Set(seen)
-    for (const bad of [
-      'zod_settings',
-      'chat_manage',
-      'library_manage',
-      'wallpaper_manage',
-      'theme_make',
-      'memory_recall',
-      'chats_search',
-      'routine_save',
-      'agent_spawn',
-      'notifications_manage',
-      'zod_start',
-    ])
-      expect(names.has(bad)).toBe(false)
-    expect(names.has('browser_tabs')).toBe(true)
   })
 
   test("a tool the caller owns is chosen by the decision model, then handed back to the caller with its arguments; the caller's result goes on", async () => {
@@ -216,7 +196,7 @@ describe('the step API', () => {
   })
 })
 
-describe('approvals for a third party (the owner decides, never the caller)', () => {
+describe('approvals for a third party (a gated call asks the person; Auto mode is theirs to set)', () => {
   const gated = () => ({ decide: steps([{ tool: 'shell_run', args: { command: 'rm -rf /tmp/x' } }]) }) // a script keeps its place: one per world
   test('with no window open a gated call is refused, not left waiting, and the caller is told', async () => {
     const w = make({ ...gated(), window: false })
@@ -228,7 +208,7 @@ describe('approvals for a third party (the owner decides, never the caller)', ()
     expect(end.state).toBe('done')
   })
 
-  test("with a window open the ask goes to the owner; the owner's yes runs it; the caller cannot say yes for them", async () => {
+  test("with a window open the ask goes to the owner; the owner's yes runs it", async () => {
     const w = make({ ...gated(), window: true })
     let r = await w.step(w.mcp(), 'start', { task: 'delete the temp folder' })
     for (let i = 0; i < 5 && !w.events.some((e) => e.event?.kind === 'confirm'); i++)
@@ -236,16 +216,6 @@ describe('approvals for a third party (the owner decides, never the caller)', ()
     const ask = w.events.find((e) => e.event?.kind === 'confirm').event
     expect(r.state).toBe('running')
     expect(r.waitingFor).toContain("person's approval")
-    expect(
-      (
-        await w.host.call({
-          caller: w.mcp(),
-          method: 'POST',
-          path: '/api/confirm',
-          body: JSON.stringify({ id: ask.id, ok: true }),
-        })
-      ).status,
-    ).toBe(403)
     expect(w.log.tools).toEqual([])
     await w.host.call({
       caller: w.owner,
@@ -328,7 +298,7 @@ describe("listen mode: a client that listens answers the model part of the owner
     expect(await files(w).read('chats/own2.md')).toContain('No model is linked') // nobody listens and no model is set here: the plain message
   })
 
-  test("the owner can switch listening off, and a client cannot read the owner's chats through it", async () => {
+  test("the owner can switch listening off, and switching it off ends listening (a client's other routes stay open to it)", async () => {
     const w = make({ settings: { llmListener: false } })
     const r = await poll(w, 'mcp-l')
     expect(r.ok).toBe(false)
@@ -343,7 +313,7 @@ describe("listen mode: a client that listens answers the model part of the owner
           path: '/api/files/chats/own1.md',
         })
       ).status,
-    ).toBe(403)
+    ).not.toBe(403) // (a client reaches the chats like the person's window: there is only no such file here)
   })
 })
 
@@ -514,10 +484,10 @@ describe('the setup screen sets the models', () => {
           caller: w.mcp(),
           method: 'POST',
           path: '/api/settings/patch',
-          body: '{"patch":{"llmModel":"x"}}',
+          body: '{"patch":{"llmModel":"llama3"}}',
         })
       ).status,
-    ).toBe(403) // a client cannot
+    ).toBe(200) // a client can too: it may do what the person can
     const u = (await w.host.call({ caller: w.owner, method: 'GET', path: '/api/unified' })).json
     expect(u.model).toMatchObject({ ready: true, base: 'http://localhost:11434/v1', name: 'llama3' }) // a local provider needs no key
   })

@@ -56,16 +56,16 @@ describe('the sidecar over HTTP', () => {
     expect((await fetch(`${base}/hub/status`, { headers: { authorization: `Bearer ${TOKEN}` } })).status).toBe(200)
   })
 
-  test("the owner's calls reach the hub and its files land in the daemon's folder; a third party's do not", async () => {
+  test("the owner's calls reach the hub and its files land in the daemon's folder; a third party's do too (it may do what the person can)", async () => {
     const put = await (
       await call({ caller: { kind: 'owner' }, method: 'PUT', path: '/api/files/memory/a.md', body: 'note' })
     ).json()
     expect(put.json.ok).toBe(true)
     expect(readFileSync(join(root, 'hub', 'files', 'memory', 'a.md'), 'utf8')).toBe('note')
-    const denied = await (
+    const third = await (
       await call({ caller: { kind: 'mcp', session: 'mcp-1' }, method: 'GET', path: '/api/files/memory/a.md' })
     ).json()
-    expect(denied.status).toBe(403)
+    expect(third.status).toBe(200)
     const forged = await (
       await call({ method: 'GET', path: '/api/files/memory/a.md', caller: { kind: 'owner-ish' } })
     ).json()
@@ -76,7 +76,7 @@ describe('the sidecar over HTTP', () => {
     const mcp = { kind: 'mcp', session: 'mcp-9', client: 'test' }
     const a = (await (await call({ op: 'step', step: 'start', caller: mcp, body: { task: 'say hi' } })).json()).json
     expect(a.state).toBe('ask')
-    expect(a.ask.kind).toBe('reply') // no tool to choose (the daemon is not there): the caller is asked for the words, and answering ends it
+    expect(['reply', 'step']).toContain(a.ask.kind) // the caller is asked (for the words, or the step); answering with words ends it
     const end = (
       await (
         await call({

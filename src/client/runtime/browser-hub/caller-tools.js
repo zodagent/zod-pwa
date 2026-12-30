@@ -1,10 +1,5 @@
-// The tools a third-party caller's run may use (an MCP client reaching the hub through the step API, hub-host/steps.js). The person's Zod is not the caller's: no settings, no
-// chats, no skills or agents, no memory, no schedules, no wallpaper or theme, and none of Zod's own tools (its tool search, plan checklist and writing tool: the caller's model is
-// the writer, and it already has the daemon's tool list). What is left is the daemon's own tools, now chosen by the decision model, and whatever tools the caller owns.
-import { openAiTools } from './agent-tools.js'
-
-export const callerTools = (mcpTools) => openAiTools(mcpTools)
-
+// A third-party caller's run (an MCP client reaching the hub through the step API, hub-host/steps.js). It may do everything the person can: it gets the same tools as the person's own
+// window (settings, chats, library, schedules, wallpaper and theme, Zod's own tools), and the daemon's tools chosen by the decision model, and whatever tools it owns itself.
 /** A caller's own tools as OpenAI tools (name, what it does, its arguments): the run offers them like any other. */
 export function ownedOf(writer) {
   return (typeof writer?.ownedTools === 'function' ? writer.ownedTools() : []).map((t) => ({

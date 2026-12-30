@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.12] — 2026-12-30
+
+- A reply reads like Claude Code's: the thought (folded), the tool calls as one quiet card, the words, then one line "How it was decided" (who decided and who wrote it) under them, instead of "Who did what" and the "Wrote the reply" rows above and inside. The card follows the theme in both modes.
+- A third-party agent (an MCP client) can do everything the person can: every hub route (the daemon tool `zod_hub`, the admin token) and all of Zod's tools in its runs. Touches hub files `browser-hub/index.js`, `browser-hub/chat.js`, `browser-hub/caller-tools.js`, `hub-host/host.js`. The hub is to be written in Go (see CLAUDE.md); these JS changes hold until then.
+
 ## [4.1.11] — 2026-12-30
 
 - Theme and Wallpaper on the splash show what the app really has: the daemon's settings, else this browser's own copy of them (a colour theme chosen in Settings by its name, a picture of your own as "Your picture"), else the app's default. The splash wears the colours of the theme in use, including a built-in colour theme once the app has kept it.

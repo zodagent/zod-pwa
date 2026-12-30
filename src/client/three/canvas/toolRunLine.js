@@ -17,7 +17,7 @@ export function runSummary(m, X, c, w) {
     open = !!st.toolOpen[key],
     id = `who${m.mid || m.ts}`,
     hv = H_(id),
-    label = 'Who did what'
+    label = 'How it was decided'
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, hv ? '#d3d1cb' : '#8c8a84', 1.6)
   text(label, X + 20, c, { size: 12.5, color: hv ? '#d3d1cb' : '#8c8a84' })
   hit(X, c - 11, mw(label, 12.5) + 30, 22, id, () => {
