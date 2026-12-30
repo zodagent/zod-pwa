@@ -282,11 +282,34 @@ function palStops() {
   return stops
 }
 
+// The colours that mean something (a problem, a warning, done, information, a second accent) take the theme's own tone: the hue is the usual one turned
+// a fifth of the way toward the theme's main colour (or the theme's own, when it names one: danger, warning, success, info), the saturation follows the
+// theme's, and the lightness stays what the app drew, so a pale red text on a dark card is still pale and still red, now in the theme's key.
+const SEM_BASE = { danger: 4, warning: 40, success: 145, info: 215 }
+const turn = (h, to, t) => (h + (((((to - h) % 360) + 540) % 360) - 180) * t + 360) % 360
+function family(h) {
+  if (h <= 14 || h >= 345) return 'danger'
+  if (h <= 60) return 'warning'
+  if (h <= 170) return 'success'
+  if (h <= 255) return 'info'
+  return 'accent'
+}
+function recolor(v) {
+  const P = V.PAL,
+    [h, s, l] = toHsl(v),
+    role = family(h),
+    [ph, ps] = toHsl(P.primary),
+    f = Math.max(0.6, Math.min(1.25, ps / 0.72))
+  const own = P[role] ? toHsl(P[role]) : null
+  const hue = own ? own[0] : role === 'accent' ? toHsl(P.accent)[0] : turn(SEM_BASE[role], ph, 0.2)
+  return hslHex(hue, Math.max(0.3, Math.min(0.95, own ? (s + own[1]) / 2 : s * f)), l)
+}
+
 function remap(v, c) {
   if (c === '#000000' || c === '#ffffff') return c
   if (ACC[c]) return V.PAL[ACC[c]]
   const [, s, l] = toHsl(v)
-  if (s >= 0.28 && l > 0.015 && l < 0.985) return v
+  if (s >= 0.28 && l > 0.015 && l < 0.985) return recolor(v)
   const S = palStops()
   for (let i = 1; i < S.length; i++)
     if (l <= S[i][0]) return mixHex(S[i - 1][1], S[i][1], (l - S[i - 1][0]) / (S[i][0] - S[i - 1][0] || 1))

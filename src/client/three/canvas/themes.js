@@ -91,9 +91,14 @@ export const THEME_NAMES = [...THEME_SENTENCES]
 // A theme Zod made in a chat: eight colours and a mode, kept in the settings, offered as "Custom".
 const HEX = /^#[0-9a-f]{6}$/i
 const KEYS = ['b1', 'b2', 'b3', 'content', 'primary', 'secondary', 'accent']
+const EXTRA = ['danger', 'warning', 'success', 'info'] // optional: the tone of a problem, a warning, done and information
 function setCustomTheme(t) {
   if (!t || !['dark', 'light'].includes(t.mode) || !KEYS.every((k) => HEX.test(String(t[k])))) return false
-  DAISY.custom = { mode: t.mode, ...Object.fromEntries(KEYS.map((k) => [k, String(t[k]).toLowerCase()])) }
+  DAISY.custom = {
+    mode: t.mode,
+    ...Object.fromEntries(KEYS.map((k) => [k, String(t[k]).toLowerCase()])),
+    ...Object.fromEntries(EXTRA.filter((k) => HEX.test(String(t[k]))).map((k) => [k, String(t[k]).toLowerCase()])),
+  }
   if (!THEME_NAMES.includes('custom')) THEME_NAMES.push('custom')
   return true
 }
@@ -127,27 +132,46 @@ G.askColours = (words, picture = '') =>
     .then((r) => r.json())
     .catch(() => ({ ok: false, error: 'I could not reach my server' }))
 
-function paletteFromHues(h1, h2, h3, light, vivid, tint) {
+/** Turn h2 and h3 away from h1 (and each other) so the three colours are plainly three. */
+function spread(h1, h2, h3) {
+  const away = (h, from, min) => {
+    const d = ((h - from + 540) % 360) - 180
+    return Math.abs(d) >= min ? h : (from + (d < 0 ? -min : min) + 360) % 360
+  }
+  const b = away(h2, h1, 40)
+  return [h1, b, away(away(h3, h1, 40), b, 40)]
+}
+
+function paletteFromHues(h1, h2_, h3_, light, vivid, tint) {
+  const [, h2, h3] = spread(h1, h2_, h3_)
+  // the problem, warning, done and information colours are the usual hues turned a fifth toward the main colour
+  const turn = (h, t) => (h + (((((t - h) % 360) + 540) % 360) - 180) * 0.2 + 360) % 360
+  const sem = (h, l) => hslHex(turn(h, h1), Math.min(0.9, vivid * 0.95), l)
+  const extras = light
+    ? { danger: sem(4, 0.46), warning: sem(38, 0.44), success: sem(145, 0.36), info: sem(212, 0.46) }
+    : { danger: sem(4, 0.64), warning: sem(40, 0.62), success: sem(145, 0.58), info: sem(212, 0.66) }
   return light
     ? {
         mode: 'light',
-        b1: hslHex(h1, tint * 0.6, 0.97),
-        b2: hslHex(h1, tint * 0.6, 0.93),
-        b3: hslHex(h1, tint * 0.7, 0.88),
+        b1: hslHex(h1, tint * 0.8, 0.965),
+        b2: hslHex(h1, tint * 0.85, 0.925),
+        b3: hslHex(h1, tint * 0.9, 0.87),
         content: hslHex(h1, tint, 0.14),
         primary: hslHex(h1, vivid, 0.46),
-        secondary: hslHex(h2, vivid * 0.85, 0.46),
-        accent: hslHex(h3, vivid * 0.85, 0.44),
+        secondary: hslHex(h2, vivid * 0.9, 0.46),
+        accent: hslHex(h3, vivid * 0.9, 0.44),
+        ...extras,
       }
     : {
         mode: 'dark',
-        b1: hslHex(h1, tint, 0.075),
-        b2: hslHex(h1, tint, 0.105),
-        b3: hslHex(h1, tint, 0.145),
+        b1: hslHex(h1, tint * 1.15, 0.085),
+        b2: hslHex(h1, tint * 1.15, 0.12),
+        b3: hslHex(h1, tint * 1.15, 0.16),
         content: hslHex(h1, tint * 0.6, 0.9),
         primary: hslHex(h1, vivid, 0.62),
-        secondary: hslHex(h2, vivid * 0.85, 0.64),
-        accent: hslHex(h3, vivid * 0.85, 0.62),
+        secondary: hslHex(h2, vivid * 0.9, 0.64),
+        accent: hslHex(h3, vivid * 0.9, 0.62),
+        ...extras,
       }
 }
 
@@ -170,7 +194,7 @@ G.colourPalette = (answer, picks = []) => {
     hue(c),
     answer.mode === 'light',
     (sat(a) + sat(b) + sat(c)) / 3,
-    NEUTRAL.includes(a.name) ? 0.04 : 0.16,
+    NEUTRAL.includes(a.name) ? 0.04 : 0.22,
   )
 }
 

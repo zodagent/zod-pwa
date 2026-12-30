@@ -17,6 +17,17 @@ const LABEL = {
   list: 'Payload',
   pencil: 'Edit',
 }
+// each action has its own tone: lit under the pointer, and kept when it is on (the colours follow the theme: green is the theme's "done", red its "problem", ...)
+const TONE = {
+  copy: '#e8b84a',
+  check: '#4ec27a',
+  up: '#4ec27a',
+  down: '#e5534b',
+  retry: '#4f86e8',
+  layers: '#c084fc',
+  list: '#4f86e8',
+  pencil: '#e8b84a',
+}
 const slotW = (ic) => 15 + 6 + mw(LABEL[ic] || '', 12, 500) + 18
 
 /** How wide the actions are with their words (so a bubble can be made wide enough for them). */
@@ -33,7 +44,7 @@ export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1
   const w = actionsWidth(items.map((i) => i.ic))
   const nx = align === 'r' ? x - w : x
   const live = near || items.some((i) => H_(i.id))
-  // plain icons with a word each, on the message's own ground: faint until the pointer is near, white (gold when on) under the pointer
+  // plain icons with a word each, on the message's own ground: faint until the pointer is near, in its own colour under the pointer and when on
   const cy = y + H / 2 - 1
   if (!inside) rect(nx, y - 1, w, H, color, { r: 6 })
   let cx = nx // the first icon's left edge is the message text's left edge
@@ -41,7 +52,8 @@ export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1
     const hv = H_(it.id),
       lab = LABEL[it.ic] || '',
       sw = slotW(it.ic),
-      col = it.on ? '#e8b84a' : hv ? '#ffffff' : live ? '#c9c7c1' : '#a3a19b'
+      tone = TONE[it.ic] || '#e8b84a',
+      col = it.on || hv ? tone : live ? '#c9c7c1' : '#a3a19b'
     icon(it.ic, cx + 7.5, cy, 15, col, 1.5, !!it.on)
     text(lab, cx + 20, cy, { size: 12, weight: 500, color: col, nb: 1 })
     hit(cx - 6, cy - 13, sw, 26, it.id, () => it.fn(cx + 7, cy))
