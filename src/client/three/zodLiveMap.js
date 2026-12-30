@@ -254,9 +254,9 @@ export function updateView(s) {
   const nv = s?.info?.version ? `v${s.info.version}` : ''
   switch (s?.state) {
     case 'available':
-      return { kind: 'update', label: 'Update available', sub: nv, notes: s.info?.notes || '' }
+      return { kind: 'update', label: 'Install and restart', sub: nv, notes: s.info?.notes || '' }
     case 'restart':
-      return { kind: 'restart', label: 'Restart to finish updating', sub: nv }
+      return { kind: 'restart', label: 'Restart to finish', sub: nv }
     case 'checking':
       return { kind: 'busy', label: 'Checking for updates…', sub: v }
     case 'downloading':

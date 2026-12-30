@@ -278,21 +278,14 @@ export function updateAct() {
   const v = updView()
   if (v.kind === 'busy') return
   if (v.kind === 'update' || v.kind === 'restart') {
-    toast('Updating Zod…')
     LIVE.applyUpdate().then(
       () => liveUpdate(false),
       () => toast('The update failed. Try again later.', null, 'danger'),
     )
     return
   }
-  toast('Checking for updates…')
-  liveUpdate(true).then(() => {
-    const v = updateView(UPD.s)
-    if (v.kind === 'ok') toast('Zod is up to date')
-    else if (v.kind === 'update' || v.kind === 'restart')
-      toast(`A newer Zod is ready: ${v.label}. Press the button to install it.`, null, 'info')
-    else if (v.kind === 'error') toast(v.label || 'I could not reach the update server', null, 'danger')
-  })
+  // the footer row says it all: checking, up to date, install and restart, a failure
+  void liveUpdate(true)
 }
 
 export function drawUpdateRow(Rr) {
@@ -310,7 +303,7 @@ export function drawUpdateRow(Rr) {
   const live = statusNow(v.kind === 'busy' ? v.label : '')
   if (live) {
     drawStatus(live, 16, 1105, { size: 13.5, maxW: 385 + Rr, time: false, color: up ? '#ffffff' : '#c9c7c1' })
-    hit(8, 1090, 403 + Rr, 32, 'upd', () => (live.id ? select(live.id) : G.chatPanel('update'))) // a click goes to the chat that is working
+    hit(8, 1090, 403 + Rr, 32, 'upd', () => (live.id ? select(live.id) : updateAct())) // a click goes to the chat that is working
     return
   }
   // plain words: a small square in the colour of how it stands, then what it says (gold when there is something to install)
@@ -338,7 +331,7 @@ export function drawUpdateRow(Rr) {
     nb: 1,
   })
   if (v.sub) text(v.sub, 405 + Rr, 1105, { size: 12, color: '#8c8a84', align: 'r' })
-  hit(8, 1090, 403 + Rr, 32, 'upd', () => G.chatPanel('update'))
+  hit(8, 1090, 403 + Rr, 32, 'upd', () => updateAct())
   if (v.kind === 'busy') st.dirty = true
 }
 

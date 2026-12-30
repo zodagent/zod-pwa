@@ -15,7 +15,7 @@ import { liveContext, liveWorkspace } from './mainLayout.js'
 import { menuIntro } from './menuAbout.js'
 import { setSchema } from './settingsSchema.js'
 import { G, V } from './shared.js'
-import { liveUpdate } from './sidebarRows.js'
+import { updateAct } from './sidebarRows.js'
 import { favs, showFavsOnly } from './wallFavs.js'
 import { loadList, uploadWall, wall } from './wallpaper.js'
 import { tile } from './wallTile.js'
@@ -54,6 +54,7 @@ const TAB_KIND = ['context', 'notifications', 'settings', 'wallpaper', 'shortcut
 /** Open a panel as an answer in the chat: in the chat that is open, or in a new one when none is. */
 function chatPanel(kind, only, said) {
   kind = typeof kind === 'number' ? TAB_KIND[kind] : kind
+  if (kind === 'update') return updateAct() // updates live in the footer row, never in a chat card
   const p = PANELS[kind]
   if (!p) return
   st.menu = null
@@ -73,7 +74,6 @@ function chatPanel(kind, only, said) {
   const id = st.sel,
     now = Date.now()
   if (kind === 'wallpaper' && !wall.list.length && !wall.listLoading) loadList(false)
-  if (kind === 'update') liveUpdate(true)
   if (kind === 'routines') liveRoutines()
   if (kind === 'connectors' || kind === 'context') liveContext()
   if (kind === 'context') liveWorkspace(true)

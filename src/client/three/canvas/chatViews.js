@@ -18,7 +18,6 @@ import { MONO } from './renderCore.js'
 import { runRoutine } from './routinesPage.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
-import { updateAct, updView } from './sidebarRows.js'
 
 /* ---------- notifications ---------- */
 function notifications(_b, X, c, width) {
@@ -302,46 +301,6 @@ function shortcuts(_b, X, c, width) {
   })
 }
 
-/* ---------- updates ---------- */
-function updates(_b, X, c, width) {
-  return plain(X, c, width, (x, y, w) => {
-    const v = updView(),
-      busy = v.kind === 'busy',
-      title =
-        {
-          ok: 'Zod is up to date',
-          update: 'A newer Zod is ready',
-          restart: 'Restart to finish updating',
-          error: 'I could not check',
-          busy: 'Checking…',
-        }[v.kind] || v.label,
-      act = v.kind === 'update' ? 'Install and restart' : v.kind === 'restart' ? 'Restart now' : 'Check again',
-      hint = `${v.sub ? `${v.sub}. ` : ''}${v.kind === 'ok' ? 'I check on my own now and then, and install without losing your chats or settings.' : v.kind === 'update' || v.kind === 'restart' ? 'Installing keeps your chats and settings. I will say when it is done.' : v.kind === 'error' ? 'Check your connection and try again.' : ''}`
-    if (busy) dirty()
-    let yy = y + headline(x, y, w, title, v.kind === 'ok' ? '#3fb97a' : v.kind === 'error' ? '#e5534b' : '#e8b84a')
-    if (v.label !== title) yy += hintLine(x, yy, w, [{ label: v.label, dim: true }], 'upl')
-    if (hint) yy += hintLine(x, yy, w, [{ label: hint, dim: true }], 'uph')
-    if (!busy)
-      yy += hintLine(
-        x,
-        yy,
-        w,
-        [
-          {
-            label: act,
-            on: v.kind !== 'ok',
-            fn: () => {
-              note('info', v.kind === 'ok' || v.kind === 'error' ? 'Checking for updates…' : 'Updating Zod…')
-              updateAct()
-            },
-          },
-        ],
-        'up',
-      )
-    return yy - y
-  })
-}
-
 /* ---------- search ---------- */
 function search(_b, X, c, width) {
   return plain(X, c, width, (x, y, w) => {
@@ -439,7 +398,6 @@ function home(_b, X, c, width) {
     { sub: 'Keys for the things you do', ...go('Keyboard shortcuts', 'shortcuts') },
     { sub: 'How full this chat is', ...go('Context', 'context') },
     { sub: 'Your messages, by day', ...go('Usage', 'usage') },
-    { sub: 'Is there a newer Zod?', ...go('Updates', 'update') },
     { sub: 'Find a chat', ...go('Search', 'search') },
   ]
   return plain(X, c, width, (x, y, w) => {
@@ -454,7 +412,6 @@ G.viewBlocks = {
   'zod-shortcuts': shortcuts,
   'zod-context': context,
   'zod-home': home,
-  'zod-update': updates,
   'zod-search': search,
 }
 
@@ -469,7 +426,6 @@ const WHERE = [
   [/^connectors?$/, 'connectors'],
   [/^usage$/, 'usage'],
   [/^context$/, 'context'],
-  [/^updates?$/, 'update'],
   [/^search$/, 'search'],
   [/^(menu|home|help|everything|what can i do)$/, 'home'],
 ]
