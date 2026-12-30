@@ -19,14 +19,18 @@ const customOf = (win) => readJson(win, SETTINGS, {}).customTheme || null
 
 const nameOf = (url) => (url ? decodeURIComponent(url.split('/').pop() || '').replace(/\.[a-z]+$/i, '') : '')
 
-/** What is chosen now, from what the daemon says (`j.models.look`): { theme, colour: 'default' | 'custom' | name, wall: name }. An older daemon does not say: the app's own default (dark). */
-export function lookNow(j) {
-  const l = j?.models?.look
-  const a = l?.appearance
+/** What is chosen now, as the app has it: what the daemon's settings say (`j.models.look`), else this browser's own copy of them (the app keeps one), else the app's default (dark, no wallpaper).
+ * { theme: 'dark' | 'light' | 'auto', colour: 'default' | 'custom' | a theme's name, wall: the wallpaper's name }. */
+export function lookNow(j, win) {
+  const l = j?.models?.look || {}
+  const mine = win ? readJson(win, SETTINGS, {}) : {}
+  const a = l.appearance || mine.theme
+  const c = l.colorTheme || (mine.cTheme && mine.cTheme !== 'zod' ? mine.cTheme : 'default')
+  const url = String(l.wallUrl || (win ? readJson(win, 'zod3.wallUrl', '') : '') || mine.wallUrl || '')
   return {
     theme: a === 'light' || a === 'auto' ? a : 'dark',
-    colour: l?.colorTheme || 'default',
-    wall: nameOf(String(l?.wallUrl || '')),
+    colour: c,
+    wall: url.startsWith('data:') || url.startsWith('blob:') ? 'Your picture' : nameOf(url),
   }
 }
 
@@ -34,8 +38,8 @@ const systemLight = (win) => !!win.matchMedia?.('(prefers-color-scheme: light)')
 
 /** The colours [page, text, accent] a look wears: its own, or the custom theme's. */
 export function coloursOf(win, look) {
-  if (look.colour === 'custom') {
-    const c = customOf(win)
+  if (look.colour !== 'default') {
+    const c = look.colour === 'custom' ? customOf(win) : readJson(win, SETTINGS, {}).themeKept?.[look.colour]
     if (c) return [c.b1, c.content, c.primary]
   }
   const light = look.theme === 'light' || (look.theme === 'auto' && systemLight(win))

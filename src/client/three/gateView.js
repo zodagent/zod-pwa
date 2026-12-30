@@ -205,12 +205,13 @@ const THEMES = [
 /** The look, chosen on the spot: never in the way of opening (done always). Palette tiles for the looks, a line to type a colour, and the wallpaper (another one, or browse). */
 function lookSteps(paired, look) {
   if (!look) return []
-  const custom = look.colour === 'custom'
+  const custom = look.colour !== 'default' // a colour theme (made here, or chosen in Settings)
+  const named = look.colour === 'custom' ? 'Your colour' : look.colour.charAt(0).toUpperCase() + look.colour.slice(1)
   return [
     {
       id: 'theme',
       title: 'Theme',
-      detail: custom ? 'Your colour' : THEMES.find(([id]) => id === look.theme)?.[1] || '',
+      detail: custom ? named : THEMES.find(([id]) => id === look.theme)?.[1] || '',
       state: paired ? 'done' : 'wait',
       choices: THEMES.map(([id, label, [bg, fg, dots]]) => ({
         id,

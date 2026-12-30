@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.11] — 2026-12-30
+
+- Theme and Wallpaper on the splash show what the app really has: the daemon's settings, else this browser's own copy of them (a colour theme chosen in Settings by its name, a picture of your own as "Your picture"), else the app's default. The splash wears the colours of the theme in use, including a built-in colour theme once the app has kept it.
+
 ## [4.1.10] — 2026-12-30
 
 - Tool calls in a chat are one quiet card: a line per step ("Ran" quiet, the command or file as the line, a chevron after it that opens it), a hairline between steps, nothing at the right end unless it failed or is running (its time and model show when you point at it or open it). Opened, a command shows as a code block with its output under it.

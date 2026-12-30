@@ -117,7 +117,7 @@ function createActions(win, ui, look, setSkip, lastJ) {
     wallPalette: () => wallPalette(win),
     /** A colour of one's own ("teal", "#7a5cff"): the theme is made from it, in the mode in use. */
     async colour(text, clear) {
-      const t = colourTheme(win, text, lookNow(lastJ()).theme === 'light' ? 'light' : 'dark')
+      const t = colourTheme(win, text, lookNow(lastJ(), win).theme === 'light' ? 'light' : 'dark')
       if (!t) return ui()?.say('That is not a colour: try a name such as teal, or a code such as #7a5cff.')
       await post(win, '/api/settings/patch', { patch: { appearance: t.mode, colorTheme: 'custom' } })
       clear()
@@ -293,10 +293,10 @@ export function startSplashGate(win = window) {
     if (!splash || !shouldGate(win)) return null
     let lastJ = null // the daemon's last answer
     let wornLook = '' // the colours the splash wears now
-    if (!hasColours(win)) showLook(win, lookNow(null)) // never run here: the app's own default (dark)
+    if (!hasColours(win)) showLook(win, lookNow(null, win)) // never run here: the app's own default (dark)
     /** The splash wears the colours of the look the daemon says is in use (the app's own colours for it). */
     const wear = (j) => {
-      const l = lookNow(j)
+      const l = lookNow(j, win)
       const k = `${l.theme}|${l.colour}`
       if (!j?.models?.look || k === wornLook) return
       wornLook = k
@@ -369,7 +369,7 @@ export function startSplashGate(win = window) {
     const draw = (v, j, animate = false) => {
       mounter.mount('splash')
       const { ui } = mounter
-      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(j))}`
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(j, win))}`
       if (key !== mounter.shown) {
         mounter.shown = key
         const first = animate && !showed && v.phase !== 'checking'
@@ -394,7 +394,7 @@ export function startSplashGate(win = window) {
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j) }), j, !open)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j, win) }), j, !open)
       }
     }
     /** All in place on the first look: show each check once, one by one, then wait for a key (or a click) before the app opens. True while it waits. */
@@ -433,7 +433,7 @@ export function startSplashGate(win = window) {
       lastJ = j
       wear(j)
       const waited = extSince ? Date.now() - extSince : 0
-      const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j) })
+      const v = gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j, win) })
       if (v.phase === 'ready') {
         bad = 0
         lastGood = j

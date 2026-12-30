@@ -296,7 +296,7 @@ describe('splash gate: the look', () => {
       password: true,
       extension: { connected: true },
     }
-    const v = gateView(up, { env: linux, look: { theme: 'dark', wall: 'Mario sitting roof' } })
+    const v = gateView(up, { env: linux, look: { theme: 'dark', colour: 'default', wall: 'Mario sitting roof' } })
     expect(v.phase).toBe('ready')
     const theme = v.steps.find((s) => s.id === 'theme')
     expect(theme.choices.map((c) => `${c.id}${c.on ? '*' : ''}`)).toEqual(['dark*', 'light', 'auto'])
