@@ -20,7 +20,7 @@ function pkgVersion() {
 // `ENV.BUILD_VERSION` / `ENV.DEV` / `ENV.BASE_PATH` read would be empty.
 // (Per-property `define`s don't help because the source reads them off the
 // captured local `ENV`, not the `import.meta.env` expression directly.)
-export function envDefines(prod) {
+export function envDefines(prod, buildId = '') {
   const basePath = process.env.BASE_PATH || ''
   return {
     'import.meta.env': JSON.stringify({
@@ -28,6 +28,7 @@ export function envDefines(prod) {
       DEV: !prod,
       MODE: prod ? 'production' : 'development',
       BUILD_VERSION: pkgVersion(),
+      BUILD_ID: buildId, // the moment this bundle was built: what the page compares with version.json to know it is stale
       BASE_PATH: basePath,
     }),
   }

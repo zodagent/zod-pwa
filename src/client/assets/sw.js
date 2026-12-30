@@ -2,6 +2,8 @@
 // It never touches the API, sockets or the MCP endpoint, and it never serves an old page when the network works (pages are network-first),
 // so a content update shows at the next load. Only the app's own built files (hashed bundles, fonts, icons) are kept for offline.
 const CACHE = 'zod-shell-v1'
+// the app may live under a path (GitHub Pages: /zod-pwa/): every pattern below is read relative to where this worker is
+const BASE = new URL(self.registration?.scope || self.location.href).pathname.replace(/\/$/, '')
 // Hashed bundles never change under their name: cache-first. Everything else kept for offline (icons, manifest, fonts, vendor) can change under its name,
 // so the network is asked first and the saved copy is used only when it fails.
 const HASHED = /^\/assets\/[^/]+-[a-z0-9]{6,}\.(js|css)$/i
@@ -30,7 +32,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || req.headers.has('range')) return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
-  if (/^\/(api|mcp|zod-browser|ws)(\/|$)/.test(url.pathname)) return
+  const path = url.pathname.startsWith(`${BASE}/`) ? url.pathname.slice(BASE.length) : url.pathname
+  if (/^\/(api|mcp|zod-browser|ws)(\/|$)/.test(path)) return
 
   if (req.mode === 'navigate') {
     // the page: the network first; the saved copy only when the network fails
@@ -47,7 +50,7 @@ self.addEventListener('fetch', (e) => {
     )
     return
   }
-  if (!KEEP.some((re) => re.test(url.pathname))) return
+  if (!KEEP.some((re) => re.test(path))) return
   const store = (res) => {
     if (res.ok) {
       const copy = res.clone()
@@ -55,7 +58,7 @@ self.addEventListener('fetch', (e) => {
     }
     return res
   }
-  if (HASHED.test(url.pathname)) {
+  if (HASHED.test(path)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then(store)))
     return
   }

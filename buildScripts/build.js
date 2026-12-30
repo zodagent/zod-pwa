@@ -12,6 +12,7 @@ import { build as bunBuild } from 'bun'
 import { envDefines } from './lib/env-defines.js'
 import { ROOT } from './lib/paths.js'
 
+const BUILD_ID = new Date().toISOString() // one id for the bundle and for version.json: the page knows which build it is, not which build is live
 const _pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
 // ZOD_DIST=/some/folder builds there instead (two people building at once would delete each other's dist/)
 const DIST = process.env.ZOD_DIST ? resolve(process.env.ZOD_DIST) : join(ROOT, 'dist')
@@ -24,7 +25,7 @@ async function bundleJs({ entry, outdir, naming, target = 'browser', minify = tr
     target,
     minify,
     external,
-    define: envDefines(true),
+    define: envDefines(true, BUILD_ID),
   })
   if (res.logs.some((l) => l.level === 'error')) throw new Error(res.logs.map((l) => l.message).join('\n'))
   const out = res.outputs[0]
@@ -94,10 +95,7 @@ async function main() {
           .map((l) => l.slice(2).trim()),
       }
     : null
-  writeFileSync(
-    join(DIST, 'version.json'),
-    JSON.stringify({ version: pkg.version, build: new Date().toISOString(), notes }, null, 2),
-  )
+  writeFileSync(join(DIST, 'version.json'), JSON.stringify({ version: pkg.version, build: BUILD_ID, notes }, null, 2))
   // GitHub Pages serves 404.html for unknown paths and must not run Jekyll over the files
   writeFileSync(join(DIST, '.nojekyll'), '')
   console.log('version ->', pkg.version)

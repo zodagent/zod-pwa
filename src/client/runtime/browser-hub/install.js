@@ -128,7 +128,8 @@ async function installBrowserHub(win = window) {
   const stop = new AbortController()
   const page = {
     version: v.version || '0.0.0',
-    build: v.build || '',
+    // the build this page's own code was made in (baked in at build time); version.json says which is live, so a stale page is told it is stale
+    build: import.meta.env?.BUILD_ID || v.build || '',
     versionUrl,
     base: win.document.baseURI,
     reload: () => void reload(win),
