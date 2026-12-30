@@ -1,8 +1,8 @@
 import { conv, dirty, msgsOf, select, st } from './appState.js'
 import { LIVE, liveMode, liveRoutines, startChat } from './chatActions.js'
-import { ask, plain, tiles } from './chatAsk.js'
+import { ask, plain } from './chatAsk.js'
 import { headline, hintLine } from './chatMin.js'
-import { fence, PANELS, TITLES } from './chatPanelTexts.js'
+import { PANELS, TITLES } from './chatPanelTexts.js'
 import { rowsCard } from './chatRows.js'
 import { note } from './chatSay.js'
 import './chatUiNotes.js'
@@ -82,7 +82,6 @@ function chatPanel(kind, only, said) {
   const key = `${kind}:${only || '*'}`
   if (msgs.at(-1)?.panelKey === key) return showLast() // the same screen is already the last message: pressing again does not stack another
   msgs.push({ r: 'u', t: said || p.ask, ts: now, local: true })
-  if (kind === 'settings' && !only) return overview()
   msgs.push({
     r: 'a',
     t: p.md(only),
@@ -159,71 +158,9 @@ PANELS.update.follow = [{ label: 'What changed in the last version?', key: 'upda
 
 const ICONS = {
   theme: 'sun',
-  chat: 'chat',
   wallpaper: 'image',
   language: 'globe',
-  browser: 'monitor',
-  approvals: 'shield',
   provider: 'cpu',
-  gitbackup: 'branch',
-  folder: 'folder',
-}
-
-/** Where one group stands, in a few words: its first two answers. */
-function standing(g) {
-  const bits = []
-  for (const r of g.rows) {
-    if (bits.length > 1) break
-    if (r.show && !r.show()) continue
-    if (r.t === 'toggle') bits.push(`${r.l} ${r.get() ? 'on' : 'off'}`)
-    else if (r.t === 'seg' || r.t === 'select') bits.push(String(r.get()))
-  }
-  return bits.join(' · ') || g.desc || ''
-}
-
-/** Settings is a conversation, not a wall of controls: Zod says where things stand, and each group is a tile to open (or say what you want). */
-function overview() {
-  say1(
-    `Here are your settings, by what they do. Press a tile to see and change that group, or just tell me in your own words, for example *make it light* or *turn the sound off*, and I will do it and say what I did.\n\n${fence('zod-tiles')}`,
-    [],
-    'settings:*',
-  )
-}
-
-/** The overview: the things people change most as answers right there, then a tile for each group with where it stands. */
-function tilesCard(_b, X, c, width) {
-  const groups = setSchema().filter((s) => s.rows?.length),
-    list = groups.map((g) => ({
-      icon: ICONS[g.id],
-      title: g.title,
-      sub: g.id === 'provider' && LIVE && !st.linked ? 'Needs a model: not linked yet' : standing(g),
-      warn: g.id === 'provider' && LIVE && !st.linked,
-      fn: () => G.answer({ label: g.title, key: `settings:${g.id}`, run: () => group(g.id) }),
-    }))
-  return plain(X, c, width, (x, y, w) => {
-    const h = ask(x, y, w, [{ head: 'EVERYTHING, BY WHAT IT DOES' }], 'qk')
-    return h + tiles(x, y + h, w, list, 'stl')
-  })
-}
-
-/** One group of settings, as a short message: its heading and questions, then where to go next. */
-function group(id) {
-  const all = setSchema().filter((s) => s.rows?.length),
-    i = all.findIndex((s) => s.id === id)
-  if (i < 0) return
-  const next = all[(i + 1) % all.length],
-    prev = all[(i + all.length - 1) % all.length]
-  say1(
-    `${fence('zod-settings', { section: id })}\n${id === 'theme' ? `${fence('zod-themes')}\n` : ''}Press any answer and I change it at once, then tell you. Where to next?`,
-    [
-      { label: '← All settings', key: 'settings:*', run: overview },
-      { label: `Next: ${next.title}`, key: `settings:${next.id}`, run: () => group(next.id) },
-      ...(prev.id !== next.id
-        ? [{ label: `Back: ${prev.title}`, key: `settings:${prev.id}`, run: () => group(prev.id) }]
-        : []),
-    ],
-    `settings:${id}`,
-  )
 }
 
 G.chatPanel = chatPanel
@@ -487,7 +424,6 @@ function wallCard(_b, X, c, width) {
 const BLOCKS = {
   'zod-wallpapers': wallCard,
   'zod-settings': settingsCard,
-  'zod-tiles': tilesCard,
   'zod-session': sessionCard,
   'zod-menu': menuCard,
 }

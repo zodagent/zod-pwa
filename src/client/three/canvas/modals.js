@@ -505,12 +505,8 @@ export function rightLayout() {
     items.push({ k: 'bell' })
     if (V.W >= 1000 && (!LIVE || NATIVE())) items.push({ k: 'win', n: 0 }, { k: 'win', n: 1 }, { k: 'win', n: 2 })
   } else items.push({ k: 'bell' })
-  // the unread count sits right beside the bell, on its right: the bell moves left to make room, so the count never touches the window's edge or the next button
-  const room = (st.notes || []).some((n) => n.unread) ? 23 : 0
-  const bellAt = items.findIndex((it) => it.k === 'bell')
   items.forEach((it, j) => {
-    // the bell and whatever sits before it (the connection icon) move left together, so the count never lands on a neighbour
-    it.x = V.W - 22 - 32 * (items.length - 1 - j) - (j <= bellAt ? room : 0)
+    it.x = V.W - 22 - 32 * (items.length - 1 - j)
   })
   return { items, start: items[0].x - 16 }
 }

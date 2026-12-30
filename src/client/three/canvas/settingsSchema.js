@@ -8,8 +8,6 @@ import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
 
-const OPENROUTER = 'https://openrouter.ai/api/v1'
-
 export function setSchema() {
   const S = st.settings,
     set_ = (k) => (v) => {
@@ -106,24 +104,8 @@ export function setSchema() {
       tag: 'provider model key',
       rows: [
         {
-          t: 'info',
-          l: !LIVE ? 'Demo mode' : st.linked ? `Linked: ${st.model}` : 'Not linked yet',
-          d: !LIVE
-            ? 'Nothing is linked in the demo.'
-            : st.linked
-              ? 'Zod is ready to answer.'
-              : 'Do step 1 and 2 below. It links by itself.',
-        },
-        {
-          t: 'button',
-          l: '1. Get a free key',
-          d: 'Opens openrouter.ai/keys. Sign in, press Create key, copy it.',
-          label: 'Open',
-          fn: () => window.open('https://openrouter.ai/keys', '_blank', 'noopener'),
-        },
-        {
           t: 'input',
-          l: '2. Paste the key',
+          l: 'Key',
           d: 'Saved on this computer only.',
           key: 'llmApiKey',
           ph: 'sk-or-…',
@@ -156,23 +138,30 @@ export function setSchema() {
           show: () => modelChoices().length > 0,
         },
         {
-          t: 'toggle',
-          l: 'Use another provider',
-          d: 'Ollama, LM Studio or any OpenAI-compatible address, instead of OpenRouter.',
-          get: () => !!st.provAdv || (!!S.llmBaseUrl && S.llmBaseUrl !== OPENROUTER),
-          set: (v) => {
-            st.provAdv = v
-            if (!v) S.llmBaseUrl = OPENROUTER
-            V.persist()
-          },
+          t: 'input',
+          l: 'Decision model',
+          d: 'The model name, for example typesafe/jev-1.16.',
+          key: 'decisionModel',
+          ph: 'typesafe/jev-1.16',
+          show: () => !modelChoices('decision').length,
         },
         {
-          t: 'input',
-          l: 'Address',
-          d: 'The provider’s OpenAI-compatible address.',
-          key: 'llmBaseUrl',
-          ph: OPENROUTER,
-          show: () => !!st.provAdv || (!!S.llmBaseUrl && S.llmBaseUrl !== OPENROUTER),
+          t: 'select',
+          l: 'Decision model',
+          d: 'Picks what Zod does next. Type to search or enter your own.',
+          get opts() {
+            return modelChoices('decision')
+          },
+          custom: true,
+          key: 'decisionModel',
+          wide: true,
+          cap: 6,
+          get: () => S.decisionModel || '',
+          set: (v) => {
+            S.decisionModel = v
+            V.persist()
+          },
+          show: () => modelChoices('decision').length > 0,
         },
       ],
     },

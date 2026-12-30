@@ -310,20 +310,8 @@ export function drawHeaderRight() {
         },
         st.right && st.tab === 1,
       )
-      {
-        const un = (st.notes || []).filter((n) => n.unread).length
-        if (un > 0) {
-          // the count is plain red words (no pill), big, right beside the bell on its right (rightLayout moved the bell left to make room)
-          const label = String(un > 9 ? '9+' : un)
-          const lw = mw(label, 13, 700)
-          text(label, x + 11, y - 7, { size: 13, weight: 700, color: H_(`${id}n`) ? '#ff6b63' : '#e5534b', nb: 1 })
-          // the count opens the notifications too, exactly as the bell does
-          hit(x + 10, y - 14, lw + 8, 28, `${id}n`, () => {
-            if (st.right && st.tab === 1) setRight(false)
-            else setTab(1)
-          })
-        }
-      }
+      // unread notifications: a small red dot on the bell, no number
+      if ((st.notes || []).some((n) => n.unread)) disc(x + 7, y - 7, 4, '#e5534b')
     }
   })
 }
