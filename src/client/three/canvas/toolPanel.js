@@ -32,6 +32,13 @@ export const toolFailed = (r) =>
 
 // a call is loading only while the server is answering its chat: one left 'running' by a run that died is interrupted, never loading for ever
 const unfinished = (r) => r.status === 'running' || (!r.status && r.result == null)
+/** The word for a call that did not go well: it was refused, it was cut off (the run ended with it still going), or it failed. */
+const stateWord = (r) =>
+  /denied|blocked|refused|rejected/i.test(String(r.status || r.error || ''))
+    ? 'denied'
+    : unfinished(r) && r.status === 'running'
+      ? 'interrupted'
+      : 'failed'
 export const toolRunning = (r) => unfinished(r) && RUNNING.has(st.sel)
 
 /** The folded line of a set of rows: what was done in plain words, how many failed and how long it took. */
@@ -192,8 +199,13 @@ export function toolPanel(list, X0, W0, c, idp) {
       text(G.brl('orbit'), right, cy, { size: 13, fam: MONO, color: '#e8b84a', align: 'r' })
       right -= 26
     } else if (bad) {
-      text('failed', right, cy, { size: 11.5, color: '#e5857d', align: 'r' })
-      right -= mw('failed', 11.5) + 12
+      const word = stateWord(r)
+      text(word, right, cy, { size: 11.5, color: '#e5857d', align: 'r' })
+      right -= mw(word, 11.5) + 12
+    } else {
+      // finished well: a small tick in the theme's "done" green, so every state has a mark (working, done, failed, interrupted, denied)
+      icon('check', right - 6, cy, 13, '#4ec27a', 1.8)
+      right -= 24
     }
     const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
     if (!run && !bad && (hv || open)) {

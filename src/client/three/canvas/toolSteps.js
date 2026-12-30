@@ -47,7 +47,10 @@ export function foldSteps(list, verbOf) {
       start: first.tool,
       count: run.length,
       verb: first.tv.verb,
-      subj: subjects.join(', '),
+      subj:
+        subjects.length > 2
+          ? `${subjects.slice(0, 2).join(', ')} and ${subjects.length - 2} more`
+          : subjects.join(', '),
       kind: first.tv.kind,
       steps: run.map((s) => ({ tool: s.tool, decisions: s.decisions })),
     })

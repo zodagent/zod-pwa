@@ -137,3 +137,9 @@ test('the folded line says what was done in plain words, with failures and the t
     subj: 'Listed the tabs › Waited',
   })
 })
+
+test('a long run of the same call says the first two and how many more', () => {
+  const rows = ['a', 'b', 'c', 'd'].map((p) => ({ name: 'fs_read', args: { tool: 'fs_read', path: `src/${p}.js` } }))
+  const [g] = foldSteps(rows, toolVerb)
+  expect(g).toMatchObject({ type: 'group', count: 4, subj: 'a.js, b.js and 2 more' })
+})

@@ -241,7 +241,9 @@ export function toolHeadline(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } =
         ? words[0]
         : verbs.size === 1
           ? `${[...verbs][0]} ×${calls.length}`
-          : `Used ${calls.length} tools`
+          : calls.every((r) => toolVerb(r).kind === 'command')
+            ? `Ran ${calls.length} commands`
+            : `Used ${calls.length} tools`
   }
   return `${main}${bad ? `  ·  ${bad} failed` : ''}${ms ? `  ·  ${fmt(ms)}` : ''}`
 }

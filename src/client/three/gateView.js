@@ -185,13 +185,8 @@ const agentStep = (j, paired) => {
   return { id: 'agent', title: 'Agent ready', detail: 'Runs in the daemon.', state: 'done' }
 }
 
-// before the daemon has answered: every check is listed, none known yet
-const CHECKING = [
-  ['daemon', 'Daemon'],
-  ['login', 'Login'],
-  ['password', 'Password'],
-  ['extension', 'Extension'],
-].map(([id, title]) => ({ id, title, detail: 'Checking…', state: 'wait' }))
+// before the daemon has answered: nothing is listed (the splash's own loading line says so); the checks appear as they are known
+const CHECKING = []
 
 const QUIET = new Set(['agent', 'chat', 'decision'])
 

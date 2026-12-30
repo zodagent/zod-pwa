@@ -23,9 +23,9 @@ import { shortModel, stampOf } from './stamp.js'
 import { liveLine } from './statusLive.js'
 import { thoughtLine, thoughtTail } from './thoughtBlock.js'
 import { headlineOf, manyToolsLine, toolFailed, toolPanel } from './toolPanel.js'
-import { replyStatus, runSummary } from './toolRunLine.js'
+import { replyStatus } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
-import { toolSummary } from './toolWords.js'
+import { toolSummary, toolVerb } from './toolWords.js'
 import { lastUser, mx, paraLine, reflow, wrap } from './uiControls.js'
 
 function flow(blocks, c) {
@@ -237,7 +237,10 @@ function flow(blocks, c) {
       // each call is drawn where it happened in the reply (its `at`), so the words and the work read in order; an older chat without `at` keeps the one group above the text
       const sgid0 = m?.mid ? `a:${m.mid}:` : m?.ts ? `a:${m.ts}:` : gid
       const inline = !!m?.tools?.length && m.tools.every((t) => Number.isInteger(t.at))
-      if (!inline && (m?.tools?.length || m?.steps?.length)) {
+      if (
+        !inline &&
+        (m?.tools?.some((t) => toolVerb(t).kind !== 'decision') || (!m?.tools?.length && m?.steps?.length))
+      ) {
         const tl0 = m.tools || [],
           // the reply's own id, not its place on the screen: a place changes with every tool that lands and the open/shut state was lost (it flickered)
           sgid = m.mid ? `a:${m.mid}:` : m.ts ? `a:${m.ts}:` : gid,
@@ -334,9 +337,6 @@ function flow(blocks, c) {
       }
       const chg = m && done ? changesCard(m, X, many ? res.bottom - 12 : res.bottom, V.TW) : 0 // the files this reply changed, right under its words (changesCard.js)
       if (chg) res = { ...res, bottom: res.bottom + chg }
-      // who decided and who wrote it: one quiet line under the words (a long run's), not a block above them
-      const who = m && done && m.tools?.length >= 3 ? runSummary(m, X, res.bottom + 10, V.TW) : 0
-      if (who) res = { ...res, bottom: res.bottom + who + 10 }
       if (m && done) {
         const act = (ic) => ({
           ic: ic === 'copy' && justCopied(gid + ic) ? 'check' : ic,

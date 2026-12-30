@@ -75,8 +75,7 @@ describe('splash gate: what it shows', () => {
   test('nothing known yet: a quiet checking state, no steps', () => {
     const v = gateView(null)
     expect(v.phase).toBe('checking')
-    expect(v.steps.map((x) => x.id)).toEqual(['daemon', 'login', 'password', 'extension'])
-    expect(v.steps.every((x) => x.state === 'wait')).toBe(true)
+    expect(v.steps).toEqual([])
   })
 
   test('no daemon: only that check is shown (the rest cannot be known), with the install line for this system', () => {

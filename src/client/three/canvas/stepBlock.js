@@ -46,5 +46,11 @@ export function stepBlock(c) {
     const list = batchBlock({ name, a, parsed, w })
     return plainBody({ ...o, lead: list ? [...failedFirst(), list] : undefined, json: true })
   }
-  return plainBody({ ...o, gist: tv.kind === 'search' || tv.kind === 'page' })
+  // any other call, the way a terminal shows it: "$ tool arguments" with a copy button, its state in a word, and what came back under it
+  const given = a && Object.keys(a).length ? JSON.stringify(a) : ''
+  return plainBody({
+    ...o,
+    lead: [commandBlock({ cmd: `${name || 'call'} ${given}`.trim(), raw, parsed, bad, run, w, key, id })],
+    noDetails: true,
+  })
 }

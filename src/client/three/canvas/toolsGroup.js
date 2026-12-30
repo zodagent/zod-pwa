@@ -15,6 +15,7 @@ const TOP = SP.fold / 2
 /** A group of calls as one line (or their steps when open). `key` is where its open/shut is remembered, `idp` keys the rows inside. Returns where the next line's middle is. */
 function toolsGroupLine(group, X, c, key, idp) {
   // one call is its own step line: a headline over it would only say the same sentence twice
+  if (callCount(group) === 0) return c // only the model's own choices: nothing to show
   if (callCount(group) === 1) return toolPanel(group, X, V.TW, c - SP.step / 2, idp) + TOP + SP.unit
   const open = st.toolOpen[key] != null ? !!st.toolOpen[key] : st.settings.openDetails === true,
     tl = headlineOf(group) // "Used 3 tools · 2.4 s", or the one thing it did in a sentence
