@@ -481,3 +481,44 @@ describe('a client that writes the words sees the pictures', () => {
     expect(withPicture[0].images[0]).toBe('data:image/png;base64,iVBORw0KGgo=')
   })
 })
+
+describe('the setup screen sets the models', () => {
+  test('provider and model settings are patched into the settings, nothing else is', async () => {
+    const w = make({ settings: { yolo: false } })
+    const r = await w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/settings/patch',
+      body: JSON.stringify({
+        patch: {
+          llmBaseUrl: 'http://localhost:11434/v1',
+          llmModel: 'llama3',
+          yolo: true,
+          permAsk: 'allow',
+          decisionModel: 'jev/1',
+        },
+      }),
+    })
+    expect(r.json.set.sort()).toEqual(['decisionModel', 'llmBaseUrl', 'llmModel'])
+    const saved = JSON.parse(readFileSync(join(w.dir, 'files', 'workspace', 'settings.json'), 'utf8'))
+    expect(saved).toMatchObject({
+      llmBaseUrl: 'http://localhost:11434/v1',
+      llmModel: 'llama3',
+      decisionModel: 'jev/1',
+      yolo: false,
+    })
+    expect(saved.permAsk).toBeUndefined()
+    expect(
+      (
+        await w.host.call({
+          caller: w.mcp(),
+          method: 'POST',
+          path: '/api/settings/patch',
+          body: '{"patch":{"llmModel":"x"}}',
+        })
+      ).status,
+    ).toBe(403) // a client cannot
+    const u = (await w.host.call({ caller: w.owner, method: 'GET', path: '/api/unified' })).json
+    expect(u.model).toMatchObject({ ready: true, base: 'http://localhost:11434/v1', name: 'llama3' }) // a local provider needs no key
+  })
+})

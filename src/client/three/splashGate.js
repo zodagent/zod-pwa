@@ -104,6 +104,32 @@ function createActions(win, ui, look, setSkip) {
       setSkip(id)
       void look()
     },
+    /** The provider (an address, a preset) and its key: the address is a setting, the key goes to the daemon's secrets. */
+    async saveProvider({ base, key }, clear) {
+      ui()?.say('Connecting…')
+      const a = base ? await post(win, '/api/settings/patch', { patch: { llmBaseUrl: base } }) : { ok: true }
+      const b = key ? await post(win, '/api/daemon/hub/secret', { name: 'llmApiKey', value: key }) : { ok: true }
+      clear()
+      ui()?.say(a?.ok && b?.ok ? '' : a?.error || b?.error || 'That was not saved.')
+      void look()
+    },
+    /** The models the provider lists (the decision model's own ones first for `decision`). */
+    async models(kind) {
+      try {
+        const r = await (await win.fetch(`/api/models${kind === 'decision' ? '?for=decision' : ''}`)).json()
+        return Array.isArray(r?.models) ? r.models : []
+      } catch {
+        return []
+      }
+    },
+    async pickModel(kind, id) {
+      ui()?.say('Saving…')
+      const r = await post(win, '/api/settings/patch', {
+        patch: kind === 'decision' ? { decisionModel: id } : { llmModel: id },
+      })
+      ui()?.say(r?.ok ? '' : r?.error || 'That was not saved.')
+      void look()
+    },
     /** The model key: kept by the daemon (hub secrets), never in this page; one key links the chat model and the decision model. */
     async saveKey(key, clear) {
       ui()?.say('Connecting…')
@@ -224,6 +250,14 @@ export function startSplashGate(win = window) {
     try {
       skipped = JSON.parse(win.localStorage.getItem(SKIP_KEY) || '{}') || {}
     } catch {}
+    let appVersion = '' // this page's own version, shown at the foot of the setup screen
+    void win
+      .fetch('/api/updater/status')
+      .then((r) => r.json())
+      .then((j) => {
+        appVersion = String(j?.current || '')
+      })
+      .catch(() => {})
     let stopped = false
     let timer = 0
     let tries = 0
@@ -267,11 +301,12 @@ export function startSplashGate(win = window) {
     const draw = (v, j) => {
       mounter.mount(open ? 'overlay' : 'splash')
       const { ui } = mounter
-      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}`
+      const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}`
       if (key !== mounter.shown) {
         mounter.shown = key
         ui.show(v)
       }
+      ui.footer([appVersion && `Zod ${appVersion}`, j?.version && `daemon ${j.version}`].filter(Boolean).join(' · '))
       if (!ui.said() || /^(Looking|Waiting)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
     }
     /** The answer is not "ready": take in another tab's pairing, or show the panel (once the app is open, only a lost daemon or pairing brings it back). */

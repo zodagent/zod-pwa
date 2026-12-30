@@ -187,6 +187,10 @@ describe('splash gate: what it shows', () => {
     expect(gateView(up, { env: linux }).phase).toBe('ready')
   })
 
+  const linked_ = () => ({
+    ...up,
+    models: { chat: { ready: true, name: 'openrouter/free' }, decision: { ready: true, name: 'typesafe/jev-1.16' } },
+  })
   test('the models: no key is a field for it (one key links both models), a linked one shows its names, Later puts it off', () => {
     const none = {
       ...up,
@@ -194,7 +198,7 @@ describe('splash gate: what it shows', () => {
     }
     const v = gateView(none, { env: linux })
     expect(v.phase).toBe('setup')
-    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', field: 'key', skip: 'model' })
+    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', provider: true, skip: 'model' })
     expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
     // the decision model never holds the page: off, or not said by an older daemon, the chat model chooses the steps
     const chatOnly = { ...up, models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '' } } }
@@ -217,6 +221,10 @@ describe('splash gate: what it shows', () => {
       { env: linux },
     )
     expect(linked.phase).toBe('ready')
+    // a connected model can be changed (searched in the provider's list); the decision model too
+    const cfg = gateView({ ...linked_(), extension: { connected: false } }, { env: linux })
+    expect(cfg.steps[5].pick).toBe('chat')
+    expect(cfg.steps[6].pick).toBe('decision')
   })
 
   test('running, logged in and the agent up lets the page in', () => {

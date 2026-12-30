@@ -2,6 +2,7 @@
 // Generated from lucide@1.25 for the names canvasApp.js draws; every icon is a stroke, drawn round-capped like Lucide itself.
 export const ICONS = {
   plus: 'M5 12h14|M12 5v14',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|m16 17 5-5-5-5|M21 12H9',
   filetree:
     'M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z|M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z|M3 5a2 2 0 0 0 2 2h3|M3 3v13a2 2 0 0 0 2 2h3',
   terminal: 'm4 17 6-6-6-6|M12 19h8',

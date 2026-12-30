@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.3] — 2026-12-30
+
+- The setup screen sets what is not set: a provider (a preset or any OpenAI-compatible address) and its key, then a model picked from the provider's list with a search; the decision model too. The versions of this page and the daemon are at its foot; on a small window its left side scrolls (a thin bar in the primary colour on the left edge) and the wallpaper stays put. Log out is at the bottom right of the app.
+
 ## [4.1.2] — 2026-12-30
 
 - The setup screen no longer waits for the decision model: when the daemon does not say, or it is off, the page opens and the chat model chooses the steps. A client that writes the words is shown the screenshots a step took.

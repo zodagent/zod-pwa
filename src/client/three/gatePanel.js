@@ -1,5 +1,7 @@
 // The setup screen's drawing: the panel inside the splash (or over the app), in the website's design. splashGate.js decides what it shows and what its buttons do.
 
+import { modelPicker, providerForm } from './gateModels.js'
+
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
    light by default, dark when the system is */
@@ -11,6 +13,12 @@ export const PANEL_CSS = `
 #zboot.zsu-on #zsetup .zm2{display:none}
 #zboot.zsu-on .zp{background-color:var(--card);left:min(520px,46%)}
 #zboot.zsu-on .zm{flex:none;width:min(520px,46%);min-width:0}
+/* a small window: the left side scrolls, its bar on the extreme left edge in the primary colour (as the sidebar's), and the wallpaper stays where it is */
+#zboot.zsu-on .zm{height:100%;overflow-y:auto;overflow-x:hidden;direction:rtl;align-items:flex-end;justify-content:safe center;scrollbar-width:thin;scrollbar-color:var(--za) transparent}
+#zboot.zsu-on .zm>*{direction:ltr;text-align:left;align-self:flex-end;flex-shrink:0}
+#zboot.zsu-on .zm::-webkit-scrollbar{width:5px}
+#zboot.zsu-on .zm::-webkit-scrollbar-track{background:transparent}
+#zboot.zsu-on .zm::-webkit-scrollbar-thumb{background:var(--za);border-radius:4px}
 @media (max-width:900px){#zboot.zsu-on .zm{width:100%}#zboot.zsu-on .zp{display:none}}
 #zsetup{width:100%;max-width:460px;min-width:0;font:400 14px/1.5 var(--w-font,Inter,Arial,sans-serif);color:var(--label);-webkit-font-smoothing:antialiased}
 /* the rows are Settings' rows: the label, its quiet description under it, a hairline between rows, the control on the right or across the row, fields and buttons of its size and colours */
@@ -39,6 +47,15 @@ export const PANEL_CSS = `
 #zsetup input::placeholder{color:var(--hint)}
 #zsetup li.opt b::after{content:' · optional';font:400 12.5px var(--w-font);color:var(--mut)}
 #zsetup .zm2{margin:12px 0 0;min-height:1.5em;font-size:12.5px;color:var(--mut)}
+#zsetup .zblock{grid-column:1/-1;margin-top:10px}
+#zsetup .zblock>.zc{margin-top:0}
+#zsetup .zcol{flex-direction:column;align-items:stretch;gap:10px}
+#zsetup .zcol input,#zsetup .zcol button{flex:0 0 auto}
+#zsetup .zcol button[type=submit]{align-self:flex-start}
+#zsetup .zlist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
+#zsetup .zlist button{color:var(--label);font-size:13px;text-align:left}
+#zsetup .zfoot{margin:14px 0 0;font-size:11.5px;color:var(--hint)}
+#zsetup .zfoot:empty{display:none}
 #zsetup .zskip{display:block;width:auto;margin:6px 0 0;padding:0;font-size:14px;text-align:left;white-space:nowrap;color:var(--za,var(--ac))}
 #zgate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;background:var(--paper);color:var(--ink);font:400 15px/1.4 var(--w-font)}
 @keyframes zsup{50%{opacity:.35}}
@@ -135,6 +152,12 @@ function stepItem(win, s, on) {
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
   }
+  if (s.provider) li.append(providerForm(win, on))
+  if (s.pick) {
+    const p = modelPicker(win, s.pick, on)
+    const row = el(doc, 'div', { className: 'zc' }, p.toggle)
+    li.append(row, p.box)
+  }
   if (s.skip) {
     const later = el(doc, 'button', { type: 'button', textContent: 'Later' })
     later.onclick = () => on.skip(s.skip)
@@ -195,11 +218,15 @@ export function buildPanel(win, on) {
     hidden: true,
     onclick: on.skipExt,
   })
-  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip)
+  const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
+  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, foot)
   panel.setAttribute('aria-label', 'Set up Zod')
   return {
     panel,
     say,
+    footer: (text) => {
+      foot.textContent = text
+    },
     mirror: (el) => {
       mirror.el = el
       mirror.was = el?.textContent || ''

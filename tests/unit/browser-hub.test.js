@@ -81,7 +81,12 @@ describe('the hub answers the page', () => {
     expect(file).toContain('"llmModel": "m1"')
     expect(file).not.toContain('sk-secret')
     expect(secrets.llmApiKey).toBe('sk-secret-secret-secret')
-    expect((await hub.handle('GET', '/api/unified')).json.model).toEqual({ ready: true, name: 'm1', hasKey: true })
+    expect((await hub.handle('GET', '/api/unified')).json.model).toEqual({
+      ready: true,
+      name: 'm1',
+      hasKey: true,
+      base: 'https://p.test/v1',
+    })
   })
 
   test("the model list comes from the person's own provider", async () => {

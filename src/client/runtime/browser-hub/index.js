@@ -29,6 +29,7 @@ const NOT_HERE = {
     'This needs the Zod daemon on your computer. Install it from https://www.zodagent.com/resources/download, then pair it in Settings.',
 }
 const SECRET_KEYS = ['llmApiKey', 'decisionApiKey']
+const MODEL_SETTINGS = new Set(['llmBaseUrl', 'llmModel', 'decisionModel', 'decisionBaseUrl'])
 // what a page may ask of the daemon besides pairing: calls with no body, and calls whose body is picked field by field (nothing else is passed on)
 const DAEMON_PLAIN = new Set(['pause', 'resume', 'restart', 'quit', 'extension/install', 'sessions/clear'])
 const DAEMON_WITH_BODY = {
@@ -181,7 +182,7 @@ export function createBrowserHub({
   })
   const linked = () => {
     const p = providerOf(settingsCache, secretStore.get('llmApiKey'))
-    return { ready: p.ready, name: settingsCache.llmModel || 'openrouter/free', hasKey: !!p.key }
+    return { ready: p.ready, name: settingsCache.llmModel || 'openrouter/free', hasKey: !!p.key, base: p.base }
   }
 
   /** GET /api/models: the models of the linked provider; ?for=decision lists the decision model's own address, those that answer with decisions first. */
@@ -328,6 +329,14 @@ export function createBrowserHub({
       if (w) return w
     }
 
+    if (path === '/api/settings/patch' && method === 'POST') {
+      // the setup screen sets the provider and the models: only these keys, merged into the settings (never a key or a permission)
+      const patch = Object.fromEntries(
+        Object.entries(body.patch || {}).filter(([k, v]) => MODEL_SETTINGS.has(k) && typeof v === 'string'),
+      )
+      await setSettings(patch)
+      return json({ ok: true, set: Object.keys(patch) })
+    }
     const shot = /^\/api\/shots\/([\w-]{1,80})$/.exec(path) // a picture a tool returned (a screenshot), kept as a file of the hub
     if (shot && method === 'GET') {
       const dataUrl = await files.read(`shots/${shot[1]}.txt`)

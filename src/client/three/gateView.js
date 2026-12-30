@@ -99,35 +99,46 @@ const extensionStep = (j, env, o, paired, ext) => {
   }
 }
 
-const KEY_HELP = 'It writes the words. Paste a key (a free OpenRouter key works, openrouter.ai/keys).'
+const KEY_HELP =
+  'It writes the words. Pick a provider and paste its key (a free OpenRouter key works, openrouter.ai/keys).'
 const DEC_HELP = 'It chooses each step; it uses the same key.'
 const DEC_OFF = 'The chat model chooses the steps. Turn the decision model on in Settings > Models.'
 /** What a model row says: its name when it is connected, else (once logged in) that it was put off, or how to connect it. */
 const modelDetail = (model, paired, skipped, help) =>
   model?.ready ? String(model.name || '') : !paired ? '' : skipped ? 'Skipped.' : help
 
-/** The models: one key links the chat model, and the decision model uses it too. `j.models` is what the daemon's agent says; a daemon that does not say is taken as done. */
-function modelSteps(j, paired, o) {
-  const m = j.models
-  const skipped = !!o.skipped?.model
-  const chatOk = !m || !!m.chat?.ready || skipped
-  const chat = {
+const chatStep = (m, paired, skipped) => {
+  const ready = !!m?.chat?.ready
+  const ok = !m || ready || skipped
+  return {
     id: 'chat',
-    title: m?.chat?.ready ? 'Chat model connected' : 'Connect a chat model',
+    title: ready ? 'Chat model connected' : 'Connect a chat model',
     detail: modelDetail(m?.chat, paired, skipped, KEY_HELP),
-    state: !paired ? 'wait' : chatOk ? 'done' : 'now',
-    ...(!chatOk && paired ? { field: 'key', skip: 'model' } : {}),
+    state: !paired ? 'wait' : ok ? 'done' : 'now',
+    ...(!ok && paired ? { provider: true, skip: 'model' } : {}),
+    ...(ready ? { pick: 'chat' } : {}),
   }
-  // the decision model never holds the page: a daemon that does not say, or one with it off, goes on (the chat model then chooses the steps), and it is said so
-  const decKnown = m?.decision !== undefined
-  const decReady = !decKnown || !!m.decision.ready
-  const dec = {
+}
+
+// the decision model never holds the page: a daemon that does not say, or one with it off, goes on (the chat model then chooses the steps), and it is said so
+function decisionStep(m, paired, skipped, chatDone) {
+  const known = m?.decision !== undefined
+  const ready = !known || !!m.decision.ready
+  const title = !known ? 'Decision model' : ready ? 'Decision model connected' : 'Decision model off'
+  return {
     id: 'decision',
-    title: decKnown && decReady ? 'Decision model connected' : decKnown ? 'Decision model off' : 'Decision model',
-    detail: decKnown && !decReady ? DEC_OFF : modelDetail(m?.decision, paired, skipped, DEC_HELP),
-    state: !paired ? 'wait' : decReady || chatOk ? 'done' : 'wait',
+    title,
+    detail: known && !ready ? DEC_OFF : modelDetail(m?.decision, paired, skipped, DEC_HELP),
+    state: !paired ? 'wait' : ready || chatDone ? 'done' : 'wait',
+    ...(paired && chatDone && known ? { pick: 'decision' } : {}),
   }
-  return [chat, dec]
+}
+
+/** The models: one provider and key link the chat model, and the decision model uses them too. `j.models` is what the daemon's agent says; a daemon that does not say is taken as done. */
+function modelSteps(j, paired, o) {
+  const skipped = !!o.skipped?.model
+  const chat = chatStep(j.models, paired, skipped)
+  return [chat, decisionStep(j.models, paired, skipped, chat.state === 'done')]
 }
 
 /** The daemon's agent (the hub it runs): ready, still starting (it may be fetching its runtime once), or missing because the daemon is older than this page. */
