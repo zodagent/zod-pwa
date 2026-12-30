@@ -254,22 +254,22 @@ function setRow(r, x, y, w, id) {
       v = String(S[r.key] || ''),
       iw = Math.min(w, 460),
       iy = y + hb - 34
-    rect(x, iy - 18, iw, 36, '#262625', { r: 8, stroke: foc ? '#c9a227' : '#454543' })
-    if (v) editText(v, x + 12, iy, { size: 13, color: '#efede7', active: foc, maxW: iw - 24, secret: !!r.secret })
+    rect(x, iy + 13, iw, foc ? 2 : 1, foc ? '#e8b84a' : '#3a3a38') // a line to type on, not a box (the way the app's own questions take an answer)
+    if (v) editText(v, x + 2, iy, { size: 13, color: '#efede7', active: foc, maxW: iw - 8, secret: !!r.secret })
     else if (r.secret && st.keySaved) {
       // the key is kept on this computer, not in this window: say so instead of showing an empty box
       const dots = '••••••••••••••••'
-      text(dots, x + 12 + caretSlot(foc), iy, { size: 13, color: '#efede7' })
-      text('saved · paste a new one to replace', x + 24 + mw(dots, 13), iy, {
+      text(dots, x + 2 + caretSlot(foc), iy, { size: 13, color: '#efede7' })
+      text('saved · paste a new one to replace', x + 14 + mw(dots, 13), iy, {
         size: 11.5,
         color: '#6f6d68',
       })
-      if (foc) shapeshifter(x + 12, iy, 18, '', 13)
+      if (foc) shapeshifter(x + 2, iy, 18, '', 13)
     } else {
       let ph = r.ph || ''
-      while (mw(ph, 13) > iw - 24 && ph.length > 4) ph = `${ph.slice(0, -2)}…`
-      text(ph, x + 12 + caretSlot(foc), iy, { size: 13, color: '#6f6d68' })
-      if (foc) shapeshifter(x + 12, iy, 18, '', 13)
+      while (mw(ph, 13) > iw - 8 && ph.length > 4) ph = `${ph.slice(0, -2)}…`
+      text(ph, x + 2 + caretSlot(foc), iy, { size: 13, color: '#7d7b75' })
+      if (foc) shapeshifter(x + 2, iy, 18, '', 13)
     }
     hit(
       x,
@@ -312,20 +312,11 @@ function setRow(r, x, y, w, id) {
       lab = ask ? 'Click to confirm' : r.label,
       bw = Math.max(cw, mw(lab, 13.5, 500) + 34),
       hv = H_(id)
-    rect(
-      rx - bw,
-      ry - 17,
-      bw,
-      34,
-      r.danger ? (ask ? '#e5534b' : hv ? '#3a2523' : '#262625') : hv ? '#2d2d2b' : '#262625',
-      { r: 9, stroke: r.danger ? '#e5534b' : '#454543' },
-    )
-    text(lab, rx - bw / 2, ry, {
-      size: 13.5,
-      weight: 500,
-      color: r.danger ? (ask ? '#ffffff' : '#e5534b') : '#e3e1db',
-      align: 'c',
-    })
+    // a word, not a box: quiet, white and underlined under the pointer, red for what destroys something
+    const ink = hv ? '#ffffff' : r.danger ? (ask ? '#e5534b' : '#c0605a') : '#b9b7b1',
+      tw = mw(lab, 13.5, 500)
+    text(lab, rx, ry, { size: 13.5, weight: 500, color: ink, align: 'r' })
+    if (hv || ask) rect(rx - tw, ry + 10, tw, 1, ink, { opacity: 0.6 })
     hit(rx - bw, ry - 17, bw, 34, id, () => {
       if (r.key) confirmAct(r.key, r.fn)
       else r.fn()
