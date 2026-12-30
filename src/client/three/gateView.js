@@ -219,6 +219,7 @@ function lookSteps(paired, look) {
       detail: look.wall || 'None yet.',
       state: paired ? 'done' : 'wait',
       action: { id: 'wallpaper', label: 'Another one' },
+      browse: true,
     },
   ]
 }

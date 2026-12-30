@@ -11,7 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
-import { lookNow, setTheme, showTheme, shuffleWall } from './gateLook.js'
+import { hasColours, lookNow, setTheme, setWall, showTheme, shuffleWall, wallPage } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -97,6 +97,11 @@ function createReporter(say) {
 /** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
 function createActions(win, ui, look, setSkip) {
   return {
+    wallPage: (offset, limit) => wallPage(win, offset, limit),
+    pickWall(url) {
+      setWall(win, url)
+      void look()
+    },
     theme(id) {
       setTheme(win, id)
       void look()
@@ -267,7 +272,7 @@ export function startSplashGate(win = window) {
   try {
     const splash = win.document.getElementById('zboot')
     if (!splash || !shouldGate(win)) return null
-    if (lookNow(win).theme !== 'auto') showTheme(win, lookNow(win).theme) // the theme chosen before: the splash wears it from the first moment
+    if (lookNow(win).theme !== 'auto' || !hasColours(win)) showTheme(win, lookNow(win).theme) // the theme in use: the splash wears the app's colours for it from the first moment
     win.__zgate = 1 // the frame loop keeps the splash up while this is set
     const env = detectEnv()
     let noExt = false

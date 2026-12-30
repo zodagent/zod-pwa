@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.7] — 2026-12-30
+
+- The first splash (before the page's code arrives) and the setup screen are the same page now: the same rows (with Theme and Wallpaper), the same layout and the app's own colours for the theme in use (not a plain white). Wallpaper can be browsed on the splash (thumbnails, "More") besides "Another one". Log out moved to the window's bottom right corner as an icon (a door) like the plug and bell at the top.
+
 ## [4.1.6] — 2026-12-30
 
 - Only one splash: the typed greeting and the logo's drawing stay, the second headline ("Connected.") is gone, and a lost daemon brings the same splash back (with just the daemon check and its install line) instead of a blank screen. Theme (dark, light, like the system) and wallpaper ("Another one") are set on the splash and are what the app opens with.

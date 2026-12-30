@@ -4,6 +4,7 @@ import { drawChat } from './chatView.js'
 import { playModeSound } from './chime.js'
 import { chatText, drawComposer } from './composerAndMarkdown.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
+import { drawCornerLogout } from './cornerLogout.js'
 import { disc, mw, rect, text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
@@ -49,6 +50,7 @@ export function drawMain() {
       rx0 = rl.start - 6
     if (V.INS.x + V.INS.w > rx0) st.notches[5] = [rx0, -40, V.INS.x + V.INS.w + 40 - rx0, 40 + 40]
   }
+  drawCornerLogout() // (its notch is carved into the wallpaper's bottom right corner, the icon sits in it)
   if (st.gut) V.cx = cx0 - st.gut / 2
   if (!wallOn()) rect(V.INS.x, V.INS.y, V.INS.w, V.INS.h, '#1f1f1e', { r: 14 })
   // beside a page (split view) the chat's header stays in the top bar too: its right-hand buttons just stop short of the bell

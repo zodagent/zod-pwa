@@ -71,15 +71,6 @@ function drawComposerBar(g, k) {
     ['Routines', 'clock', () => G.goPage('Routines')],
     ['Connectors', 'plug', () => G.goPage('Connectors')],
     ['Usage', 'list', () => G.chatPanel('usage')],
-    [
-      'Log out',
-      'logout',
-      async () => {
-        // this browser forgets the daemon (the daemon, its chats and its keys stay); the setup screen asks to log in again
-        await fetch('/api/daemon/unlink', { method: 'POST' }).catch(() => {})
-        location.reload()
-      },
-    ],
   ]
   let rx = g.R - 8
   for (let i = links.length - 1; i >= 0; i--) {

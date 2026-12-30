@@ -24,44 +24,60 @@ export function lookNow(win) {
   return { theme: s.theme === 'dark' || s.theme === 'light' ? s.theme : 'auto', wall: name }
 }
 
-/** The splash and the setup panel in the chosen theme at once (the saved colours of the last theme no longer apply). */
+// the app's own colours for its two looks (paper, ink, accent): the splash wears these, not a plain white
+const PALETTE = {
+  dark: ['#1d1c1b', '#f4f2ec', '#e8b84a'],
+  light: ['#ebe9e3', '#1b1a18', '#b07d12'],
+}
+
+/** The splash and the setup panel in the chosen theme at once, in the app's colours for it. */
 export function showTheme(win, theme) {
   const light = theme === 'light' || (theme === 'auto' && win.matchMedia?.('(prefers-color-scheme: light)').matches)
-  for (const e of [win.document.getElementById('zboot'), win.document.getElementById('zgate')]) {
-    if (!e) continue
-    delete e.dataset.t
-    e.dataset.look = light ? 'light' : 'dark'
-  }
-  for (const k of ['--zp', '--zi', '--za']) win.document.documentElement.style.removeProperty(k)
+  const [paper, ink, accent] = PALETTE[light ? 'light' : 'dark']
+  const root = win.document.documentElement.style
+  root.setProperty('--zp', paper)
+  root.setProperty('--zi', ink)
+  root.setProperty('--za', accent)
+  root.background = paper
+  for (const e of [win.document.getElementById('zboot'), win.document.getElementById('zgate')]) if (e) e.dataset.t = '1'
 }
+
+/** Whether the page already has colours (the app saved them when it last ran). */
+export const hasColours = (win) => !!win.document.documentElement.style.getPropertyValue('--zp')
 
 export function setTheme(win, theme) {
   writeSettings(win, { theme, cTheme: 'zod' })
   try {
-    win.localStorage.removeItem('zod3.splash') // the colours the splash wore are the old theme's
+    win.localStorage.removeItem('zod3.splash') // the old theme's colours are not the next start's (the app saves its own when it runs)
   } catch {}
   showTheme(win, theme)
 }
 
-/** Another wallpaper from the library, at random: kept for the app, shown in the splash now. Returns its name, or '' when the library did not answer. */
-export async function shuffleWall(win) {
+/** This picture is the wallpaper: kept for the app, shown in the splash now. Returns its name. */
+export function setWall(win, url) {
+  win.localStorage.setItem(WALL, JSON.stringify(url))
+  writeSettings(win, { wallUrl: url, wallOn: true })
+  win.document.getElementById('zboot')?.style.setProperty('--wall', `url("${url}")`)
+  const name = decodeURIComponent(url.split('/').pop() || '').replace(/\.[a-z]+$/i, '')
+  const label = win.document.getElementById('zwn')
+  if (label) label.textContent = name
+  return name
+}
+
+/** A page of the library: [{ url, thumb }] and how many there are in all. */
+export async function wallPage(win, offset, limit) {
   try {
-    const first = await (await win.fetch('/api/wallpaper/library?offset=0&limit=1')).json()
-    const total = Number(first?.total || 0)
-    if (!total) return ''
-    const at = Math.floor(Math.random() * total)
-    const j = await (await win.fetch(`/api/wallpaper/library?offset=${at}&limit=1`)).json()
-    const url = String(j?.items?.[0]?.url || '')
-    if (!url) return ''
-    win.localStorage.setItem(WALL, JSON.stringify(url))
-    writeSettings(win, { wallUrl: url, wallOn: true })
-    const splash = win.document.getElementById('zboot')
-    splash?.style.setProperty('--wall', `url("${url}")`)
-    const name = decodeURIComponent(url.split('/').pop() || '').replace(/\.[a-z]+$/i, '')
-    const label = win.document.getElementById('zwn')
-    if (label) label.textContent = name
-    return name
+    const j = await (await win.fetch(`/api/wallpaper/library?offset=${offset}&limit=${limit}`)).json()
+    return { items: Array.isArray(j?.items) ? j.items : [], total: Number(j?.total || 0) }
   } catch {
-    return ''
+    return { items: [], total: 0 }
   }
+}
+
+/** Another wallpaper from the library, at random. Returns its name, or '' when the library did not answer. */
+export async function shuffleWall(win) {
+  const { total } = await wallPage(win, 0, 1)
+  if (!total) return ''
+  const { items } = await wallPage(win, Math.floor(Math.random() * total), 1)
+  return items[0]?.url ? setWall(win, String(items[0].url)) : ''
 }

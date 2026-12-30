@@ -93,3 +93,33 @@ export function modelPicker(win, kind, on, openNow = false) {
   if (openNow) void open(null, true) // not chosen yet: the search is open already
   return { toggle, box }
 }
+
+const PAGE = 12
+
+/** "Browse": the library's pictures, a page at a time as small thumbnails; pressing one makes it the wallpaper (`on.wallPage(offset, limit)` lists, `on.pickWall(url)` sets). */
+export function wallBrowser(win, on) {
+  const doc = win.document
+  const box = el(doc, 'div', { className: 'zblock', hidden: true })
+  const toggle = el(doc, 'button', { type: 'button', textContent: 'Browse' })
+  let offset = 0
+  let grid = null
+  const more = async () => {
+    const { items, total } = await on.wallPage(offset, PAGE)
+    offset += items.length
+    for (const it of items) {
+      const img = el(doc, 'img', { src: it.thumb || it.url, alt: '', loading: 'lazy' })
+      img.className = 'zthumb'
+      grid.append(el(doc, 'button', { type: 'button', className: 'zthumbb', onclick: () => on.pickWall(it.url) }, img))
+    }
+    next.hidden = offset >= total || !items.length
+  }
+  const next = el(doc, 'button', { type: 'button', textContent: 'More', onclick: () => void more() })
+  toggle.onclick = () => {
+    box.hidden = !box.hidden
+    if (box.hidden || grid) return
+    grid = el(doc, 'div', { className: 'zthumbs' })
+    box.replaceChildren(grid, el(doc, 'div', { className: 'zc' }, next))
+    void more()
+  }
+  return { toggle, box }
+}

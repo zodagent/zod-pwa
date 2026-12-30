@@ -1,6 +1,6 @@
 // The setup screen's drawing: the panel inside the splash (or over the app), in the website's design. splashGate.js decides what it shows and what its buttons do.
 
-import { modelPicker, providerForm } from './gateModels.js'
+import { modelPicker, providerForm, wallBrowser } from './gateModels.js'
 
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
@@ -57,6 +57,7 @@ export const PANEL_CSS = `
 #zsetup .zcol{flex-direction:column;align-items:stretch;gap:10px}
 #zsetup .zcol input,#zsetup .zcol button{flex:0 0 auto}
 #zsetup .zcol button[type=submit]{align-self:flex-start}
+#zsetup .zthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#zsetup .zthumbb{padding:0;border:0;background:none;line-height:0;border-radius:8px;overflow:hidden;aspect-ratio:16/10}#zsetup .zthumbb:hover{outline:2px solid var(--za,var(--ac))}#zsetup .zthumb{width:100%;height:100%;object-fit:cover;display:block}
 #zsetup .zlist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
 #zsetup .zlist button{color:var(--label);font-size:13px;text-align:left}
 #zsetup .zfoot{margin:14px 0 0;font-size:11.5px;color:var(--hint)}
@@ -165,6 +166,27 @@ function reveal(win, rows, forever = false) {
   return forever ? 0 : rows.length * EACH + CHECK
 }
 
+/** The look's rows: the words of a choice, and the wallpaper's browser. */
+function addChoices(win, li, s, on) {
+  const doc = win.document
+  if (s.browse) {
+    const w = wallBrowser(win, on)
+    const last = li.lastElementChild
+    if (last?.classList.contains('zc')) last.append(w.toggle)
+    else li.append(el(doc, 'div', { className: 'zc' }, w.toggle))
+    li.append(w.box)
+  }
+  if (s.choices) {
+    const row = el(doc, 'div', { className: 'zc' })
+    for (const c of s.choices) {
+      const b = el(doc, 'button', { type: 'button', textContent: c.on ? `${c.label} ✓` : c.label })
+      b.onclick = () => on.theme(c.id)
+      row.append(b)
+    }
+    li.append(row)
+  }
+}
+
 function stepItem(win, s, on) {
   const doc = win.document
   const li = el(
@@ -186,15 +208,7 @@ function stepItem(win, s, on) {
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
   }
-  if (s.choices) {
-    const row = el(doc, 'div', { className: 'zc' })
-    for (const c of s.choices) {
-      const b = el(doc, 'button', { type: 'button', textContent: c.on ? `${c.label} ✓` : c.label })
-      b.onclick = () => on.theme(c.id)
-      row.append(b)
-    }
-    li.append(row)
-  }
+  addChoices(win, li, s, on)
   if (s.provider) li.append(providerForm(win, on))
   if (s.pick) {
     const p = modelPicker(win, s.pick, on, !!s.openPick)
