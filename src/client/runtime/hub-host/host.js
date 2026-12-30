@@ -13,10 +13,15 @@ import { createSteps } from './steps.js'
 export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '0.0.0', waitMs, notify = () => {} }) {
   const fixed = daemon?.url && daemon?.token ? { daemon: JSON.stringify({ url: daemon.url, token: daemon.token }) } : {}
   const secrets = fileSecrets(secretsFile, fixed)
+  // the site the page was loaded from (the page says so in each call): the hub's relative addresses (the wallpaper list) are read from there
+  let site = ''
+  const real = fetchImpl || ((url, init) => fetch(url, init))
+  const siteFetch = (url, init) =>
+    real(site && typeof url === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(url) ? new URL(url, site).href : url, init)
   const hub = createBrowserHub({
     files: createFileStore(diskAdapter(dir)),
     secrets,
-    fetchImpl: fetchImpl || ((url, init) => fetch(url, init)),
+    fetchImpl: siteFetch,
     version,
     applyUpdate: async () => {}, // the daemon updates itself and the page updates from the site
     raise: notify,
@@ -56,6 +61,7 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
     const caller = req?.caller
     if (req?.op === 'step') return step(req, caller)
     if (caller?.kind !== 'owner') return { status: 403, json: { ok: false, error: 'this is the owner of Zod only' } }
+    if (/^https?:\/\//.test(String(req.site || ''))) site = String(req.site)
     return hub.handle(
       String(req.method || 'GET'),
       String(req.path || '/'),
@@ -65,5 +71,13 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
     )
   }
 
-  return { call, listen, hub, steps, ready: () => hub.refresh() }
+  // what the page used to do for the hub: pull the daemon's routine runs now and then
+  const pull = () => void hub.routines.pullRuns().catch(() => {})
+  const timers = [setInterval(pull, 60000), setTimeout(pull, 2000)]
+  for (const t of timers) t.unref?.()
+  const close = () => {
+    for (const t of timers) clearInterval(t)
+  }
+
+  return { close, call, listen, hub, steps, ready: () => hub.refresh() }
 }

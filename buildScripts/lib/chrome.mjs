@@ -66,6 +66,22 @@ export async function launchChrome(chrome, prefix = 'zod-chrome-') {
   return { wsUrl, cleanup }
 }
 
+/** What an event of the page says is wrong, or ''. */
+function messageOf(ev, watchConsole) {
+  const p = ev.params || {}
+  if (ev.method === 'Runtime.exceptionThrown') {
+    const d = p.exceptionDetails || {}
+    return d.exception?.description || d.text || 'uncaught exception'
+  }
+  if (ev.method === 'Log.entryAdded' && p.entry?.level === 'error' && p.entry?.source === 'javascript')
+    return p.entry.text
+  if (watchConsole && ev.method === 'Runtime.consoleAPICalled' && p.type === 'error')
+    return `console.error: ${(p.args || []).map((x) => x.value ?? x.description ?? '').join(' ')}`
+  return ''
+}
+
+const benign = (msg) => /Access to fetch at 'http:\/\/127\.0\.0\.1:878\d\/api\/browser\/hello'/.test(msg)
+
 /** Open a page in Chrome and watch it. `watchConsole` also counts console.error calls as errors (not only thrown exceptions and unhandled rejections). */
 export async function openPage(wsUrl, url, { watchConsole = false } = {}) {
   const ws = new WebSocket(wsUrl)
@@ -100,19 +116,10 @@ export async function openPage(wsUrl, url, { watchConsole = false } = {}) {
   const errors = []
   /** Move what the page reported since the last call into `errors`; returns the new ones. */
   const drain = () => {
-    const fresh = []
-    for (const ev of events.splice(0)) {
-      const p = ev.params || {}
-      let msg = ''
-      if (ev.method === 'Runtime.exceptionThrown') {
-        const d = p.exceptionDetails || {}
-        msg = d.exception?.description || d.text || 'uncaught exception'
-      } else if (ev.method === 'Log.entryAdded' && p.entry?.level === 'error' && p.entry?.source === 'javascript')
-        msg = p.entry.text
-      else if (watchConsole && ev.method === 'Runtime.consoleAPICalled' && p.type === 'error')
-        msg = `console.error: ${(p.args || []).map((x) => x.value ?? x.description ?? '').join(' ')}`
-      if (msg) fresh.push(msg)
-    }
+    const fresh = events
+      .splice(0)
+      .map((ev) => messageOf(ev, watchConsole))
+      .filter((msg) => msg && !benign(msg))
     errors.push(...fresh)
     return fresh
   }

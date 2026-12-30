@@ -20,6 +20,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findChrome, launchChrome, openPage, serveDir } from './lib/chrome.mjs'
+import { startFakeDaemon } from './lib/fake-daemon.mjs'
 import { ROOT } from './lib/paths.js'
 
 const DIST = join(ROOT, 'dist')
@@ -77,21 +78,27 @@ if (!chrome) {
 
 const shots = mkdtempSync(join(tmpdir(), 'zod-screens-'))
 const server = serveDir(DIST)
+const daemon = startFakeDaemon() // the page's hub is the daemon's: the real hub behind a stand-in daemon
 const launched = await launchChrome(chrome, 'zod-screens-profile-')
 const done = (code, msg) => {
   console[code ? 'error' : 'log'](msg)
   console.log(`screenshots: ${shots}`)
   launched.cleanup()
   server.stop(true)
+  daemon.close()
   process.exit(code)
 }
 const fail = (screen, why) => done(1, `screens check FAILED on "${screen}": ${why}`)
 setTimeout(() => done(1, 'screens check FAILED: took longer than 4 minutes'), 240000).unref()
 if (!launched.wsUrl) done(1, 'screens check: Chrome did not start')
 
-const { send, evalJs, drain } = await openPage(launched.wsUrl, `http://127.0.0.1:${server.port}/?hub=browser`, {
-  watchConsole: true,
-})
+const { send, evalJs, drain } = await openPage(
+  launched.wsUrl,
+  `http://127.0.0.1:${server.port}/?hub=browser${daemon.hash}`,
+  {
+    watchConsole: true,
+  },
+)
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false })
 
 /* ---------- the page, as a person uses it ---------- */

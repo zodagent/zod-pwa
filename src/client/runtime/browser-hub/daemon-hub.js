@@ -1,7 +1,8 @@
 // The page's end of the hub when the daemon runs it (zod-daemon hubhost.go): the same few things the page needs from a hub (handle a request, the chat events, pair the daemon), over
-// the daemon's own routes, with this browser's pairing token. Nothing is kept here: the files, the settings and the model keys are the daemon's. Used when the paired daemon says its
-// hub is running; otherwise the page runs its own hub as before (worker.js / index.js), which is the fallback while the daemon's hub is new.
+// the daemon's own routes, with this browser's pairing token. Nothing is kept here: the files, the settings and the model keys are the daemon's. The page has no hub of its own: with
+// no daemon (or one whose hub is not up yet) it has the lobby, which answers only the daemon's setup (status, pairing) and says "install the daemon" to anything else.
 import { baseOf, createDaemonLink } from './daemon.js'
+import { createUpdater } from './updates.js'
 
 const EVENT_RETRY_MS = 2000
 
@@ -36,11 +37,70 @@ function pairedWith(store) {
   }
 }
 
+const NEEDS_DAEMON = {
+  ok: false,
+  needsDaemon: true,
+  error:
+    'This needs the Zod daemon on your computer. Install it from https://www.zodagent.com/resources/download: the app is its front end, and it keeps your chats, settings and keys.',
+}
+
 /**
- * @param {{ store: { get: (k: string) => string, set: (k: string, v: string) => void }, fetchImpl?: (url: any, init?: any) => Promise<Response>, signal?: AbortSignal }} o
+ * The page's own business with the daemon and with itself, the same whether or not the daemon's hub is up: how the daemon stands, pairing, and the update of this page.
+ * `page` = { version, build, versionUrl, reload } (what only the page knows).
+ */
+function ownRoutes({ link, fetchImpl, page, syncNote }) {
+  const updater = createUpdater({
+    fetchImpl,
+    running: { version: page?.version || '0.0.0', build: page?.build || '' },
+    versionUrl: page?.versionUrl || 'version.json',
+    apply: async () => page?.reload?.(),
+  })
+  const route = async (method, path, body) => {
+    if (path === '/api/daemon' && method === 'GET') {
+      const st = await link.status()
+      return { status: 200, json: { ok: true, installed: st.running || st.paired, ...st, sync: syncNote() } }
+    }
+    if (path === '/api/daemon/pair' && method === 'POST') {
+      const b = JSON.parse(body || '{}')
+      const r = await link.pair(b.code, b.port, b.url ? { url: b.url, password: b.password } : undefined)
+      return { status: r.ok ? 200 : 400, json: r }
+    }
+    if (path === '/api/daemon/unlink' && method === 'POST') {
+      link.unlink()
+      return { status: 200, json: { ok: true } }
+    }
+    return path.startsWith('/api/updater/') ? updaterRoute(path.slice(13)) : null
+  }
+  const updaterRoute = async (op) => {
+    if (op === 'status') return { status: 200, json: updater.status() }
+    if (op === 'check') return { status: 200, json: { ok: true, ...(await updater.check()) } }
+    return op === 'apply' ? { status: 200, json: await updater.apply() } : null
+  }
+  return { route, updater }
+}
+
+/** What the page has when no daemon hub answers: setup only. Everything else says the daemon is needed. */
+export function lobbyHub({ store, fetchImpl = (u, i) => fetch(u, i), page }) {
+  const link = createDaemonLink({ store, fetchImpl })
+  const own = ownRoutes({ link, fetchImpl, page, syncNote: () => null })
+  return {
+    sockets: new Set(),
+    link,
+    updater: own.updater,
+    handle: async (method, path, _search = '', body = '') =>
+      (await own.route(method, path, body)) || { status: 503, json: NEEDS_DAEMON },
+    emit: () => {},
+    visible: () => {},
+    daemonEvent: () => {},
+    stop: () => {},
+  }
+}
+
+/**
+ * @param {{ store: { get: (k: string) => string, set: (k: string, v: string) => void }, fetchImpl?: (url: any, init?: any) => Promise<Response>, signal?: AbortSignal, page?: { version?: string, build?: string, versionUrl?: string, base?: string, reload?: () => void } }} o
  * `store` holds the pairing (the page's secrets). Resolves to a hub-shaped object, or null when no daemon hub answers.
  */
-export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i), signal }) {
+export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i), signal, page }) {
   const at = pairedWith(store)
   if (!at) return null
   const auth = { authorization: `Bearer ${at.token}` }
@@ -52,33 +112,17 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
   }
   const link = createDaemonLink({ store, fetchImpl }) // pairing and its status are the page's own business with the daemon, not the hub's
   const sockets = new Set()
-
-  /** The routes that are the page's own business with the daemon (pairing and how it stands), or null. */
-  async function ownRoute(method, path, body) {
-    if (path === '/api/daemon' && method === 'GET') {
-      const st = await link.status()
-      return { status: 200, json: { ok: true, installed: st.running || st.paired, ...st, sync: syncNote } }
-    }
-    if (path === '/api/daemon/pair' && method === 'POST') {
-      const b = JSON.parse(body || '{}')
-      const r = await link.pair(b.code, b.port, b.url ? { url: b.url, password: b.password } : undefined)
-      return { status: r.ok ? 200 : 400, json: r }
-    }
-    if (path === '/api/daemon/unlink' && method === 'POST') {
-      link.unlink()
-      return { status: 200, json: { ok: true } }
-    }
-    return null
-  }
+  const syncNote = () => ({ online: true, migrated: true, pending: 0, unsupported: false, files: 0, hub: 'daemon' })
+  const own = ownRoutes({ link, fetchImpl, page, syncNote })
 
   async function handle(method, path, search = '', body = '') {
-    const own = await ownRoute(method, path, body)
-    if (own) return own
+    const mine = await own.route(method, path, body)
+    if (mine) return mine
     try {
       const r = await fetchImpl(`${at.base}/api/daemon/hubhost/call`, {
         method: 'POST',
         headers: { ...auth, 'content-type': 'application/json' },
-        body: JSON.stringify({ method, path, search, body }),
+        body: JSON.stringify({ method, path, search, body, ...(page?.base ? { site: page.base } : {}) }),
       })
       const j = await r.json()
       if (r.status === 401 || r.status === 403) link.unlink() // the daemon no longer accepts this browser: pair again
@@ -95,8 +139,6 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
       }
     }
   }
-  const syncNote = { online: true, migrated: true, pending: 0, unsupported: false, files: 0, hub: 'daemon' }
-
   // the hub's events, as they happen; a dropped stream is opened again
   void (async () => {
     while (!signal?.aborted) {
@@ -115,6 +157,7 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
     handle,
     sockets,
     link,
+    updater: own.updater,
     emit: (e) => {
       for (const s of sockets) s.deliver(JSON.stringify({ type: 'chat', runId: '', event: e }))
     },

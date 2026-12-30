@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { findChrome, launchChrome, openPage, serveDir } from './lib/chrome.mjs'
+import { startFakeDaemon } from './lib/fake-daemon.mjs'
 import { ROOT } from './lib/paths.js'
 
 const DIST = join(ROOT, 'dist')
@@ -19,11 +20,13 @@ if (!chrome) {
 }
 
 const server = serveDir(DIST)
+const daemon = startFakeDaemon() // the page has no hub of its own: this is the daemon it pairs with (the real hub behind it)
 const launched = await launchChrome(chrome, 'zod-boot-')
 const done = (code, msg) => {
   console[code ? 'error' : 'log'](msg)
   launched.cleanup()
   server.stop(true)
+  daemon.close()
   process.exit(code)
 }
 setTimeout(() => done(1, `boot check: no answer from Chrome within ${WAIT_MS / 1000} s`), WAIT_MS + 20000).unref()
@@ -47,7 +50,7 @@ if (!panel) {
 }
 
 // 2. Then the real boot, with the gate off.
-await navigate(`${BASE}?gate=off`)
+await navigate(`${BASE}?gate=off${daemon.hash}`)
 
 const t0 = Date.now()
 let state = ''

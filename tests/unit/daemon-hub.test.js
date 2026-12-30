@@ -101,3 +101,40 @@ describe('the page uses the hub the daemon runs', () => {
     stop.abort()
   })
 })
+
+describe('the lobby: what the page has with no daemon hub', () => {
+  test("answers the daemon setup, the page's own update check, and says the daemon is needed for anything else", async () => {
+    const { lobbyHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    const fetchImpl = async (u) => {
+      if (String(u).includes('/api/browser/hello')) return Response.json({ daemon: true, version: '1', apiLevel: 3 })
+      if (String(u).startsWith('version.json')) return Response.json({ version: '9', build: 'newer' })
+      throw new TypeError('Failed to fetch')
+    }
+    const hub = lobbyHub({
+      store: store(''),
+      fetchImpl,
+      page: { version: '1', build: 'old', versionUrl: 'version.json' },
+    })
+    const st = await hub.handle('GET', '/api/daemon')
+    expect(st.status).toBe(200)
+    expect(st.json.paired).toBe(false)
+    const chats = await hub.handle('GET', '/flow/zod/chats')
+    expect(chats.status).toBe(503)
+    expect(chats.json.needsDaemon).toBe(true)
+    expect((await hub.handle('POST', '/api/chat', '', '{}')).status).toBe(503)
+    expect((await hub.handle('GET', '/api/updater/check')).json.state).toBe('available')
+  })
+
+  test("the page says where it is loaded from, so the hub can read the site's own files", async () => {
+    const d = daemon()
+    const hub = await connectDaemonHub({
+      store: paired(),
+      fetchImpl: d.fetchImpl,
+      page: { base: 'https://zodagent.github.io/zod-pwa/' },
+    })
+    await hub.handle('GET', '/api/wallpaper/library')
+    expect(d.seen.find((s) => s.path === '/api/daemon/hubhost/call').body.site).toBe(
+      'https://zodagent.github.io/zod-pwa/',
+    )
+  })
+})
