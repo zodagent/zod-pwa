@@ -1,6 +1,6 @@
 // The setup screen's drawing: the panel inside the splash (or over the app), in the website's design. splashGate.js decides what it shows and what its buttons do.
 
-import { modelPicker, providerForm, wallBrowser } from './gateModels.js'
+import { modelPicker, providerForm, themeBox, wallBrowser } from './gateModels.js'
 
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
@@ -39,7 +39,7 @@ export const PANEL_CSS = `
 #zsetup .zd{grid-column:1;grid-row:2;color:var(--hint,var(--mut));font-size:12.5px;line-height:18px}
 #zsetup .zd:empty{display:none}
 #zsetup .zc{grid-column:1/-1;display:flex;gap:16px;align-items:baseline;margin-top:8px;flex-wrap:wrap}
-#zsetup [hidden],#zsetup .zskip[hidden]{display:none}
+#zsetup [hidden],#zsetup .zskip[hidden]{display:none!important}
 #zsetup code{flex:1 1 220px;min-width:0;padding:0;border:0;background:none;font:400 13px/1.5 var(--w-mono);word-break:break-all;user-select:all;color:var(--label)}
 #zsetup button,#zsetup input{font:inherit;color:inherit}
 /* buttons are words, the way the app's own questions draw their answers: quiet text, the accent when it is the one to press, white and underlined under the pointer or the keyboard */
@@ -60,6 +60,11 @@ export const PANEL_CSS = `
 #zsetup .zthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#zsetup .zthumbb{padding:0;border:0;background:none;line-height:0;border-radius:8px;overflow:hidden;aspect-ratio:16/10}#zsetup .zthumbb:hover{outline:2px solid var(--za,var(--ac))}#zsetup .zthumb{width:100%;height:100%;object-fit:cover;display:block}
 #zsetup .zsw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#zsetup .zswb{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:96px;padding:8px 10px;border:1px solid var(--rowline);border-radius:10px;font-size:12.5px}#zsetup .zswb.on{border-color:var(--za,var(--ac))}#zsetup .zswb span{color:inherit}#zsetup .zswb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 #zsetup .zgo{display:block;margin:14px 0 0;padding:0;font-size:15px;font-weight:500}
+#zsetup .zname{height:44px;font:500 22px var(--w-mono);border-bottom:2px solid var(--rowline);padding:0 2px}
+#zsetup .zstrip{display:flex;gap:0;height:56px;margin-top:12px;border-radius:6px;overflow:hidden}#zsetup .zstrip button{padding:0;border:0;border-radius:0;height:100%}#zsetup .zstrip button:hover{outline:2px solid var(--za,var(--ac));outline-offset:-2px;text-decoration:none}
+#zsetup .zdots2{display:flex;gap:6px;margin:12px 0}#zsetup .zdots2 i{width:22px;height:22px;border-radius:5px;display:block}
+#zsetup .ztab{font-size:13px;font-weight:600;color:var(--mut)}#zsetup .ztab.on{color:var(--label)}
+#zsetup .ztry{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:13px}#zsetup .ztry b{font-size:11px;letter-spacing:.08em;color:var(--mut);align-self:center}#zsetup .ztry button{font-size:13px;color:var(--mut)}#zsetup .ztry button:hover{color:var(--label)}
 #zsetup .zlist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
 #zsetup .zlist button{color:var(--label);font-size:13px;text-align:left}
 #zsetup .zfoot{margin:14px 0 0;font-size:11.5px;color:var(--hint)}
@@ -168,38 +173,6 @@ function reveal(win, rows, forever = false) {
   return forever ? 0 : rows.length * EACH + CHECK
 }
 
-const dot = (doc, color) => {
-  const d = el(doc, 'i', {})
-  d.style.background = color
-  return d
-}
-
-/** A line to type a colour on ("teal", "#7a5cff"): the theme is made from it. */
-function colourLine(win, on) {
-  const doc = win.document
-  const one = el(doc, 'input', {
-    placeholder: 'A colour of your own, a name or #7a5cff, then Enter',
-    autocomplete: 'off',
-    spellcheck: false,
-  })
-  one.setAttribute('aria-label', 'A colour for the theme')
-  const form = el(doc, 'form', { className: 'zc', noValidate: true }, one)
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    if (one.value.trim()) on.colour(one.value.trim(), () => (one.value = ''))
-  }
-  const wall = el(doc, 'button', { type: 'button', textContent: 'From the wallpaper', onclick: () => on.fromWall() })
-  const tries = el(
-    doc,
-    'div',
-    { className: 'zc' },
-    ...['teal', 'orange', 'violet', 'rose', 'mint', 'amber', 'slate'].map((w) =>
-      el(doc, 'button', { type: 'button', textContent: w, onclick: () => on.colour(w, () => {}) }),
-    ),
-  )
-  return el(doc, 'div', { className: 'zblock' }, form, el(doc, 'div', { className: 'zc' }, wall), tries)
-}
-
 /** The look's rows: the words of a choice, and the wallpaper's browser. */
 function addChoices(win, li, s, on) {
   const doc = win.document
@@ -210,19 +183,7 @@ function addChoices(win, li, s, on) {
     else li.append(el(doc, 'div', { className: 'zc' }, w.toggle))
     li.append(w.box)
   }
-  if (s.choices) {
-    const row = el(doc, 'div', { className: 'zsw' })
-    for (const c of s.choices) {
-      const b = el(doc, 'button', { type: 'button', title: c.label, className: c.on ? 'zswb on' : 'zswb' })
-      b.style.background = c.bg
-      b.style.color = c.fg
-      b.append(el(doc, 'span', { textContent: c.label }), el(doc, 'span', {}, ...c.dots.map((d) => dot(doc, d))))
-      b.onclick = () => on.theme(c.id)
-      row.append(b)
-    }
-    li.append(row)
-  }
-  if (s.colour) li.append(colourLine(win, on))
+  if (s.choices) li.append(themeBox(win, s, on))
 }
 
 function stepItem(win, s, on) {

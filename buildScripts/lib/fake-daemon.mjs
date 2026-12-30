@@ -1,7 +1,7 @@
 // A stand-in for the Zod daemon, for the checks that open the built page in a real Chrome (check-boot, check-screens). The page has no hub of its own any more: it talks to the hub the
 // daemon runs. This serves just what the page asks of a daemon (hello, pairing, status, the hub's call and event routes, an empty tool list) and puts the REAL hub (hub-host/host.js)
 // behind it, on a temp folder, so a screen check exercises the same path as a person's. No network, no model.
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHubHost } from '../../src/client/runtime/hub-host/host.js'
@@ -48,11 +48,27 @@ export function startFakeDaemon({ port: want = 0 } = {}) {
   const tokens = new Set()
   const code = 'FAKE0001'
   let port = 0
+  // a chat model and a decision model are linked (the setup screen asks for them, and nothing on it can be put off)
+  mkdirSync(join(dir, 'hub'), { recursive: true })
+  writeFileSync(join(dir, 'hub', 'secrets.json'), JSON.stringify({ llmApiKey: 'check-key' }))
   const host = createHubHost({
     dir: join(dir, 'hub', 'files'),
     secretsFile: join(dir, 'hub', 'secrets.json'),
     daemon: { url: '', token: ADMIN }, // no daemon tools: the hub's tool list is empty
     version: 'check',
+  })
+  void host.call({
+    caller: { kind: 'owner' },
+    method: 'POST',
+    path: '/api/settings/patch',
+    body: JSON.stringify({
+      patch: {
+        llmBaseUrl: 'http://127.0.0.1:9/v1',
+        llmModel: 'check-model',
+        decisionBaseUrl: 'http://127.0.0.1:9/v1',
+        decisionModel: 'check-decision',
+      },
+    }),
   })
   const pairing = async (req, json) => {
     const b = await req.json().catch(() => ({}))

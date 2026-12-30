@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.9] — 2026-12-30
+
+- Nothing on the splash can be put off any more (no "Later"): the password, the extension, the chat model and the decision model are each done there. The one way out is the extension, in a browser that cannot run it (not Chrome, Edge or Brave).
+- The theme is drawn like Settings' theme maker: a large line to name it (a colour, a code or a mood), the wallpaper's own colours as a strip to press, then "From the wallpaper" / "Zod's own" and a "TRY" list of phrases. The phrases are read by a small word table (nearest word wins), not by a model.
+
 ## [4.1.8] — 2026-12-30
 
 - Clicking things on the splash no longer takes you into the app: with every check shown it says "Click here to continue to the app" (a button, or Enter when nothing else has the focus).

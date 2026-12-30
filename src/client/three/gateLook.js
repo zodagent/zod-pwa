@@ -80,9 +80,11 @@ const mix = (a, b, t) => {
 }
 
 /** "teal", "#7a5cff", "rgb(...)": the colour as a theme (the mode of the look in use). Kept as the app's custom theme; returns it, or null when the words are not a colour. */
-export function colourTheme(win, text, mode) {
-  const hex = parse(win, text)
+export function colourTheme(win, text, modeIn) {
+  const named = wordsColour(text)
+  const hex = parse(win, text) || (named ? named.hex.slice(1) : null)
   if (!hex) return null
+  const mode = named && !parse(win, text) ? named.mode : modeIn
   const dark = mode !== 'light'
   const base = dark ? '121212' : 'fafaf7'
   const content = dark ? 'efede7' : '2b2a28'
@@ -130,12 +132,12 @@ export async function randomWall(win) {
   return String(items[0]?.url || '')
 }
 
-/** The strongest colour of the splash's wallpaper as '#rrggbb' (the picture is read at 24 x 24), or '' when it cannot be read (a picture from another site may refuse). */
-export async function wallAccent(win) {
+/** The wallpaper's main colours, as [{ hex, share }] (the picture is read at 32 x 32, its colours grouped, the five biggest groups kept), or [] when it cannot be read. */
+export async function wallPalette(win) {
   try {
     const css = win.document.getElementById('zboot')?.style.getPropertyValue('--wall') || ''
     const src = /url\(["']?(.*?)["']?\)/.exec(css)?.[1]
-    if (!src) return ''
+    if (!src) return []
     const img = new win.Image()
     img.crossOrigin = 'anonymous'
     await new Promise((res, rej) => {
@@ -144,24 +146,63 @@ export async function wallAccent(win) {
       img.src = src
     })
     const c = win.document.createElement('canvas')
-    c.width = c.height = 24
+    c.width = c.height = 32
     const g = c.getContext('2d')
-    g.drawImage(img, 0, 0, 24, 24)
-    const d = g.getImageData(0, 0, 24, 24).data
-    let best = ''
-    let top = -1
+    g.drawImage(img, 0, 0, 32, 32)
+    const d = g.getImageData(0, 0, 32, 32).data
+    const bins = new Map()
     for (let i = 0; i < d.length; i += 4) {
-      const [r, gr, b] = [d[i], d[i + 1], d[i + 2]]
-      const mx = Math.max(r, gr, b)
-      const mn = Math.min(r, gr, b)
-      const score = (mx - mn) * (mx > 60 ? 1 : 0.3) // vivid, not black
-      if (score > top) {
-        top = score
-        best = [r, gr, b].map((v) => v.toString(16).padStart(2, '0')).join('')
-      }
+      const k = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5)
+      const b = bins.get(k) || { n: 0, r: 0, g: 0, b: 0 }
+      b.n++
+      b.r += d[i]
+      b.g += d[i + 1]
+      b.b += d[i + 2]
+      bins.set(k, b)
     }
-    return best ? `#${best}` : ''
+    const top = [...bins.values()].sort((a, z) => z.n - a.n).slice(0, 5)
+    const all = top.reduce((n, b) => n + b.n, 0)
+    const hex = (v) => Math.round(v).toString(16).padStart(2, '0')
+    return top.map((b) => ({ hex: `#${hex(b.r / b.n)}${hex(b.g / b.n)}${hex(b.b / b.n)}`, share: b.n / all }))
   } catch {
-    return ''
+    return []
   }
+}
+
+// words that name a mood or a place, as a colour and a mode: the "try" phrases of the theme line (a small table, not a model: the nearest word wins)
+const WORDS = [
+  ['cherry blossom', '#f2a1c0', 'light'],
+  ['neon pink', '#ff3fa4', 'dark'],
+  ['purple', '#8a4dff', 'dark'],
+  ['tropical', '#19c6c0', 'light'],
+  ['lagoon', '#19c6c0', 'light'],
+  ['aurora', '#52e0b2', 'dark'],
+  ['icy', '#7fd0ff', 'light'],
+  ['frozen', '#7fd0ff', 'dark'],
+  ['ocean', '#2b7fb8', 'dark'],
+  ['forest', '#3f9d63', 'dark'],
+  ['mint', '#4fd6a0', 'light'],
+  ['lemon', '#e8e04a', 'light'],
+  ['sunset', '#e8743b', 'dark'],
+  ['desert', '#d9a066', 'dark'],
+  ['autumn', '#c8642b', 'dark'],
+  ['ember', '#e2582b', 'dark'],
+  ['rose', '#d9577a', 'dark'],
+  ['slate', '#6b7a8f', 'dark'],
+  ['terracotta', '#c9694a', 'light'],
+  ['orange', '#ff8a1f', 'dark'],
+  ['ink', '#cfcfcf', 'dark'],
+  ['paper', '#b07d12', 'light'],
+]
+/** "calm forest at night": the colour and mode its words suggest, or null. */
+export function wordsColour(text) {
+  const t = String(text).toLowerCase()
+  const w = WORDS.find(([k]) => t.includes(k))
+  if (!w) return null
+  const mode = /night|midnight|dusk|dark|ember|black/.test(t)
+    ? 'dark'
+    : /morning|light|spring|cream|summer/.test(t)
+      ? 'light'
+      : w[2]
+  return { hex: w[1], mode }
 }

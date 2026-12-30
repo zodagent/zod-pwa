@@ -11,7 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
-import { colourTheme, hasColours, lookNow, randomWall, showLook, showWall, wallAccent, wallPage } from './gateLook.js'
+import { colourTheme, hasColours, lookNow, randomWall, showLook, showWall, wallPage, wallPalette } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -114,12 +114,7 @@ function createActions(win, ui, look, setSkip, lastJ) {
       await post(win, '/api/settings/patch', { patch: { appearance: id, colorTheme: 'default' } })
       void look()
     },
-    /** The theme from the wallpaper's own colours. */
-    async fromWall() {
-      const c = await wallAccent(win)
-      if (c) await actions.colour(c, () => {})
-      else ui()?.say("This picture's colours cannot be read: pick one by name instead.")
-    },
+    wallPalette: () => wallPalette(win),
     /** A colour of one's own ("teal", "#7a5cff"): the theme is made from it, in the mode in use. */
     async colour(text, clear) {
       const t = colourTheme(win, text, lookNow(lastJ()).theme === 'light' ? 'light' : 'dark')

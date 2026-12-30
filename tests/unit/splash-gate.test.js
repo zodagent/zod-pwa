@@ -138,13 +138,14 @@ describe('splash gate: what it shows', () => {
       'chat:done',
       'decision:done',
     ])
-    expect(set.steps[3]).toMatchObject({ field: 'password', skip: 'password' })
+    expect(set.steps[3]).toMatchObject({ field: 'password' })
+    expect(set.steps[3].skip).toBeUndefined()
     expect(set.steps[3].detail).toContain('12 characters')
     const later = gateView(
       { ...fresh, paired: true, extension: { connected: true } },
       { env: linux, skipped: { password: true } },
     )
-    expect(later.phase).toBe('ready')
+    expect(later.phase).toBe('setup') // nothing can be put off: the password is still to set
     expect(gateView({ ...fresh, paired: true, hub: 'starting' }, { env: linux }).phase).toBe('agent')
   })
 
@@ -166,9 +167,13 @@ describe('splash gate: what it shows', () => {
       'decision:done',
     ])
     expect(v.steps[4].action.id).toBe('extension')
-    expect(v.steps[4].skip).toBe('extension')
-    expect(gateView(none, { env: linux, skipped: { extension: true } }).phase).toBe('ready')
-    expect(gateView(none, { env: linux, noExt: true }).phase).toBe('ready')
+    expect(v.steps[4].skip).toBeUndefined() // nothing can be put off where the browser can run the extension
+    expect(gateView(none, { env: linux, skipped: { extension: true } }).phase).toBe('setup')
+    expect(gateView(none, { env: linux, noExt: true }).phase).toBe('setup')
+    // the one way out: a browser that cannot run it (not Chrome, Edge or Brave)
+    const firefox = { ...linux, chromium: false, browser: 'firefox' }
+    expect(gateView(none, { env: firefox }).steps[4].skip).toBe('extension')
+    expect(gateView(none, { env: firefox, skipped: { extension: true } }).phase).toBe('ready')
   })
 
   test('the agent: an older daemon is told to update, one still starting says so, one that does not say is taken as ready', () => {
@@ -184,14 +189,15 @@ describe('splash gate: what it shows', () => {
     ...up,
     models: { chat: { ready: true, name: 'openrouter/free' }, decision: { ready: true, name: 'typesafe/jev-1.16' } },
   })
-  test('the models: no key is a field for it (one key links both models), a linked one shows its names, Later puts it off', () => {
+  test('the models: no key is a field for it (one key links both models), a linked one shows its names, nothing is put off', () => {
     const none = {
       ...up,
       models: { chat: { ready: false, name: 'openrouter/free' }, decision: { ready: false, name: '' } },
     }
     const v = gateView(none, { env: linux })
     expect(v.phase).toBe('setup')
-    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', provider: true, skip: 'model' })
+    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', provider: true })
+    expect(v.steps[5].skip).toBeUndefined()
     expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
     // the decision model is the base of Zod: not set up yet it is asked for (the search opens), Later skips it, off in Settings is not asked
     const chatOnly = { ...up, models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '' } } }
@@ -202,9 +208,9 @@ describe('splash gate: what it shows', () => {
       state: 'now',
       pick: 'decision',
       openPick: true,
-      skip: 'model',
     })
-    expect(gateView(chatOnly, { env: linux, skipped: { model: true } }).phase).toBe('ready')
+    expect(ask.steps[6].skip).toBeUndefined()
+    expect(gateView(chatOnly, { env: linux, skipped: { model: true } }).phase).toBe('setup') // nothing is put off
     const off = {
       ...chatOnly,
       models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '', off: true } },
@@ -212,7 +218,7 @@ describe('splash gate: what it shows', () => {
     expect(gateView(off, { env: linux }).phase).toBe('ready')
     expect(gateView(off, { env: linux }).steps[6]).toMatchObject({ title: 'Decision model off', state: 'done' })
     expect(gateView({ ...up, models: { chat: { ready: true, name: 'm' } } }, { env: linux }).phase).toBe('ready')
-    expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('ready')
+    expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('setup')
     const linked = gateView(
       {
         ...up,

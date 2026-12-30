@@ -123,3 +123,90 @@ export function wallBrowser(win, on) {
   }
   return { toggle, box }
 }
+
+const TRY = [
+  'warm sunset over a quiet desert',
+  'calm forest at night',
+  'deep ocean at midnight',
+  'neon pink city lights',
+  'soft paper in morning light',
+  'autumn leaves and coffee',
+  'icy blue winter morning',
+  'electric purple galaxy',
+  'fresh mint and lemon summer',
+  'ember and ash',
+  'rose garden at dusk',
+  'aurora over a frozen lake',
+  'cherry blossom spring',
+  'tropical lagoon',
+  'cream and terracotta',
+  'mono ink',
+]
+
+/** The theme, the way Settings makes one: a line to name it (a colour or a mood), the wallpaper's colours as a strip to press, the app's own looks as tiles, and phrases to try.
+ * `on.colour(text, clear)` makes the theme, `on.theme(id)` picks a look of the app, `on.wallPalette()` reads the wallpaper's colours. */
+export function themeBox(win, s, on) {
+  const doc = win.document
+  const one = input(doc, 'Name a colour or a mood, then Enter', 'Name the theme')
+  one.className = 'zname'
+  const form = el(doc, 'form', { className: 'zc', noValidate: true }, one)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    if (one.value.trim()) on.colour(one.value.trim(), () => (one.value = ''))
+  }
+  const strip = el(doc, 'div', { className: 'zstrip' })
+  const dots = el(doc, 'div', { className: 'zdots2' })
+  const from = el(doc, 'div', {}, strip, dots)
+  const own = el(doc, 'div', { className: 'zsw', hidden: true })
+  for (const c of s.choices) {
+    const b = el(doc, 'button', { type: 'button', title: c.label, className: c.on ? 'zswb on' : 'zswb' })
+    b.style.background = c.bg
+    b.style.color = c.fg
+    const row = el(doc, 'span', {})
+    for (const d of c.dots) {
+      const i = el(doc, 'i', {})
+      i.style.background = d
+      row.append(i)
+    }
+    b.append(el(doc, 'span', { textContent: c.label }), row)
+    b.onclick = () => on.theme(c.id)
+    own.append(b)
+  }
+  const tab = (text, pane, other) => {
+    const b = el(doc, 'button', { type: 'button', className: 'ztab', textContent: text })
+    b.onclick = () => {
+      pane.hidden = false
+      other.hidden = true
+      for (const t of b.parentElement.children) t.classList.toggle('on', t === b)
+    }
+    return b
+  }
+  const tabs = el(doc, 'div', { className: 'zc' }, tab('From the wallpaper', from, own), tab('Zod’s own', own, from))
+  tabs.firstElementChild.classList.add('on')
+  const tries = el(doc, 'div', { className: 'ztry' }, el(doc, 'b', { textContent: 'TRY' }))
+  for (const t of TRY)
+    tries.append(el(doc, 'button', { type: 'button', textContent: t, onclick: () => on.colour(t, () => {}) }))
+  const paint = (cols) => {
+    for (const c of cols) {
+      const b = el(doc, 'button', { type: 'button', title: c.hex })
+      b.style.cssText = `flex:${Math.max(0.08, c.share)} 1 0;background:${c.hex}`
+      b.onclick = () => on.colour(c.hex, () => {})
+      strip.append(b)
+      const d = el(doc, 'i', {})
+      d.style.background = c.hex
+      dots.append(d)
+    }
+  }
+  // the picture may still be loading: ask again a few times before saying its colours cannot be read
+  const read = async (left) => {
+    const cols = await on.wallPalette()
+    if (cols.length) return paint(cols)
+    if (left > 0 && win.document.getElementById('zboot')?.isConnected)
+      return void win.setTimeout(() => read(left - 1), 1200)
+    from.replaceChildren(
+      el(doc, 'p', { className: 'zd', textContent: 'This picture’s colours cannot be read: name one above.' }),
+    )
+  }
+  void read(6)
+  return el(doc, 'div', { className: 'zblock' }, form, from, own, tabs, tries)
+}

@@ -74,7 +74,7 @@ const passwordStep = (j, paired, o) => {
           ? 'Skipped.'
           : 'At least 12 characters. It keeps your chats yours from other computers.',
     state: !paired ? (set ? 'done' : 'wait') : ok ? 'done' : 'now',
-    ...(!ok && paired ? { field: 'password', skip: 'password' } : {}),
+    ...(!ok && paired ? { field: 'password' } : {}),
   }
 }
 
@@ -96,7 +96,7 @@ const extensionStep = (j, env, o, paired, ext) => {
     title: ext ? 'Extension connected' : 'Add the extension',
     detail: extensionDetail(j, env, { ...o, noExt: o.noExt || o.skipped?.extension }, paired, ext),
     state: ok ? 'done' : paired ? 'now' : 'wait',
-    ...(!ok && paired ? { skip: 'extension' } : {}),
+    ...(!ok && paired && o.mayLeave ? { skip: 'extension' } : {}),
     ...(can ? { action: { id: 'extension', label: 'Set up the extension' } } : {}),
   }
 }
@@ -127,7 +127,7 @@ const chatStep = (m, paired, skipped) => {
     title: ready ? 'Chat model connected' : 'Connect a chat model',
     detail: modelDetail(m?.chat, paired, skipped, KEY_HELP),
     state: !paired ? 'wait' : ok ? 'done' : 'now',
-    ...(!ok && paired ? { provider: true, skip: 'model' } : {}),
+    ...(!ok && paired ? { provider: true } : {}),
     ...(ready ? { pick: 'chat' } : {}),
   }
 }
@@ -145,7 +145,6 @@ function decisionStep(m, paired, skipped, chatDone) {
     detail: decisionDetail(d, paired, skipped),
     state: !paired ? 'wait' : done ? 'done' : chatDone ? 'now' : 'wait',
     ...(paired && chatDone && !d.off ? { pick: 'decision', openPick: !done } : {}),
-    ...(paired && chatDone && !done ? { skip: 'model' } : {}),
   }
 }
 
@@ -261,6 +260,14 @@ const headlineOf = (phase, o) => (phase === 'install' && o.lost ? 'The daemon is
  */
 export function gateView(j, o = {}) {
   const env = o.env || detectEnv()
+  // nothing can be put off: every check is done here. The one way out is the extension where this browser cannot run it (not Chrome, Edge or Brave) and the daemon is on this computer.
+  const mayLeave = !env.chromium && !j?.remote
+  o = {
+    ...o,
+    mayLeave,
+    skipped: mayLeave && o.skipped?.extension ? { extension: true } : {},
+    noExt: mayLeave && !!o.noExt,
+  }
   if (!j) return { phase: 'checking', headline: 'Checking Zod…', canSkipExt: false, canRemote: false, steps: CHECKING }
   if (env.mobile) return UNSUPPORTED
   const command = o.command ?? installCommand(env.os === 'windows' ? 'Win32' : env.os === 'mac' ? 'MacIntel' : 'Linux')
