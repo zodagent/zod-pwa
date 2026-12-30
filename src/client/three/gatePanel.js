@@ -82,14 +82,18 @@ function fieldRow(win, kind, on) {
     const go = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Log in' })
     const send = () => box.value && on.pair(box.value)
     go.onclick = send
-    box.onkeydown = (e) => e.key === 'Enter' && send()
+    box.onkeydown = (e) => {
+      if (e.key === 'Enter') send() // (a handler that returns false cancels the key: nothing could be typed)
+    }
     return { row: el(doc, 'div', { className: 'zc' }, box, go), focus: box }
   }
   const one = secretInput(doc, 'New password (12 characters or more)', 'New daemon password', 'new-password')
   const save = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Save' })
   const send = () => one.value && on.setPassword(one.value, () => (one.value = ''))
   save.onclick = send
-  one.onkeydown = (e) => e.key === 'Enter' && send()
+  one.onkeydown = (e) => {
+    if (e.key === 'Enter') send() // (a handler that returns false cancels the key: nothing could be typed)
+  }
   return { row: el(doc, 'div', { className: 'zc' }, one, save), focus: null } // optional: it does not take the focus from the step that holds the page
 }
 
@@ -140,7 +144,9 @@ export function buildPanel(win, on) {
   const sendRemote = () =>
     addr.value.trim() && pass.value && on.remote(addr.value.trim(), pass.value, () => (pass.value = ''))
   join.onclick = sendRemote
-  pass.onkeydown = (e) => e.key === 'Enter' && sendRemote()
+  pass.onkeydown = (e) => {
+    if (e.key === 'Enter') sendRemote() // (a handler that returns false cancels the key: nothing could be typed)
+  }
   const remoteForm = el(
     doc,
     'div',

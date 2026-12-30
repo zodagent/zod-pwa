@@ -174,7 +174,11 @@ function createMounter(win, splash, makePanel) {
     if (m.mounted === where) return
     m.unmount()
     style()
-    if (!m.ui) m.ui = makePanel()
+    if (!m.ui) {
+      m.ui = makePanel()
+      // the app's shortcuts and composer listen on the window and take keys (some they swallow): typing in the panel, in the splash or over the app, is not for them
+      m.ui.panel.addEventListener('keydown', (e) => e.stopPropagation())
+    }
     if (where === 'splash') {
       splash.querySelector('.zm')?.append(m.ui.panel)
       splash.classList.add('zsu-on')

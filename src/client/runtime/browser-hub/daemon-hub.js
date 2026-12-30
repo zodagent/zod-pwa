@@ -125,7 +125,17 @@ export async function probeHub(at, fetchImpl) {
     if (r.status === 404) return 'old'
     return r.ok && (await r.json())?.hub?.running ? 'running' : 'starting'
   } catch {
-    return 'down'
+    // no answer to the hub route. An older daemon answers an unknown route with a bare 404 that carries no CORS headers, so the browser reports a network error: if the daemon
+    // answers its status, it is up and does not know the route (older); if not, it is down.
+    try {
+      const s = await fetchImpl(`${at.base}/api/daemon/status`, {
+        headers: { authorization: `Bearer ${at.token}` },
+        signal: AbortSignal.timeout(2500),
+      })
+      return s.ok ? 'old' : 'down'
+    } catch {
+      return 'down'
+    }
   }
 }
 

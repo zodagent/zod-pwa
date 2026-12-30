@@ -231,3 +231,24 @@ describe('what the page asks of the daemon itself works with no hub up (the pass
     expect(seen.filter((x) => !x.path.endsWith('/hubhost')).length).toBe(n)
   })
 })
+
+describe("the daemon's hub: how it stands", () => {
+  test('a daemon that answers its status but whose hub route is a bare 404 (a network error in a browser) is older, not "starting"', async () => {
+    const { probeHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    const at = { base: 'http://127.0.0.1:8781', token: TOKEN }
+    const old = async (u) => {
+      if (String(u).endsWith('/hubhost')) throw new TypeError('Failed to fetch')
+      return Response.json({ ok: true })
+    }
+    expect(await probeHub(at, old)).toBe('old')
+    expect(await probeHub(at, async () => Promise.reject(new TypeError('Failed to fetch')))).toBe('down')
+    expect(await probeHub(at, async () => Response.json({ ok: true, hub: { running: false } }))).toBe('starting')
+    expect(await probeHub(at, async () => Response.json({ ok: true, hub: { running: true } }))).toBe('running')
+    expect(await probeHub(null, old)).toBe('')
+  })
+})
+
+test('no key handler of the setup panel returns false (a handler that returns false cancels the key, and nothing can be typed)', async () => {
+  const src = await Bun.file(new URL('../../src/client/three/gatePanel.js', import.meta.url)).text()
+  expect(src).not.toMatch(/onkeydown = \(e\) => e\.key ===/)
+})
