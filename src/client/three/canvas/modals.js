@@ -501,11 +501,10 @@ export function logoWord(x, y, h, opacity = 1, scale = 1) {
 export function rightLayout() {
   const items = []
   // no panel tabs any more: the bell (and the window buttons of the desktop app) are all that is on the right
-  // the connection icon (the daemon, and Chrome through it) sits right before the bell
   if (V.W >= 700) {
-    items.push({ k: 'daemon' }, { k: 'bell' })
+    items.push({ k: 'bell' })
     if (V.W >= 1000 && (!LIVE || NATIVE())) items.push({ k: 'win', n: 0 }, { k: 'win', n: 1 }, { k: 'win', n: 2 })
-  } else items.push({ k: 'daemon' }, { k: 'bell' })
+  } else items.push({ k: 'bell' })
   // the unread count sits right beside the bell, on its right: the bell moves left to make room, so the count never touches the window's edge or the next button
   const room = (st.notes || []).some((n) => n.unread) ? 23 : 0
   const bellAt = items.findIndex((it) => it.k === 'bell')

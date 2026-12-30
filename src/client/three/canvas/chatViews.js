@@ -440,7 +440,6 @@ function home(_b, X, c, width) {
     { sub: 'How full this chat is', ...go('Context', 'context') },
     { sub: 'Your messages, by day', ...go('Usage', 'usage') },
     { sub: 'Is there a newer Zod?', ...go('Updates', 'update') },
-    { sub: 'The daemon and Chrome', ...go('Computer and Chrome', 'daemon') },
     { sub: 'Find a chat', ...go('Search', 'search') },
   ]
   return plain(X, c, width, (x, y, w) => {
@@ -471,7 +470,6 @@ const WHERE = [
   [/^usage$/, 'usage'],
   [/^context$/, 'context'],
   [/^updates?$/, 'update'],
-  [/^(daemon|computer|chrome|extension|connection)$/, 'daemon'],
   [/^search$/, 'search'],
   [/^(menu|home|help|everything|what can i do)$/, 'home'],
 ]

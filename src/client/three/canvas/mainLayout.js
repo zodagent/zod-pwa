@@ -12,7 +12,6 @@ import { btn, logoWord, rightLayout } from './modals.js'
 import { drawPlanSticky } from './planCard.js'
 import { recentStep } from './recentChats.js'
 import { AN, anim, every, setClip } from './renderCore.js'
-import { daemonBadge, daemonPulse } from './settingsDaemon.js'
 import { confirmAct } from './settingsNetwork.js'
 import { isFull } from './settingsPage.js'
 import { G, V } from './shared.js'
@@ -298,28 +297,6 @@ export function drawHeaderRight() {
       disc(x, y, 5, '#e8b84a', 0.35)
       disc(x, y, 2.6, '#e8b84a')
       hit(x - 12, y - 12, 24, 24, id, () => toast('Connected · all systems normal'))
-    } else if (it.k === 'daemon') {
-      // how the daemon (and Chrome through it) stands: green connected, amber half-way, red not running. Pressing it says so, and does the next step.
-      const b = daemonBadge()
-      btn(
-        id,
-        'plug',
-        x,
-        y,
-        18,
-        () => {
-          // the answer is a card in the chat, like every other screen: how it stands, and the next step as buttons
-          if (b.act === 'pair' && V.PANEL && window.parent !== window) {
-            // in the browser extension's side panel: it arranges the pairing itself
-            window.parent.postMessage({ type: 'zod-pair-again' }, '*')
-          }
-          G.chatPanel('daemon')
-        },
-        false,
-        b.color,
-      )
-      // a client is calling the daemon right now (Claude Code and the like): a small green dot beside the plug that breathes
-      if (daemonPulse()) disc(x + 9, y - 9, 3.2, '#4ec27a', 0.55 + 0.45 * Math.sin(performance.now() / 260))
     } else if (it.k === 'bell') {
       btn(
         id,
