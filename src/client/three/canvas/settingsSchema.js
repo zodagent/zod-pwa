@@ -550,6 +550,14 @@ export function setSchema() {
       ...prov.rows,
       { t: 'sub', l: 'Decision model' },
       ...dec.rows,
+      { t: 'sub', l: 'A client that listens' },
+      {
+        t: 'toggle',
+        l: 'Let a listening client answer',
+        d: "Tell Claude Code to listen to Zod (it calls zod_listen): while it does, it writes the model's part of your chats, and your own model answers again when it stops. Off: no client may.",
+        get: () => S.llmListener !== false,
+        set: set_('llmListener'),
+      },
     ])
     secs.splice(secs.indexOf(dec), 1)
   }

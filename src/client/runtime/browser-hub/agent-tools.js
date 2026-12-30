@@ -65,7 +65,7 @@ export function riskOf(name, args = {}) {
 }
 
 /** The daemon's own doors to the hub (the step API): offering them to the hub's loop would let it start itself. */
-const HUB_DOORS = /^zod_(start|next|stop)$/
+const HUB_DOORS = /^zod_(start|next|stop|listen)$/
 
 /** MCP tools -> OpenAI "functions". */
 export function openAiTools(mcpTools) {

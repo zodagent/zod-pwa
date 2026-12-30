@@ -4,6 +4,7 @@
 import { createBrowserHub } from '../browser-hub/index.js'
 import { createFileStore } from '../browser-hub/store.js'
 import { diskAdapter, fileSecrets } from './disk-store.js'
+import { createListener } from './listener.js'
 import { createSteps } from './steps.js'
 
 /**
@@ -18,7 +19,14 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
   const real = fetchImpl || ((url, init) => fetch(url, init))
   const siteFetch = (url, init) =>
     real(site && typeof url === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(url) ? new URL(url, site).href : url, init)
+  let hubRef = null
+  const listener = createListener({
+    waitMs,
+    getSettings: () => hubRef?.settings() || {},
+    notify: (text) => void hubRef?.notes.add({ id: `listen-${Date.now()}`, kind: 'info', title: text }).catch(() => {}),
+  })
   const hub = createBrowserHub({
+    listener,
     files: createFileStore(diskAdapter(dir)),
     secrets,
     fetchImpl: siteFetch,
@@ -26,6 +34,7 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
     applyUpdate: async () => {}, // the daemon updates itself and the page updates from the site
     raise: notify,
   })
+  hubRef = hub
   const listeners = new Set() // the owner's windows (server-sent streams)
   hub.sockets.add({
     deliver: (text) => {
@@ -50,6 +59,10 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
     const who = { session: String(caller.session), client: String(caller.client || '') }
     const b = req.body || {}
     const run = {
+      listen: async () => {
+        await hub.refresh() // the owner may have switched listening off since
+        return listener.poll({ ...who, answer: b.answer, stop: !!b.stop })
+      },
       start: () => steps.start({ ...who, task: b.task, tools: b.tools }),
       next: () => steps.next({ ...who, run: b.run, answer: b.answer }),
       stop: async () => steps.stop({ ...who, run: b.run }),

@@ -40,6 +40,13 @@ export const SETTING_KEYS = {
     guard: true,
     about: 'What dangerous commands may do.',
   },
+  llmListener: {
+    def: true,
+    type: 'bool',
+    guard: true,
+    about:
+      "Let an MCP client that you told to listen (Claude Code, say: it calls zod_listen) answer the model's part of your chats while it listens: the words and the arguments the decision model could not read. Your own model answers again when it stops. Off: no client may.",
+  },
   planReuse: {
     def: true,
     type: 'bool',

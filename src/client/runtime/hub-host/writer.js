@@ -63,6 +63,19 @@ export function compactAsk(messages, { max = 600 } = {}) {
   }
 }
 
+/** The talk before the request of a chat (the last few turns), for a listener that has no context of its own. */
+function earlierOf(messages) {
+  const talk = messages.filter(
+    (m) =>
+      (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim() && !isSteps(m),
+  )
+  const earlier = talk
+    .slice(0, -1)
+    .slice(-6)
+    .map((m) => `${m.role}: ${clip(m.content.replace(/\s+/g, ' '), 300)}`)
+  return earlier.length ? { earlier } : {}
+}
+
 /** A chat-completions stream that says what the caller answered: its words and its tool calls. */
 export function streamOf({ text = '', calls = [] }) {
   const chunk = (delta) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`
@@ -80,9 +93,16 @@ export function streamOf({ text = '', calls = [] }) {
 /**
  * One writer per caller run. `ask(payload)` is how it reaches the caller: it returns a promise that the caller's next call resolves. The run's own code never knows the difference
  * from a provider: `turn` returns what requestTurn returns ({ res, tools }), `words` returns text.
- * @param {{ owned?: Array<{name: string, description?: string, parameters?: object}>, onAsk?: (a: any) => void, answerTimeoutMs?: number }} [o]
+ * @param {{ owned?: Array<{name: string, description?: string, parameters?: object}>, onAsk?: (a: any) => void, answerTimeoutMs?: number, idPrefix?: string, history?: boolean, label?: string }} [o]
  */
-export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 10 * 60 * 1000 } = {}) {
+export function createWriter({
+  owned = [],
+  onAsk = () => {},
+  answerTimeoutMs = 10 * 60 * 1000,
+  idPrefix = '',
+  label = '',
+  history = false,
+} = {}) {
   const own = new Map(owned.map((t) => [t.name, t]))
   const stats = { asks: 0, byKind: {}, askChars: 0, answerChars: 0, calls: 0 }
   let seq = 0
@@ -94,7 +114,7 @@ export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 1
     const run = () =>
       new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
-        const id = `a${++seq}`
+        const id = `${idPrefix}a${++seq}`
         const a = { id, kind, ...payload }
         stats.asks++
         stats.byKind[kind] = (stats.byKind[kind] || 0) + 1
@@ -119,6 +139,7 @@ export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 1
   }
 
   return {
+    label,
     stats,
     owns: (name) => own.has(name),
     ownedTools: () => [...own.values()],
@@ -147,6 +168,7 @@ export function createWriter({ owned = [], onAsk = () => {}, answerTimeoutMs = 1
         {
           instruction: INSTRUCTION[kind] || INSTRUCTION.reply,
           ...compactAsk(messages),
+          ...(history ? earlierOf(messages) : {}), // a chat of the person's goes on over turns: the listener has not seen the earlier ones
           ...(offered.length
             ? {
                 tools:

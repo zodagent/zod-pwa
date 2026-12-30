@@ -46,6 +46,7 @@ export function createChatRunner({
   agent = null,
   retryMs = 1500,
   notes = null,
+  listener = null, // a client that is listening answers the model's part of the person's chats (hub-host/listener.js)
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
   const { wordsFor, llmWrite } = createWords({ fetchImpl })
@@ -283,7 +284,8 @@ export function createChatRunner({
     run.messages.push(userMsg)
     await save(run)
 
-    if (!ready && !extra?.caller) {
+    const writer = extra?.writer || (extra?.sub ? null : listener?.writerFor(runId)) // the words come from a listening client, else from the configured model
+    if (!ready && !writer) {
       await say(
         runId,
         run,
@@ -302,7 +304,8 @@ export function createChatRunner({
     const decider = tools.length ? deciderFor(settings) : null
     const st = newState(runId, ctl, settings)
     st.tools = tools
-    if (caller) Object.assign(st, { caller, writer: extra.writer }) // its words come from the caller's model (hub-host/writer.js)
+    if (caller) st.caller = caller
+    if (writer) st.writer = writer // its words come from the caller's or the listener's model (hub-host/writer.js)
     st.provider = { base, model, key }
     if (typeof extra?.ui === 'string' && extra.ui.trim()) st.screen = extra.ui // what the person sees in the chat: the decision model reads it too
     const talk = historyOf(run)
@@ -418,7 +421,7 @@ export function createChatRunner({
     time: clock(),
     senderId: 'assistant',
     senderName: 'Zod',
-    model,
+    model: st.writer?.label || model,
     ...(st.toolRuns.length ? { toolRuns: st.toolRuns } : {}),
     ...(st.thought ? { thought: st.thought } : {}),
     ...(st.planList ? { plan: st.planList } : {}), // the checklist of the reply stays with it

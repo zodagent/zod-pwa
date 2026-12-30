@@ -35,3 +35,16 @@ Correctness with a 5% wrong-tool decision model (reads 90%): 0.967 (n = 1), 0.91
 - **Reading, not measured**: a client that batches (the daemon tells clients to) has the cheapest path for steps that do not depend on each other, and delegation cannot beat it. Delegation could still pay where steps depend on each other *and* the decision model can still choose them (the "reads none" row is the case where it cannot read arguments, and there it loses to `direct`), or where the client's model is much more expensive than the decision model's price assumed here, or where the client cannot batch.
 - **Not measured**: any real decision model, real clients' behaviour (how often they batch, how well they write scripts), real token counts (characters / 4 here), prompt-cache hit rates, the replay lever (a repeated task needs no decision and no arguments; off by default, needs "model in charge") and the render lever (the harness writes the reply itself from look-only results, which would remove the reply ask and one turn: that is the one change that could bring the floor from 3 turns to 2; it is not on for callers). Nothing was run on the installed daemon with a real client.
 - **Do not** quote these numbers as a saving of real use. Next measurement: run Claude Code through `zod_start` on real tasks against the same tasks done directly, count requests and tokens from its own log, with the decision model Zod ships.
+
+## A first real-model check (30 Dec 2026, four tasks, not a measurement of cost)
+
+With a real chat model (OpenRouter's free router) and the real decision model Zod uses by default (`typesafe/jev-1.16` on OpenRouter), against the real daemon, a scripted client (never wrong) played four tasks through `zod_start` / `zod_next`:
+
+| task | asks the client was given | the daemon ran | correct | client turns, step API vs direct |
+|---|---|---|---|---|
+| read one file | args, reply | fs_read | yes | 4 vs 2 |
+| list running shell commands (no arguments) | reply | shell_list | yes | 3 vs 2 |
+| list one folder | args, reply | fs_list | yes | 4 vs 2 |
+| read a file, then list a folder | args, reply | fs_read only | **no**: it finished after the first step | 4 vs 3 |
+
+What it shows, on four tasks: the real decision model chose the right tool every time it chose, but it never read the path off the request (every task with an argument cost the client an `args` ask), and on the two-step task it judged the work done after one step. At this sample size that is an observation, not a rate. It supports the lab's reading rather than the ideal rows: with this decision model the step API costs the client more turns than doing the call itself on tasks of one or two steps. The same key also answered the person's own chat through the daemon (the decision model chose, the chat model wrote the arguments and the reply, the tool ran in the daemon).

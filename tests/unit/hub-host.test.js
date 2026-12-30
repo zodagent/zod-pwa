@@ -289,3 +289,60 @@ describe('what the owner can see of a third party', () => {
     expect(told.some(([t]) => t === 'Zod needs your OK')).toBe(true)
   })
 })
+
+describe("listen mode: a client that listens answers the model part of the owner's chats", () => {
+  const poll = (w, session, body = {}) => w.step({ kind: 'mcp', session, client: 'claude-code' }, 'listen', body)
+  const files = (w) => w.host.hub.files
+
+  test("with one listening, the chat model is not asked: the client writes the reply, the chat is the daemon's file, and its own model answers again when it stops", async () => {
+    const w = make({ decide: steps([{ tool: 'fs_read', args: { path: '/a' } }]) })
+    expect((await poll(w, 'mcp-l')).state).toBe('idle') // attached, nothing to answer yet
+    const run = w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/chat',
+      body: JSON.stringify({ runId: 'own1', prompt: 'read /a for me' }),
+    })
+    await run
+    let r = await poll(w, 'mcp-l')
+    const kinds = []
+    for (let i = 0; i < 6 && r.state === 'ask'; i++) {
+      kinds.push(r.ask.kind)
+      expect(r.ask.run).toBe('own1')
+      r = await poll(w, 'mcp-l', { answer: { id: r.ask.id, text: 'Read it: contents of /a.' } })
+    }
+    expect(kinds).toEqual(['reply'])
+    for (let i = 0; i < 50 && w.host.hub.runner.running().length; i++) await new Promise((x) => setTimeout(x, 20))
+    expect(w.log.tools).toEqual([['fs_read', { path: '/a' }]]) // the decision model chose and ran it
+    const text = await files(w).read('chats/own1.md')
+    expect(text).toContain('Read it: contents of /a.')
+    expect((await poll(w, 'mcp-l', { stop: true })).state).toBe('stopped')
+    const after = await w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/chat',
+      body: JSON.stringify({ runId: 'own2', prompt: 'hi' }),
+    })
+    for (let i = 0; i < 50 && w.host.hub.runner.running().length; i++) await new Promise((x) => setTimeout(x, 20))
+    expect(JSON.stringify(after.json)).toContain('true')
+    expect(await files(w).read('chats/own2.md')).toContain('No model is linked') // nobody listens and no model is set here: the plain message
+  })
+
+  test("the owner can switch listening off, and a client cannot read the owner's chats through it", async () => {
+    const w = make({ settings: { llmListener: false } })
+    const r = await poll(w, 'mcp-l')
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('switched listening off')
+    const on = make({})
+    await poll(on, 'mcp-l')
+    expect(
+      (
+        await on.host.call({
+          caller: { kind: 'mcp', session: 'mcp-l' },
+          method: 'GET',
+          path: '/api/files/chats/own1.md',
+        })
+      ).status,
+    ).toBe(403)
+  })
+})

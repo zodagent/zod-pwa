@@ -49,6 +49,7 @@ export function createBrowserHub({
   libraryUrl = 'wallpapers/library.json',
   retryMs = 1200,
   raise = undefined,
+  listener = null,
 } = {}) {
   const sockets = new Set()
   const logs = [] // what the page reported about itself (runtime/remote-logger): the last 200, for finding problems
@@ -129,6 +130,7 @@ export function createBrowserHub({
     getKey: (k) => secretStore.get(k),
     emit,
     notes,
+    listener,
     fetchImpl,
     retryMs: Math.min(retryMs, 1500),
     agent: { link, routineTool: routines.tool, status, self: () => self },
@@ -453,5 +455,18 @@ export function createBrowserHub({
     return json({ ok: false, error: 'not found' }, 404)
   }
 
-  return { handle, emit, runner, sockets, files, refresh, updater, logs, link, routines, notes }
+  return {
+    handle,
+    emit,
+    runner,
+    sockets,
+    files,
+    refresh,
+    updater,
+    logs,
+    link,
+    routines,
+    notes,
+    settings: () => settingsCache,
+  }
 }
