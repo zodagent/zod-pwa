@@ -438,3 +438,36 @@ describe('a run does not search for tools again and again, and a stopped listene
     expect(await w.host.hub.files.read('chats/st1.md')).toContain('stopped listening')
   })
 })
+
+describe('who is answering is said to the window', () => {
+  test('a listening client shows as the model of the chats it answers, and the window is told when it starts and stops', async () => {
+    const w = make({ window: true })
+    const poll = (body = {}) => w.step({ kind: 'mcp', session: 'mcp-l', client: 'claude-code' }, 'listen', body)
+    await poll()
+    expect(
+      w.events.some(
+        (e) =>
+          e.event?.kind === 'state_patch' &&
+          e.event.patch.listener?.client === 'claude-code' &&
+          e.event.patch.listener.active,
+      ),
+    ).toBe(true)
+    await w.host.call({
+      caller: w.owner,
+      method: 'POST',
+      path: '/api/chat',
+      body: JSON.stringify({ runId: 'lm1', prompt: 'hello' }),
+    })
+    const ask = await poll()
+    await poll({ answer: { id: ask.ask.id, text: 'Hi.' } })
+    for (let i = 0; i < 40 && w.host.hub.runner.running().length; i++) await new Promise((x) => setTimeout(x, 25))
+    const start = w.events.find((e) => e.event?.kind === 'msg_start' && e.runId === 'lm1')
+    expect(start.event.msg.model).toBe('claude-code') // not the model that is linked
+    expect((await w.host.call({ caller: w.owner, method: 'GET', path: '/api/unified' })).json.listener).toMatchObject({
+      active: true,
+      client: 'claude-code',
+    })
+    await poll({ stop: true })
+    expect(w.events.some((e) => e.event?.patch?.listener?.active === false)).toBe(true)
+  })
+})

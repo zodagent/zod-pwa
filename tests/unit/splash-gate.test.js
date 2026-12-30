@@ -56,6 +56,7 @@ describe('splash gate: when the page waits', () => {
     const src = await Bun.file(new URL('../../src/client/three/splashGate.js', import.meta.url)).text()
     expect(src).not.toContain('Skip for now')
     expect(src).not.toContain('gateSkip')
+    expect(src).not.toMatch(/skipped\.(daemon|login|agent)/)
   })
 
   test('a pairing another tab made is taken in only while this one is unpaired', () => {
@@ -78,7 +79,15 @@ describe('splash gate: what it shows', () => {
   test('no daemon: the install line for this system is the current step, the rest wait', () => {
     const v = gateView({ running: false }, { env: linux })
     expect(v.phase).toBe('install')
-    expect(ids(v)).toEqual(['daemon:now', 'login:wait', 'agent:wait', 'password:wait', 'extension:wait'])
+    expect(ids(v)).toEqual([
+      'daemon:now',
+      'login:wait',
+      'agent:wait',
+      'password:wait',
+      'extension:wait',
+      'chat:wait',
+      'decision:wait',
+    ])
     expect(v.steps[0].cmd).toContain('install.sh | sh')
     expect(v.steps[0].detail).toContain('terminal')
   })
@@ -104,7 +113,15 @@ describe('splash gate: what it shows', () => {
       { env: mac },
     )
     expect(v.phase).toBe('login')
-    expect(ids(v)).toEqual(['daemon:done', 'login:now', 'agent:wait', 'password:done', 'extension:wait'])
+    expect(ids(v)).toEqual([
+      'daemon:done',
+      'login:now',
+      'agent:wait',
+      'password:done',
+      'extension:wait',
+      'chat:wait',
+      'decision:wait',
+    ])
     expect(v.steps[0].detail).toContain('v0.9.14 · macOS (ARM64)')
     expect(v.steps[1].field).toBe('login')
     expect(v.steps[1].detail).toContain('password')
@@ -118,27 +135,47 @@ describe('splash gate: what it shows', () => {
     expect(login.steps[1].detail).toContain('pairing code')
     expect(login.steps[3]).toMatchObject({ id: 'password', state: 'wait' })
     const set = gateView({ ...fresh, paired: true }, { env: linux })
-    expect(set.phase).toBe('ready') // the password is offered, never required: the page is in
-    const shown = gateView({ ...fresh, paired: true, hub: 'starting' }, { env: linux })
-    expect(shown.phase).toBe('agent')
-    expect(ids(shown)).toEqual(['daemon:done', 'login:done', 'agent:now', 'password:now', 'extension:now'])
-    expect(shown.steps[3].field).toBe('password')
-    expect(shown.steps[3].optional).toBe(true)
-    expect(shown.steps[3].detail).toContain('12 characters')
+    expect(set.phase).toBe('setup') // the password is asked for here (or put off with Later): the page opens when every check is ticked or put off
+    expect(ids(set)).toEqual([
+      'daemon:done',
+      'login:done',
+      'agent:done',
+      'password:now',
+      'extension:now',
+      'chat:done',
+      'decision:done',
+    ])
+    expect(set.steps[3]).toMatchObject({ field: 'password', skip: 'password' })
+    expect(set.steps[3].detail).toContain('12 characters')
+    const later = gateView(
+      { ...fresh, paired: true, extension: { connected: true } },
+      { env: linux, skipped: { password: true } },
+    )
+    expect(later.phase).toBe('ready')
+    expect(gateView({ ...fresh, paired: true, hub: 'starting' }, { env: linux }).phase).toBe('agent')
   })
 
   test('a daemon too old to say whether it has a password is not asked for one', () => {
     expect(gateView({ ...up, password: undefined, extension: { connected: true } }, { env: linux }).phase).toBe('ready')
   })
 
-  test('logged in with no extension: the page is in; while the panel is up the extension is a row with its one button, and it never holds the page', () => {
-    expect(gateView({ ...up, extension: { connected: false } }, { env: linux }).phase).toBe('ready')
-    const v = gateView({ ...up, extension: { connected: false }, hub: 'starting' }, { env: linux })
-    expect(v.phase).toBe('agent')
-    expect(ids(v)).toEqual(['daemon:done', 'login:done', 'agent:now', 'password:done', 'extension:now'])
+  test('logged in with no extension: it is asked for here, with its one button, and put off with Later', () => {
+    const none = { ...up, extension: { connected: false } }
+    const v = gateView(none, { env: linux })
+    expect(v.phase).toBe('setup')
+    expect(ids(v)).toEqual([
+      'daemon:done',
+      'login:done',
+      'agent:done',
+      'password:done',
+      'extension:now',
+      'chat:done',
+      'decision:done',
+    ])
     expect(v.steps[4].action.id).toBe('extension')
-    expect(v.steps[4].optional).toBe(true)
-    expect(v.canSkipExt).toBe(false)
+    expect(v.steps[4].skip).toBe('extension')
+    expect(gateView(none, { env: linux, skipped: { extension: true } }).phase).toBe('ready')
+    expect(gateView(none, { env: linux, noExt: true }).phase).toBe('ready')
   })
 
   test('the agent: an older daemon is told to update, one still starting says so, one that does not say is taken as ready', () => {
@@ -148,6 +185,29 @@ describe('splash gate: what it shows', () => {
     expect(gateView({ ...up, hub: 'starting' }, { env: linux }).steps[2].title).toContain('Starting')
     expect(gateView({ ...up, hub: 'running' }, { env: linux }).phase).toBe('ready')
     expect(gateView(up, { env: linux }).phase).toBe('ready')
+  })
+
+  test('the models: no key is a field for it (one key links both models), a linked one shows its names, Later puts it off', () => {
+    const none = {
+      ...up,
+      models: { chat: { ready: false, name: 'openrouter/free' }, decision: { ready: false, name: '' } },
+    }
+    const v = gateView(none, { env: linux })
+    expect(v.phase).toBe('setup')
+    expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', field: 'key', skip: 'model' })
+    expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
+    expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('ready')
+    const linked = gateView(
+      {
+        ...up,
+        models: {
+          chat: { ready: true, name: 'openrouter/free' },
+          decision: { ready: true, name: 'typesafe/jev-1.16' },
+        },
+      },
+      { env: linux },
+    )
+    expect(linked.phase).toBe('ready')
   })
 
   test('running, logged in and the agent up lets the page in', () => {
@@ -182,7 +242,7 @@ describe('splash gate: a daemon on another computer', () => {
     expect(v.steps[0].title).toContain('another computer')
     expect(v.steps[0].detail).toContain('https://home.example.com')
     expect(v.phase).toBe('agent')
-    expect(gateView({ ...remoteUp, extension: { connected: false } }, { env: linux }).phase).toBe('ready')
+    expect(gateView({ ...remoteUp, extension: { connected: false } }, { env: linux }).phase).toBe('setup') // the extension is still to do (or Later)
   })
 
   test('the extension belongs on that computer, and says so', () => {

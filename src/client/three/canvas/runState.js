@@ -70,6 +70,7 @@ export function runState({ LIVE, LIVE_OPEN, liveNext, liveHydrate }) {
     const j = await fetch('/api/unified')
       .then((r) => r.json())
       .catch(() => null)
+    if (j?.listener) st.listener = j.listener
     if (!j?.boot) return
     if (!boot) boot = j.boot
     else if (boot !== j.boot) {

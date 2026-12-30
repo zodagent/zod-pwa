@@ -94,6 +94,16 @@ function fieldRow(win, kind, on) {
     }
     return { row: form, focus: box }
   }
+  if (kind === 'key') {
+    const key = secretInput(doc, 'Paste the key, then Enter', 'Model key', 'off')
+    const go = el(doc, 'button', { type: 'submit', textContent: 'Connect ↵' })
+    const form = el(doc, 'form', { className: 'zc', noValidate: true }, key, go)
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      if (key.value.trim()) on.saveKey(key.value.trim(), () => (key.value = ''))
+    }
+    return { row: form, focus: null }
+  }
   const one = secretInput(doc, 'New password, 12 characters or more, then Enter', 'New daemon password', 'new-password')
   const save = el(doc, 'button', { type: 'submit', textContent: 'Save ↵' })
   const form = el(doc, 'form', { className: 'zc', noValidate: true }, one, save)
@@ -124,6 +134,13 @@ function stepItem(win, s, on) {
     const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
+  }
+  if (s.skip) {
+    const later = el(doc, 'button', { type: 'button', textContent: 'Later' })
+    later.onclick = () => on.skip(s.skip)
+    const last = li.lastElementChild
+    if (last?.classList.contains('zc')) last.append(later)
+    else li.append(el(doc, 'div', { className: 'zc' }, later))
   }
   if (s.cmd) li.append(commandRow(win, s.cmd))
   if (s.alt) li.append(commandRow(win, s.alt))

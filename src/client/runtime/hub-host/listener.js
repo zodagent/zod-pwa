@@ -12,11 +12,12 @@ const ANSWER_MS = 3 * 60 * 1000 // how long a run waits for the listener's answe
 const WAIT_MS = 25000
 
 /**
- * @param {{ getSettings: () => any, notify?: (text: string) => void, waitMs?: number, activeMs?: number, now?: () => number }} o
+ * @param {{ getSettings: () => any, notify?: (text: string) => void, changed?: () => void, waitMs?: number, activeMs?: number, now?: () => number }} o
  */
 export function createListener({
   getSettings,
   notify = () => {},
+  changed = () => {},
   waitMs = WAIT_MS,
   activeMs = ACTIVE_MS,
   now = Date.now,
@@ -55,6 +56,7 @@ export function createListener({
       for (const w of new Set(writers.values()))
         w.cancel(`${client || 'the listening client'} stopped listening: send it again and your own model answers`) // a run waiting for its answer does not wait for ever
       say(`${client || 'The client'} stopped listening: your own model answers again.`)
+      changed()
     }
     return { ok: true, state: 'stopped' }
   }
@@ -66,6 +68,7 @@ export function createListener({
       return { ok: false, error: 'the person has switched listening off in Zod (Settings > Models)' }
     who = { session, client }
     say(`${client || 'A client'} is listening: it answers for your chats while it does.`)
+    changed()
     return null
   }
 
@@ -95,9 +98,9 @@ export function createListener({
     /** One `zod_listen` call: take the answer (if any) into its run, then wait for the next ask. */
     async poll({ session, client = '', answer = null, stop = false }) {
       if (stop) return release(session, client)
+      lastPoll = now() // (before the window is told: it is active from this call)
       const refused = attach(session, client)
       if (refused) return refused
-      lastPoll = now()
       if (answer && typeof answer === 'object') {
         const w = writers.get(answer.id)
         if (!w?.answer(answer)) return { ok: false, error: 'that answer is not for an ask that is out (answer.id)' }

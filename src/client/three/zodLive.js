@@ -69,7 +69,7 @@ const HANDLERS = {
     const found = mid ? list.find((x) => x.r === 'a' && x.mid === mid) : null
     // only one reply is ever being written: whatever else was left streaming (its end never reached this window) is finished off
     for (const x of list) if (x !== found) x.streaming = false
-    const m = found || newReply(model, mid)
+    const m = found || newReply(e.msg?.model || model, mid) // a reply written by a listening client says so (its name), not the model the window has linked
     if (found) {
       m.t = ''
       m.shown = 0

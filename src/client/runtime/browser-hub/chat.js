@@ -101,9 +101,10 @@ export function createChatRunner({
     return files.write(`chats/${run.id}.md`, toMarkdown(run))
   }
 
-  function bubble(mid) {
+  function bubble(mid, model = '') {
     return {
       mid,
+      ...(model ? { model } : {}),
       role: 'assistant',
       text: '',
       time: clock(),
@@ -421,7 +422,7 @@ export function createChatRunner({
       start() {
         if (st.started) return
         st.started = true
-        emit(runId, { kind: 'msg_start', runId, msg: bubble(st.mid) })
+        emit(runId, { kind: 'msg_start', runId, msg: bubble(st.mid, st.writer?.label) })
       },
     }
     return st

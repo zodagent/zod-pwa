@@ -25,9 +25,13 @@ function drawComposerBar(g, k) {
     items = [
       [
         'cbm',
-        LIVE && !st.linked ? 'No model linked' : shortModel(st.model),
+        st.listener?.active
+          ? `${st.listener.client || 'A client'} · answering`
+          : LIVE && !st.linked
+            ? 'No model linked'
+            : shortModel(st.model),
         () => (LIVE ? G.chatPanel('settings', 'provider') : G.chatPanel('session')),
-        LIVE && !st.linked ? '#e5534b' : null,
+        st.listener?.active ? '#3fb97a' : LIVE && !st.linked ? '#e5534b' : null,
       ],
       ['cbo', st.mode === 'Auto' ? 'runs on its own' : 'asks first', () => G.chatPanel('session'), null],
       ...(routinesOn

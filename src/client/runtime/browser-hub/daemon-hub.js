@@ -45,7 +45,10 @@ const WHY = {
 }
 // what the page may ask of the daemon besides pairing: calls with no body, and calls whose body is picked field by field
 const DAEMON_PLAIN = new Set(['pause', 'resume', 'restart', 'quit', 'extension/install', 'sessions/clear'])
+const MODEL_KEYS = new Set(['llmApiKey', 'decisionApiKey'])
 const DAEMON_WITH_BODY = {
+  // the setup screen takes the model key: only these two names
+  'hub/secret': (b) => (MODEL_KEYS.has(b?.name) ? { name: b.name, value: String(b?.value || '') } : null),
   'sessions/remove': (b) => ({ id: String(b?.id || '') }),
   password: (b) => ({ password: String(b?.password || ''), current: String(b?.current || '') }),
 }
@@ -60,7 +63,7 @@ const NEEDS_DAEMON = {
  * The page's own business with the daemon and with itself, the same whether or not the daemon's hub is up: how the daemon stands, pairing, and the update of this page.
  * `page` = { version, build, versionUrl, reload } (what only the page knows).
  */
-function ownRoutes({ link, fetchImpl, page, syncNote, hubState }) {
+function ownRoutes({ link, fetchImpl, page, syncNote, hubState, modelsInfo = async () => null }) {
   const updater = createUpdater({
     fetchImpl,
     running: { version: page?.version || '0.0.0', build: page?.build || '' },
@@ -70,21 +73,30 @@ function ownRoutes({ link, fetchImpl, page, syncNote, hubState }) {
   const statusRoute = async () => {
     const st = await link.status()
     const hub = st.paired ? await hubState() : ''
+    const models = hub === 'running' ? await modelsInfo() : null // is a chat model linked, and a decision model: what the setup screen asks
     return {
       status: 200,
-      json: { ok: true, installed: st.running || st.paired, ...st, ...(hub ? { hub } : {}), sync: syncNote() },
+      json: {
+        ok: true,
+        installed: st.running || st.paired,
+        ...st,
+        ...(hub ? { hub } : {}),
+        ...(models ? { models } : {}),
+        sync: syncNote(),
+      },
     }
   }
   /** What the page asks of the daemon itself with its own token (password, pause, extension, sessions, the activity feed): passed on as it is, field by field, nothing else. */
   const passOn = async (method, path, search, body) => {
     const sub = path.replace(/^\/api\/daemon\//, '')
-    if (!/^[a-z][a-z0-9/_-]*$/i.test(sub) || /^hub(host)?(\/|$)/.test(sub)) return null // the hub's own routes are not this
+    if (!/^[a-z][a-z0-9/_-]*$/i.test(sub) || (/^hub(host)?(\/|$)/.test(sub) && sub !== 'hub/secret')) return null // the hub's own routes are not this
     let send
     if (method === 'GET') send = undefined
     else if (method !== 'POST') return null
     else if (DAEMON_PLAIN.has(sub)) send = undefined
     else if (sub in DAEMON_WITH_BODY) send = DAEMON_WITH_BODY[sub](JSON.parse(body || '{}'))
     else return null
+    if (send === null) return { status: 400, json: { ok: false, error: 'not allowed' } }
     try {
       const r = await link.api(method, `/api/daemon/${sub}${method === 'GET' ? search || '' : ''}`, send, true)
       return { status: r.status, json: r.json ?? { ok: false, error: 'no answer' } }
@@ -187,7 +199,17 @@ export async function connectDaemonHub({ store, fetchImpl = (u, i) => fetch(u, i
   const link = createDaemonLink({ store, fetchImpl }) // pairing and its status are the page's own business with the daemon, not the hub's
   const sockets = new Set()
   const syncNote = () => ({ online: true, migrated: true, pending: 0, unsupported: false, files: 0, hub: 'daemon' })
-  const own = ownRoutes({ link, fetchImpl, page, syncNote, hubState: async () => 'running' })
+  const own = ownRoutes({
+    link,
+    fetchImpl,
+    page,
+    syncNote,
+    hubState: async () => 'running',
+    modelsInfo: async () => {
+      const j = /** @type {any} */ (await handle('GET', '/api/unified')).json
+      return j?.model ? { chat: j.model, decision: j.decision } : null
+    },
+  })
 
   async function handle(method, path, search = '', body = '') {
     const mine = await own.route(method, path, body, search)

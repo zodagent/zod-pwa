@@ -57,23 +57,22 @@ const loginStep = (j, running, paired) => ({
   ...(!paired && running ? { field: 'login' } : {}),
 })
 
-const passwordStep = (j, paired) => {
-  const set = j.password !== false // an older daemon does not say: it is not asked for one
-  if (paired && !set)
-    return {
-      id: 'password',
-      title: 'Set a password',
-      detail: 'At least 12 characters. It keeps your chats yours from other computers.',
-      state: 'now',
-      optional: true,
-      field: 'password',
-    }
+const passwordStep = (j, paired, o) => {
+  const set = j.password === true // an older daemon does not say: it is not asked for one
+  const unknown = j.password === undefined
+  const skipped = !!o.skipped?.password
+  const ok = set || unknown || skipped
   return {
     id: 'password',
-    title: set && paired && j.password === true ? 'Password set' : 'Set a password',
-    detail: '',
-    optional: true,
-    state: set && j.password === true ? 'done' : paired ? 'done' : 'wait',
+    title: set ? 'Password saved' : 'Set a password',
+    detail:
+      set || !paired
+        ? ''
+        : skipped
+          ? 'Skipped.'
+          : 'At least 12 characters. It keeps your chats yours from other computers.',
+    state: !paired ? (set ? 'done' : 'wait') : ok ? 'done' : 'now',
+    ...(!ok && paired ? { field: 'password', skip: 'password' } : {}),
   }
 }
 
@@ -88,16 +87,44 @@ function extensionDetail(j, env, o, paired, ext) {
 }
 
 const extensionStep = (j, env, o, paired, ext) => {
-  const ok = ext || !!o.noExt
+  const ok = ext || !!o.noExt || !!o.skipped?.extension
   const can = !ok && paired && (env.chromium || !!j.remote)
   return {
     id: 'extension',
     title: ext ? 'Extension connected' : 'Add the extension',
-    detail: extensionDetail(j, env, o, paired, ext),
+    detail: extensionDetail(j, env, { ...o, noExt: o.noExt || o.skipped?.extension }, paired, ext),
     state: ok ? 'done' : paired ? 'now' : 'wait',
-    optional: true,
+    ...(!ok && paired ? { skip: 'extension' } : {}),
     ...(can ? { action: { id: 'extension', label: 'Set up the extension' } } : {}),
   }
+}
+
+const KEY_HELP = 'It writes the words. Paste a key (a free OpenRouter key works, openrouter.ai/keys).'
+const DEC_HELP = 'It chooses each step; it uses the same key.'
+/** What a model row says: its name when it is connected, else (once logged in) that it was put off, or how to connect it. */
+const modelDetail = (model, paired, skipped, help) =>
+  model?.ready ? String(model.name || '') : !paired ? '' : skipped ? 'Skipped.' : help
+
+/** The models: one key links the chat model, and the decision model uses it too. `j.models` is what the daemon's agent says; a daemon that does not say is taken as done. */
+function modelSteps(j, paired, o) {
+  const m = j.models
+  const skipped = !!o.skipped?.model
+  const chatOk = !m || !!m.chat?.ready || skipped
+  const decOk = !m || !!m.decision?.ready || skipped
+  const chat = {
+    id: 'chat',
+    title: m?.chat?.ready ? 'Chat model connected' : 'Connect a chat model',
+    detail: modelDetail(m?.chat, paired, skipped, KEY_HELP),
+    state: !paired ? 'wait' : chatOk ? 'done' : 'now',
+    ...(!chatOk && paired ? { field: 'key', skip: 'model' } : {}),
+  }
+  const dec = {
+    id: 'decision',
+    title: m?.decision?.ready ? 'Decision model connected' : 'Decision model',
+    detail: modelDetail(m?.decision, paired, skipped, DEC_HELP),
+    state: paired && decOk ? 'done' : 'wait',
+  }
+  return [chat, dec]
 }
 
 /** The daemon's agent (the hub it runs): ready, still starting (it may be fetching its runtime once), or missing because the daemon is older than this page. */
@@ -130,19 +157,21 @@ const UNSUPPORTED = {
   steps: [],
 }
 
-// only these hold the page: the daemon, logging in, and its agent. The password and the extension are shown, never required.
-const phaseOf = (running, paired, agentOk) => (!running ? 'install' : !paired ? 'login' : !agentOk ? 'agent' : 'ready')
+// the page opens when everything is in place: the daemon, logging in, its agent, then the password, the extension and the models, each of which is filled in here or put off with "Later"
+const phaseOf = (running, paired, agentOk, restOk) =>
+  !running ? 'install' : !paired ? 'login' : !agentOk ? 'agent' : !restOk ? 'setup' : 'ready'
 const HEADLINES = {
   install: 'Set up Zod',
   login: 'Log in',
   agent: 'Starting Zod',
+  setup: 'Set up Zod',
   ready: 'Connected.',
 }
 const headlineOf = (phase, o) => (phase === 'install' && o.lost ? 'The daemon is not running.' : HEADLINES[phase])
 
 /**
  * What the splash shows for what the daemon says (the answer of /api/daemon, or null while it is not known) and for this machine.
- * { phase: 'checking' | 'unsupported' | 'install' | 'login' | 'agent' | 'ready', headline, note?, canSkipExt, canRemote, steps: [{ id, title, detail, state, cmd?, alt?, action?, field? }] }
+ * { phase: 'checking' | 'unsupported' | 'install' | 'login' | 'agent' | 'setup' | 'ready', headline, note?, canSkipExt, canRemote, steps: [{ id, title, detail, state, cmd?, alt?, action?, field? }] }
  * state: 'done' | 'now' | 'wait'. field: an input the step shows ('login' | 'password'). o: { env, command, noExt, lost, waited (ms on the extension step) }.
  */
 export function gateView(j, o = {}) {
@@ -158,10 +187,17 @@ export function gateView(j, o = {}) {
     daemonStep(j, env, o, command, machineOf(j), running && Number(j.apiLevel || 0) < MIN_API),
     loginStep(j, running, paired),
     agentStep(j, paired),
-    passwordStep(j, paired),
+    passwordStep(j, paired, o),
     extensionStep(j, env, o, paired, ext),
+    ...modelSteps(j, paired, o),
   ]
-  const phase = phaseOf(running, paired, !j.hub || j.hub === 'running')
+  const agentOk = !j.hub || j.hub === 'running'
+  const phase = phaseOf(
+    running,
+    paired,
+    agentOk,
+    steps.slice(3).every((x) => x.state === 'done'),
+  )
   return {
     phase,
     headline: headlineOf(phase, o),

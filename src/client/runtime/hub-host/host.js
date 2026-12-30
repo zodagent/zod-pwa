@@ -23,6 +23,7 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
   const listener = createListener({
     waitMs,
     getSettings: () => hubRef?.settings() || {},
+    changed: () => hubRef?.emit('', { kind: 'state_patch', patch: { listener: listener.status() } }), // the window says who is answering
     notify: (text) => void hubRef?.notes.add({ id: `listen-${Date.now()}`, kind: 'info', title: text }).catch(() => {}),
   })
   const hub = createBrowserHub({

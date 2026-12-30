@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.1] — 2026-12-30
+
+- The agent runs in the daemon (the page has no hub of its own); the daemon fetches the runtime it needs. Needs a daemon with API level 4.
+- No System 3: the decision model chooses each step and the chat model only writes words.
+- Other agents (Claude Code and any MCP client) can use the decision harness (`zod_start`, `zod_next`) or answer for your chats while they listen (`zod_listen`); the window says who is answering.
+- The setup screen is one page with every check: daemon, login, agent, password, extension, chat model, decision model: fill in what is missing (or Later), and the app opens.
+- Screenshots show in the step; one tool search a run; the window follows the daemon live; fixes to typing in the login box.
+
 ## Unreleased
 
 - The sidebar is open whenever the page is opened or refreshed (its width is still remembered); opened from a file the page says why it cannot run

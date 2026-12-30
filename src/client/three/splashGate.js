@@ -1,21 +1,20 @@
 // The splash does the setup work, and the app opens only when it is done. The page is the daemon's front end: with no daemon there is nothing to show, so while the page loads
-// the splash looks for the Zod daemon on this computer and, until three things are true, stays up and walks the person through them, in the order the machine needs:
-//   1. the daemon runs (the one install line for this operating system, with a Copy button),
-//   2. this browser is paired with it (automatic: the installer opens the app already connected; a typed code works too),
-//   3. the Zod extension is connected to it (one button: the daemon downloads it, opens the browser at its extensions page and copies the folder to load).
-// It ticks each step by itself. A fourth step (use it from Claude Code, Cursor or any MCP client) is shown and ticks when one connects, but never holds the page.
+// the splash looks for the Zod daemon on this computer and walks the person through every check, all on the one page, each ticking by itself:
+//   1. the daemon runs (the one install line for this operating system, with a Copy link),   2. this browser is logged in to it,   3. its agent is up,
+//   4. a password is saved,   5. the Chrome extension is connected,   6. a chat model is connected (one key; the decision model uses it too),   7. the decision model is connected.
+// What is missing is filled in right there (a password, a key, the extension button) or put off with "Later"; with everything ticked or put off the app opens.
 //
-// After the page is open the gate keeps watching, so the screen follows the daemon: when the daemon stops or this browser is no longer paired, the same panel comes back over the
-// app (and goes away by itself when the daemon is back). A dropped extension is only reported (the `zod:daemon` event): it must not lock the person out of the app for a browser restart.
+// After the page is open the gate keeps watching, so the screen follows the daemon: when the daemon stops or this browser is no longer logged in, the same panel comes back over the
+// app (and goes away by itself when the daemon is back). A dropped extension or model is only reported (the `zod:daemon` event): it must not lock the person out of the app.
 //
-// Not a safety feature: ?gate=off, ?hub=browser and ?hub=server open the page without the gate (developer tools and the checks use them). The one escape for a person is "Continue
-// without the extension", offered at once where the extension cannot work (not a Chromium browser) and after a while where it can: the daemon is the part Zod cannot work without.
+// Not a safety feature: ?gate=off, ?hub=browser and ?hub=server open the page without the gate (developer tools and the checks use them).
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
+const SKIP_KEY = 'zod:gateLater' // localStorage: the setup steps this browser put off with "Later" (password, extension, model)
 const NOEXT_KEY = 'zod:gateNoExt' // localStorage: this browser chose to go on without the extension
 const ADOPT_KEY = 'zod:gateAdopt' // sessionStorage: one reload to take in a pairing another tab made, never a loop
 const SECRETS_KEY = 'zod-browser:secrets'
@@ -95,10 +94,22 @@ function createReporter(say) {
 }
 
 /** What the panel's buttons do. `ui()` is the panel (it says things), `look()` asks the daemon again. */
-function createActions(win, ui, look, setNoExt) {
+function createActions(win, ui, look, setSkip) {
   return {
     skipExt() {
-      setNoExt()
+      setSkip('extension')
+      void look()
+    },
+    skip(id) {
+      setSkip(id)
+      void look()
+    },
+    /** The model key: kept by the daemon (hub secrets), never in this page; one key links the chat model and the decision model. */
+    async saveKey(key, clear) {
+      ui()?.say('Connecting…')
+      const r = await post(win, '/api/daemon/hub/secret', { name: 'llmApiKey', value: key })
+      clear()
+      ui()?.say(r?.ok ? '' : r?.error || 'The key was not saved.')
       void look()
     },
     async extension(btn) {
@@ -208,6 +219,11 @@ export function startSplashGate(win = window) {
     try {
       noExt = win.localStorage.getItem(NOEXT_KEY) === '1'
     } catch {}
+    /** @type {Record<string, boolean>} */
+    let skipped = {}
+    try {
+      skipped = JSON.parse(win.localStorage.getItem(SKIP_KEY) || '{}') || {}
+    } catch {}
     let stopped = false
     let timer = 0
     let tries = 0
@@ -227,10 +243,12 @@ export function startSplashGate(win = window) {
       win,
       () => mounter.ui,
       () => look(),
-      () => {
-        noExt = true
+      (id) => {
+        skipped = { ...skipped, [id]: true }
+        if (id === 'extension') noExt = true
         try {
-          win.localStorage.setItem(NOEXT_KEY, '1')
+          win.localStorage.setItem(SKIP_KEY, JSON.stringify(skipped))
+          if (id === 'extension') win.localStorage.setItem(NOEXT_KEY, '1')
         } catch {}
       },
     )
@@ -263,14 +281,14 @@ export function startSplashGate(win = window) {
         win.location.reload() // another tab of this browser paired: a fresh start uses its access
         return
       }
-      extSince = v.phase === 'extension' ? extSince || Date.now() : 0
-      if (open && v.phase === 'extension') {
+      extSince = 0
+      if (open && v.phase === 'setup') {
         bad = 0 // a dropped extension is reported, not enforced
         report(j)
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, lost: open, waited }), j)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited }), j)
       }
     }
     async function look() {
@@ -278,7 +296,7 @@ export function startSplashGate(win = window) {
       const j = await askDaemon(win)
       if (stopped) return
       const waited = extSince ? Date.now() - extSince : 0
-      const v = gateView(j, { env, noExt, lost: open, waited })
+      const v = gateView(j, { env, noExt, skipped, lost: open, waited })
       if (v.phase === 'ready') {
         bad = 0
         lastGood = j

@@ -184,6 +184,10 @@ if (LIVE) {
         chimeForNew(before, st.notes)
         dirty()
       }
+      if (e.patch.listener) {
+        st.listener = e.patch.listener // a client that listens answers the model's part: the bar and the replies say its name
+        dirty()
+      }
       if (e.patch.crons) void liveRoutines()
       if (e.patch.settings) applyServerSettings(e.patch)
       if (e.patch.files && !st.busy && !G.ownWrite?.()) void liveHydrate() // a file changed outside the window (not by it): read the files again
