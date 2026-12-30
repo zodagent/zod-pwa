@@ -61,9 +61,8 @@ export const PANEL_CSS = `
 #zsetup .zthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#zsetup .zthumbb{padding:0;border:0;background:none;line-height:0;border-radius:8px;overflow:hidden;aspect-ratio:16/10}#zsetup .zthumbb:hover{outline:2px solid var(--za,var(--ac))}#zsetup .zthumb{width:100%;height:100%;object-fit:cover;display:block}
 #zsetup .zsw{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#zsetup .zswb{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:96px;padding:8px 10px;border:1px solid var(--rowline);border-radius:10px;font-size:12.5px}#zsetup .zswb.on{border-color:var(--za,var(--ac))}#zsetup .zswb span{color:inherit}#zsetup .zswb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 #zsetup .zgo{display:block;margin:14px 0 0;padding:0;font-size:15px;font-weight:500}
-#zsetup .zcont{padding:2px 0;margin:14px 0 0;font-weight:600;background:linear-gradient(90deg,var(--za,var(--ac)) 0%,color-mix(in srgb,var(--za,var(--ac)) 78%,var(--zi,#fff)) 12.5%,color-mix(in srgb,var(--za,var(--ac)) 52%,var(--zi,#fff)) 25%,color-mix(in srgb,var(--za,var(--ac)) 78%,var(--zi,#fff)) 37.5%,var(--za,var(--ac)) 50%,color-mix(in srgb,var(--za,var(--ac)) 78%,var(--zi,#fff)) 62.5%,color-mix(in srgb,var(--za,var(--ac)) 52%,var(--zi,#fff)) 75%,color-mix(in srgb,var(--za,var(--ac)) 78%,var(--zi,#fff)) 87.5%,var(--za,var(--ac)) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--za,var(--ac)) 45%,transparent));animation:zshine 3.2s linear infinite}
-@keyframes zshine{from{background-position:200% 0}to{background-position:0 0}}
-@media (prefers-reduced-motion:reduce){#zsetup .zcont{animation:none;filter:none;background:none;-webkit-text-fill-color:var(--za,var(--ac));color:var(--za,var(--ac))}}
+#zsetup .zcont{padding:2px 0;margin:14px 0 0;font-weight:600}
+#zsetup .zload{margin:14px 0 0;font:600 15px/1.4 var(--w-mono,monospace);color:var(--za,var(--ac))}
 #zsetup .zname{height:44px;font:500 22px var(--w-mono);border-bottom:2px solid var(--rowline);padding:0 2px}
 #zsetup .zstrip{display:flex;gap:0;height:56px;margin-top:12px;border-radius:6px;overflow:hidden}#zsetup .zstrip button{padding:0;border:0;border-radius:0;height:100%}#zsetup .zstrip button:hover{outline:2px solid var(--za,var(--ac));outline-offset:-2px;text-decoration:none}
 #zsetup .zdots2{display:flex;gap:6px;margin:12px 0}#zsetup .zdots2 i{width:22px;height:22px;border-radius:5px;display:block}
@@ -270,8 +269,15 @@ export function buildPanel(win, on) {
     hidden: true,
     textContent: 'Click here to continue to the app ↵',
   })
+  // while the way in is not offered yet a braille loader stands in its place; it goes when the button shows
+  const load = el(doc, 'p', { className: 'zload', 'aria-hidden': 'true', textContent: SPIN[0] })
+  let spinN = 0
+  const spinTimer = win.setInterval(() => {
+    if (!load.isConnected || load.hidden) return win.clearInterval(spinTimer)
+    load.textContent = SPIN[++spinN % SPIN.length]
+  }, 70)
   const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
-  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, go, foot)
+  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, load, go, foot)
   panel.setAttribute('aria-label', 'Set up Zod')
   return {
     panel,
@@ -286,6 +292,7 @@ export function buildPanel(win, on) {
     said: () => status.textContent,
     /** Every check is shown: the way into the app, a button (and Enter). */
     offerGo(fn) {
+      load.hidden = true
       go.hidden = false
       go.onclick = fn
     },
