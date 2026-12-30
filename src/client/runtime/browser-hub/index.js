@@ -284,8 +284,10 @@ export function createBrowserHub({
     return DAEMON_PLAIN.has(sub) ? daemonControl(sub) : null
   }
 
-  /** One request: returns { status, json } or { status, text }. */
-  async function handle(method, pathname, search = '', bodyText = '') {
+  /** One request: returns { status, json } or { status, text }. `caller` is who asks ({ kind: 'owner' } or a third party's); with none it is the owner (the page). */
+  async function handle(method, pathname, search = '', bodyText = '', caller = undefined) {
+    // every route here is the person's: settings, chats, library, wallpaper, theme, approvals. A third party (an MCP client) reaches the hub only through the step API (hub-host/steps.js).
+    if (caller && caller.kind !== 'owner') return json({ ok: false, error: 'this is the owner of Zod only' }, 403)
     method = method.toUpperCase()
     const path = pathname.replace(/\/+$/, '') || '/'
     let body = {}
@@ -362,7 +364,7 @@ export function createBrowserHub({
       case '/api/chat': {
         if (method !== 'POST') return json({ ok: false, error: 'not found' }, 404)
         await refresh()
-        const { runId, prompt, ...extra } = body
+        const { runId, prompt, caller: _c, writer: _w, ...extra } = body // a caller and its writer are given by the step API only (hub-host/steps.js), never by a request body
         if (!runId || typeof prompt !== 'string') return json({ ok: false, error: 'a chat and words are needed' }, 400)
         return json(runner.start(String(runId), prompt, extra))
       }

@@ -48,6 +48,7 @@
     "check:size": "bun run buildScripts/check-size.mjs",
     "check:safety": "bun run buildScripts/check-safety.mjs",
     "check:types": "bun run buildScripts/check-types.mjs",
+    "build:hub": "bun run buildScripts/build-hub-host.mjs",
     "check:boot": "bun run buildScripts/check-boot.mjs",
     "check:screens": "bun run buildScripts/check-screens.mjs",
     "knip": "knip --include files,dependencies",

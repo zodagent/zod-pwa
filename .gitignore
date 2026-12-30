@@ -23,3 +23,4 @@ node_modules
 
 # per-folder settings the app writes in a working folder
 .zod/
+/dist-hub/

@@ -8,6 +8,8 @@ import { isRoutineTool, openAiTools, ROUTINE_TOOLS } from './agent-tools.js'
 import { createAgents } from './agents.js'
 import { parseArgs } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
+import { callerTools, ownedOf } from './caller-tools.js'
+import { createWords, SUMMARISE } from './chat-words.js'
 import { compressMessages, selectContext, windowFor } from './compress.js'
 import { createDecider } from './decide.js'
 import { createGate } from './gate.js'
@@ -15,6 +17,7 @@ import { createHarness, secs } from './harness.js'
 import { createLibrary } from './library.js'
 import { finishedNote, headline } from './notifications.js'
 import { createPlans } from './plans.js'
+
 import { chatPrompt } from './prompts.js'
 import { decisionOf, providerOf, stepBy } from './provider.js'
 import { createRequester } from './requester.js'
@@ -46,6 +49,7 @@ export function createChatRunner({
   models = null,
 }) {
   const zodTool = createZodTools({ files, status: agent?.status })
+  const { wordsFor, llmWrite } = createWords({ fetchImpl })
   const noLink = { paired: () => false, call: async () => ({ ok: false, text: 'no daemon' }) }
   const library = createLibrary({ files, link: agent?.link || noLink, getSettings })
   const agents = createAgents({
@@ -188,9 +192,11 @@ export function createChatRunner({
       )
       return ok ? clip(said, RESULT_KEEP) : `Error: ${clip(said, RESULT_KEEP)}`
     }
-    const blocked = await gate(ctx, call, args)
+    const owned = ctx.writer?.owns(call.name) // a tool the caller runs itself: the caller's own client asks its own person, nothing here changes
+    const blocked = owned ? '' : await gate(ctx, call, args)
     if (blocked) return end(false, blocked)
     try {
+      if (owned) return end(...(await ctx.writer.call(ctx, call)))
       if (isZodTool(call.name)) {
         const [ok, words] = await zodTool(
           call.name,
@@ -224,9 +230,11 @@ export function createChatRunner({
     }
   }
 
+  const callerList = async () => callerTools(agent?.link.paired() ? await agent.link.tools() : [])
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
-  async function toolsFor(settings, only = null) {
+  async function toolsFor(settings, only = null, caller = null) {
     if (settings.planMode) return []
+    if (caller) return callerList() // a third party: the daemon's own tools only, never Zod's settings, chats, library or schedules
     const own = settings.subAgent ? ZOD_TOOLS.filter((t) => !SUB_BLOCKED.has(t.function.name)) : ZOD_TOOLS // a background agent only looks
     const mine = libraryTools(await library.skills(), settings.subAgent ? [] : await library.agents()) // skill_use and agent_run, with the person's own choices
     const base = [...own, ...mine]
@@ -279,7 +287,7 @@ export function createChatRunner({
     run.messages.push(userMsg)
     await save(run)
 
-    if (!ready) {
+    if (!ready && !extra?.caller) {
       await say(
         runId,
         run,
@@ -289,12 +297,16 @@ export function createChatRunner({
     }
 
     // what the message points at with @: skills and files become text for the model, an agent becomes the role this turn is answered in
-    const mentioned = await library.expand(prompt, settings.workFolder)
-    const persona = extra?.persona || mentioned.persona
-    const tools = await toolsFor(settings, extra?.only ?? mentioned.only)
+    const caller = extra?.caller || null // a third party's run (hub-host/steps.js): nothing of the person's is read into it
+    const mentioned = caller
+      ? { context: '', persona: '', only: null }
+      : await library.expand(prompt, settings.workFolder)
+    const persona = caller ? '' : extra?.persona || mentioned.persona
+    const tools = [...(await toolsFor(settings, extra?.only ?? mentioned.only, caller)), ...ownedOf(extra?.writer)]
     const decider = tools.length ? deciderFor(settings) : null
     const st = newState(runId, ctl, settings)
     st.tools = tools
+    if (caller) Object.assign(st, { caller, writer: extra.writer }) // its words come from the caller's model (hub-host/writer.js)
     st.provider = { base, model, key }
     if (typeof extra?.ui === 'string' && extra.ui.trim()) st.screen = extra.ui // what the person sees in the chat: the decision model reads it too
     const talk = historyOf(run)
@@ -307,7 +319,7 @@ export function createChatRunner({
     )
     await respond(st, run, st.provider, messages, tools, decider)
     totalRow(st, began)
-    const done = extra?.sub ? null : finishedNote(run, prompt, runId)
+    const done = extra?.sub || extra?.caller ? null : finishedNote(run, prompt, runId)
     if (done) await notes?.add(done).catch(() => {})
     return finish(runId, run)
   }
@@ -317,8 +329,8 @@ export function createChatRunner({
    * summarised (now, and between steps when tool results pile up).
    */
   async function contextFor(st, all, decider) {
-    const window = Number(st.settings.contextWindow) || (await windowFor(st.provider, fetchImpl))
-    const summarize = (text) => askModel(st.provider, SUMMARISE, text, st.signal)
+    const window = Number(st.settings.contextWindow) || (st.writer ? 32000 : await windowFor(st.provider, fetchImpl))
+    const summarize = (text) => wordsFor(st, 'summarise', SUMMARISE, text)
     let messages = all
     if (decider) {
       const objective = String([...messages].reverse().find((m) => m.role === 'user')?.content || '')
@@ -351,56 +363,6 @@ export function createChatRunner({
     messages = await compressMessages({ messages, window, summarize })
     st.messages = messages
     return messages
-  }
-
-  /** One plain, non-streamed answer from the chat model. */
-  async function askModel({ base, model, key }, system, text, signal) {
-    const res = await fetchImpl(`${base}/chat/completions`, {
-      method: 'POST',
-      signal,
-      headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: text },
-        ],
-      }),
-    })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return (await res.json())?.choices?.[0]?.message?.content || ''
-  }
-  const SUMMARISE =
-    'Summarise this earlier part of a chat in under 300 words: what the person wants, what was decided, what was done (tools used and what they returned), and anything still open. Plain sentences, no preamble.'
-
-  const STYLES = {
-    answer: "Answer the person's latest request in full, using what the steps returned.",
-    summarise: 'Summarise what the steps returned for the request, in a few lines.',
-    draft: 'Write the draft the request asks for.',
-    explain: 'Explain what the steps returned for the request, in plain words.',
-    translate: 'Translate what the request asks to be translated; keep names and numbers.',
-  }
-  /** The chat model as a tool: text written from the request and what the steps returned, handed back as the tool's result. */
-  async function llmWrite(st, style) {
-    const request = [...st.messages].reverse().find((m) => m.role === 'user')?.content || ''
-    const material = st.messages
-      .filter((m) => m.role === 'tool')
-      .slice(-4)
-      .map((m) => m.content)
-      .join('\n---\n')
-      .slice(0, 8000)
-    try {
-      const text = await askModel(
-        st.provider,
-        STYLES[style] || STYLES.answer,
-        `Request:\n${request}\n\nWhat the steps returned:\n${material || '(nothing yet)'}`,
-        st.signal,
-      )
-      return [!!text.trim(), text.trim() || 'the model wrote nothing']
-    } catch (e) {
-      return [false, `the model could not write it: ${String(e?.message || e).slice(0, 120)}`]
-    }
   }
 
   /** The model's turn of a run: its reply (with the steps it took) goes into the chat; a failure is said in words. */
@@ -556,7 +518,8 @@ export function createChatRunner({
   }
 
   const plans = createPlans({ files, getSettings, models })
-  const requestTurn = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
+  const provided = createRequester({ fetchImpl, retryMs, show: (...a) => harness.showDecision(...a) })
+  const requestTurn = (st, ...a) => (st.writer ? st.writer.turn(st, ...a) : provided(st, ...a))
   const harness = createHarness({
     requestTurn,
     useTool,

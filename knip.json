@@ -6,6 +6,7 @@
     "buildScripts/blind/*.mjs",
     "src/client/three/boot.js",
     "src/client/runtime/browser-hub/worker.js",
+    "src/client/runtime/hub-host/main.js",
     "src/client/runtime/micro/worker.js",
     "src/client/assets/sw.js",
     "tests/**/*.{js,mjs}"
