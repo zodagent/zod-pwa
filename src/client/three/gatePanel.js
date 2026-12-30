@@ -270,15 +270,30 @@ export function buildPanel(win, on) {
     textContent: 'Click here to continue to the app ↵',
   })
   // while the way in is not offered yet a braille loader stands in its place; it goes when the button shows
-  const CELLS = 26
-  const rowOf = (t) =>
-    Array.from({ length: CELLS }, (_, i) => SPIN[Math.floor(t / 70 + i * 0.9) % SPIN.length]).join('')
+  // a smooth wave drawn in braille: a dot per column rides two sine waves of different speed, a short tail of dots fading below it, ~30 frames a second
+  const CELLS = 28
+  const LEFT = [0x01, 0x02, 0x04, 0x40], // the dots of a cell's left column, top to bottom
+    RIGHT = [0x08, 0x10, 0x20, 0x80]
+  const rowOf = (t) => {
+    const cols = CELLS * 2,
+      bits = new Array(CELLS).fill(0x2800)
+    for (let x = 0; x < cols; x++) {
+      const k = t / 650 + x * 0.32,
+        y = 1.5 + 1.15 * Math.sin(k) + 0.35 * Math.sin(k * 2.1 - t / 900), // 0..3
+        row = Math.max(0, Math.min(3, Math.round(y))),
+        tail = Math.max(0, Math.min(3, Math.round(y + 1)))
+      const set = (r) => (bits[x >> 1] |= (x & 1 ? RIGHT : LEFT)[r])
+      set(row)
+      if (x % 2 === 0 && tail !== row) set(tail)
+    }
+    return bits.map((b) => String.fromCharCode(b)).join('')
+  }
   const load = el(doc, 'p', { className: 'zload', 'aria-hidden': 'true', textContent: rowOf(0) })
   const t0 = Date.now()
   const spinTimer = win.setInterval(() => {
     if (!load.isConnected || load.hidden) return win.clearInterval(spinTimer)
     load.textContent = rowOf(Date.now() - t0)
-  }, 70)
+  }, 33)
   const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
   const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, load, go, foot)
   panel.setAttribute('aria-label', 'Set up Zod')

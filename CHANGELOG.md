@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.1.15] — 2026-12-30
+
+- The waiting loader on the splash is a smooth braille wave (a dot riding two sine waves, about 30 frames a second) instead of a row of spinning cells.
+- Hub files touched: none.
+
 ## [4.1.14] — 2026-12-30
 
 - The log-out icon in the corner and its notch are 30% smaller.
