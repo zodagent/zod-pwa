@@ -75,6 +75,7 @@ async function post(win, path, body) {
 
 const WAITING = {
   install: 'Waiting for the daemon. This page notices it by itself.',
+  login: 'Waiting for you to log in.',
   agent: 'Waiting for the daemon to start its agent. This page opens by itself.',
 }
 
@@ -149,6 +150,7 @@ function createMounter(win, splash, makePanel) {
     win.document.head.append(el(win.document, 'style', { textContent: PANEL_CSS }))
   }
   m.unmount = () => {
+    m.ui?.mirror(null)
     m.ui?.panel.remove()
     m.overlay?.remove()
     m.overlay = null
@@ -182,6 +184,7 @@ function createMounter(win, splash, makePanel) {
     if (where === 'splash') {
       splash.querySelector('.zm')?.append(m.ui.panel)
       splash.classList.add('zsu-on')
+      m.ui.mirror(splash.querySelector('#zst'))
     } else asOverlay()
     m.mounted = where
   }

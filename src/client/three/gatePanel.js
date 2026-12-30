@@ -6,7 +6,9 @@ export const PANEL_CSS = `
 #zboot.zsu-on,#zgate{--zp:#f7f7f4;--paper:#f7f7f4;--zi:#26251e;--ink:#26251e;--za:#17748a;--ac:#17748a;--card:#efede6;--line:rgba(38,37,30,.24);--soft:rgba(38,37,30,.08);--mut:rgba(38,37,30,.64);--label:#26251e;--rowline:rgba(38,37,30,.12);--field:#fff;--fieldline:rgba(38,37,30,.2);--focus:#b58a00;--hint:rgba(38,37,30,.45);--btn:#efede6;--btnline:rgba(38,37,30,.22);--btnhov:#e6e3da;--w-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--w-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){#zboot.zsu-on,#zgate{--zp:#1b1b1a;--paper:#1b1b1a;--zi:#f1efe9;--ink:#f1efe9;--za:#6cc4d9;--ac:#6cc4d9;--card:#232322;--line:rgba(237,236,236,.24);--soft:rgba(237,236,236,.08);--mut:#8c8a84;--label:#e3e1db;--rowline:#2a2a28;--field:#262625;--fieldline:#454543;--focus:#c9a227;--hint:#6f6d68;--btn:#262625;--btnline:#454543;--btnhov:#2d2d2b}}
 #zboot.zsu-on{background:var(--zp);color:var(--zi)}
-#zboot.zsu-on .zg,#zboot.zsu-on .zbb,#zboot.zsu-on .zs,#zboot.zsu-on .zn{display:none}
+/* one page: the splash's own pieces stay (the greeting, the loading bar, its status line, the wallpaper's name) and the setup rows sit among them */
+#zboot.zsu-on .zl{order:0}#zboot.zsu-on .zg{order:1;margin-bottom:14px}#zboot.zsu-on #zsetup{order:2;margin-bottom:6px}#zboot.zsu-on .zbb{order:3}#zboot.zsu-on .zs{order:4}#zboot.zsu-on .zn{order:5}
+#zboot.zsu-on #zsetup .zm2{display:none}
 #zboot.zsu-on .zp{background-color:var(--card);left:min(520px,46%)}
 #zboot.zsu-on .zm{flex:none;width:min(520px,46%);min-width:0}
 @media (max-width:900px){#zboot.zsu-on .zm{width:100%}#zboot.zsu-on .zp{display:none}}
@@ -129,8 +131,10 @@ export function buildPanel(win, on) {
   const list = el(doc, 'div')
   const status = el(doc, 'p', { className: 'zm2' })
   status.setAttribute('aria-live', 'polite')
+  const mirror = { el: null, was: '' } // in the splash, what the panel says is the splash's own status line
   const say = (text) => {
     status.textContent = text
+    if (mirror.el) mirror.el.textContent = text || mirror.was
   }
   // a daemon on another computer: its address and the password set there
   const addr = el(doc, 'input', {
@@ -176,6 +180,10 @@ export function buildPanel(win, on) {
   return {
     panel,
     say,
+    mirror: (el) => {
+      mirror.el = el
+      mirror.was = el?.textContent || ''
+    },
     said: () => status.textContent,
     show(v) {
       let focus = null
