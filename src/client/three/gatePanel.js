@@ -131,6 +131,34 @@ function fieldRow(win, kind, on) {
   return { row: form, focus: null } // optional: it does not take the focus from the step that holds the page
 }
 
+const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+const EACH = 340 // ms between one row and the next
+const CHECK = 280 // ms a row is "being checked"
+
+/** Hides the rows, then shows each in turn as a spinner that turns into its result. Where motion is reduced they all show at once. */
+function reveal(win, rows) {
+  if (win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return 0
+  rows.forEach((li, i) => {
+    const mark = li.querySelector('.zk')
+    const final = mark?.textContent || ''
+    li.style.visibility = 'hidden'
+    win.setTimeout(() => {
+      if (!li.isConnected) return
+      li.style.visibility = ''
+      let n = 0
+      if (mark) mark.textContent = SPIN[0]
+      const spin = win.setInterval(() => {
+        if (mark && li.isConnected) mark.textContent = SPIN[++n % SPIN.length]
+      }, 70)
+      win.setTimeout(() => {
+        win.clearInterval(spin)
+        if (mark && li.isConnected) mark.textContent = final
+      }, CHECK)
+    }, i * EACH)
+  })
+  return rows.length * EACH + CHECK
+}
+
 function stepItem(win, s, on) {
   const doc = win.document
   const li = el(
@@ -154,7 +182,7 @@ function stepItem(win, s, on) {
   }
   if (s.provider) li.append(providerForm(win, on))
   if (s.pick) {
-    const p = modelPicker(win, s.pick, on)
+    const p = modelPicker(win, s.pick, on, !!s.openPick)
     const row = el(doc, 'div', { className: 'zc' }, p.toggle)
     li.append(row, p.box)
   }
@@ -232,7 +260,8 @@ export function buildPanel(win, on) {
       mirror.was = el?.textContent || ''
     },
     said: () => status.textContent,
-    show(v) {
+    /** `animate`: the rows come one by one, each a spinner for a moment, then what it found. Returns how long that takes (ms). */
+    show(v, animate = false) {
       let focus = null
       const items = v.steps.map((s) => stepItem(win, s, on))
       for (const it of items) focus ||= it.focus
@@ -245,6 +274,7 @@ export function buildPanel(win, on) {
       remoteLink.hidden = !v.canRemote
       if (!v.canRemote) remoteForm.hidden = true
       focus?.focus()
+      return animate ? reveal(win, list.querySelectorAll('li')) : 0
     },
   }
 }

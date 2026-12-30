@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.4] — 2026-12-30
+
+- The splash checks everything one by one, each row a spinner for a moment and then what it found (daemon, login, agent, password, extension, chat model, decision model), and opens the app after the last. The decision model is the base of Zod, so it is no longer off by default: when it is not set up the splash asks for it with the search over the provider's models already open (Later skips it; off in Settings stays off). Touches hub file `browser-hub/index.js` (the `off` flag of `/api/unified`).
+
 ## [4.1.3] — 2026-12-30
 
 - The setup screen sets what is not set: a provider (a preset or any OpenAI-compatible address) and its key, then a model picked from the provider's list with a search; the decision model too. The versions of this page and the daemon are at its foot; on a small window its left side scrolls (a thin bar in the primary colour on the left edge) and the wallpaper stays put. Log out is at the bottom right of the app.

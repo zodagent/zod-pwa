@@ -200,14 +200,24 @@ describe('splash gate: what it shows', () => {
     expect(v.phase).toBe('setup')
     expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', provider: true, skip: 'model' })
     expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
-    // the decision model never holds the page: off, or not said by an older daemon, the chat model chooses the steps
+    // the decision model is the base of Zod: not set up yet it is asked for (the search opens), Later skips it, off in Settings is not asked
     const chatOnly = { ...up, models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '' } } }
-    expect(gateView(chatOnly, { env: linux }).phase).toBe('ready')
-    expect(gateView(chatOnly, { env: linux }).steps).toEqual([])
-    expect(gateView({ ...chatOnly, extension: { connected: false } }, { env: linux }).steps[6]).toMatchObject({
-      title: 'Decision model off',
-      state: 'done',
+    const ask = gateView(chatOnly, { env: linux })
+    expect(ask.phase).toBe('setup')
+    expect(ask.steps[6]).toMatchObject({
+      title: 'Choose a decision model',
+      state: 'now',
+      pick: 'decision',
+      openPick: true,
+      skip: 'model',
     })
+    expect(gateView(chatOnly, { env: linux, skipped: { model: true } }).phase).toBe('ready')
+    const off = {
+      ...chatOnly,
+      models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '', off: true } },
+    }
+    expect(gateView(off, { env: linux }).phase).toBe('ready')
+    expect(gateView(off, { env: linux }).steps[6]).toMatchObject({ title: 'Decision model off', state: 'done' })
     expect(gateView({ ...up, models: { chat: { ready: true, name: 'm' } } }, { env: linux }).phase).toBe('ready')
     expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('ready')
     const linked = gateView(

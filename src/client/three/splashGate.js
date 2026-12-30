@@ -298,13 +298,17 @@ export function startSplashGate(win = window) {
         say('back')
       }
     }
-    const draw = (v, j) => {
+    let holdUntil = 0 // the first look shows every check one by one; the app opens after the last
+    let showed = false
+    const draw = (v, j, animate = false) => {
       mounter.mount(open ? 'overlay' : 'splash')
       const { ui } = mounter
       const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}`
       if (key !== mounter.shown) {
         mounter.shown = key
-        ui.show(v)
+        const ms = ui.show(v, animate && !showed)
+        if (animate && !showed) holdUntil = Date.now() + ms + 500
+        showed = true
       }
       ui.footer([appVersion && `Zod ${appVersion}`, j?.version && `daemon ${j.version}`].filter(Boolean).join(' · '))
       if (!ui.said() || /^(Looking|Waiting)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
@@ -323,8 +327,17 @@ export function startSplashGate(win = window) {
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, skipped, lost: open, waited }), j)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited }), j, !open)
       }
+    }
+    /** All in place on the first look: show each check once, one by one, and open the app after the last. True while it waits. */
+    function holdFirst(v, j) {
+      if (open) return false
+      if (!showed && v.steps.length) draw(v, j, true)
+      if (Date.now() >= holdUntil) return false
+      clearTimeout(timer)
+      timer = Number(setTimeout(look, holdUntil - Date.now() + 20))
+      return true
     }
     async function look() {
       if (stopped) return
@@ -336,6 +349,7 @@ export function startSplashGate(win = window) {
         bad = 0
         lastGood = j
         report(j)
+        if (holdFirst(v, j)) return
         letIn()
       } else notReady(j, v, waited)
       clearTimeout(timer)

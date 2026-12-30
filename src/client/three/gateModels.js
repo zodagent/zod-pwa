@@ -48,7 +48,7 @@ export function providerForm(win, on) {
 }
 
 /** "Change": opens a search over the provider's models (`on.models(kind)` lists them); a press, or Enter on the top match (or a typed name), picks one (`on.pickModel(kind, id)`). */
-export function modelPicker(win, kind, on) {
+export function modelPicker(win, kind, on, openNow = false) {
   const doc = win.document
   const box = el(doc, 'div', { className: 'zblock', hidden: true })
   const toggle = el(doc, 'button', { type: 'button', textContent: 'Change' })
@@ -71,8 +71,8 @@ export function modelPicker(win, kind, on) {
     const more = hits.length - SHOWN
     search.title = more > 0 ? `${more} more: type to narrow` : ''
   }
-  const open = async () => {
-    box.hidden = !box.hidden
+  const open = async (_e, auto = false) => {
+    box.hidden = auto ? false : !box.hidden
     if (box.hidden) return
     const search = input(doc, 'Search models, then Enter', 'Search models')
     const listEl = el(doc, 'div', { className: 'zlist' })
@@ -85,10 +85,11 @@ export function modelPicker(win, kind, on) {
     }
     search.oninput = () => draw(search.value, search, listEl)
     box.replaceChildren(form, listEl)
-    search.focus()
+    if (!auto) search.focus()
     list = await on.models(kind)
     draw(search.value, search, listEl)
   }
   toggle.onclick = open
+  if (openNow) void open(null, true) // not chosen yet: the search is open already
   return { toggle, box }
 }

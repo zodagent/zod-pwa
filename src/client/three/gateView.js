@@ -101,8 +101,8 @@ const extensionStep = (j, env, o, paired, ext) => {
 
 const KEY_HELP =
   'It writes the words. Pick a provider and paste its key (a free OpenRouter key works, openrouter.ai/keys).'
-const DEC_HELP = 'It chooses each step; it uses the same key.'
-const DEC_OFF = 'The chat model chooses the steps. Turn the decision model on in Settings > Models.'
+const DEC_HELP =
+  "It chooses each step, the chat model only writes the words. Search the provider's models and pick one."
 /** What a model row says: its name when it is connected, else (once logged in) that it was put off, or how to connect it. */
 const modelDetail = (model, paired, skipped, help) =>
   model?.ready ? String(model.name || '') : !paired ? '' : skipped ? 'Skipped.' : help
@@ -120,18 +120,29 @@ const chatStep = (m, paired, skipped) => {
   }
 }
 
-// the decision model never holds the page: a daemon that does not say, or one with it off, goes on (the chat model then chooses the steps), and it is said so
+// the decision model is the base of Zod: with a provider key it is on (jev on OpenRouter, by itself); on another provider it is chosen here from the list, and Later puts it off.
+// A daemon that does not say (an older agent) is taken as done.
 function decisionStep(m, paired, skipped, chatDone) {
-  const known = m?.decision !== undefined
-  const ready = !known || !!m.decision.ready
-  const title = !known ? 'Decision model' : ready ? 'Decision model connected' : 'Decision model off'
+  const d = m?.decision
+  if (!d) return { id: 'decision', title: 'Decision model', detail: '', state: paired ? 'done' : 'wait' } // an older daemon does not say
+  const connected = !!d.ready
+  const done = connected || !!d.off || skipped
   return {
     id: 'decision',
-    title,
-    detail: known && !ready ? DEC_OFF : modelDetail(m?.decision, paired, skipped, DEC_HELP),
-    state: !paired ? 'wait' : ready || chatDone ? 'done' : 'wait',
-    ...(paired && chatDone && known ? { pick: 'decision' } : {}),
+    title: decisionTitle(d),
+    detail: decisionDetail(d, paired, skipped),
+    state: !paired ? 'wait' : done ? 'done' : chatDone ? 'now' : 'wait',
+    ...(paired && chatDone && !d.off ? { pick: 'decision', openPick: !done } : {}),
+    ...(paired && chatDone && !done ? { skip: 'model' } : {}),
   }
+}
+
+const decisionTitle = (d) =>
+  d.ready ? 'Decision model connected' : d.off ? 'Decision model off' : 'Choose a decision model'
+function decisionDetail(d, paired, skipped) {
+  if (d.ready) return String(d.name || '')
+  if (d.off) return 'Turned off in Settings.'
+  return !paired ? '' : skipped ? 'Skipped.' : DEC_HELP
 }
 
 /** The models: one provider and key link the chat model, and the decision model uses them too. `j.models` is what the daemon's agent says; a daemon that does not say is taken as done. */
@@ -217,6 +228,6 @@ export function gateView(j, o = {}) {
     headline: headlineOf(phase, o),
     canSkipExt: false,
     canRemote: phase === 'install' || phase === 'login',
-    steps: phase === 'ready' ? [] : steps,
+    steps, // (also when ready: the splash shows them being checked, one by one, before it opens the app)
   }
 }
