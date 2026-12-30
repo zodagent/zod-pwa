@@ -471,3 +471,13 @@ describe('who is answering is said to the window', () => {
     expect(w.events.some((e) => e.event?.patch?.listener?.active === false)).toBe(true)
   })
 })
+
+describe('a client that writes the words sees the pictures', () => {
+  test('a screenshot a step took is in the next ask, once', async () => {
+    const w = make({ decide: steps([{ tool: 'browser_screenshot' }]) })
+    const { asks } = await play(w, w.mcp(), 'take a screenshot', (a) => ({ text: a.kind === 'reply' ? 'Done.' : '' }))
+    const withPicture = asks.filter((a) => a.images?.length)
+    expect(withPicture).toHaveLength(1)
+    expect(withPicture[0].images[0]).toBe('data:image/png;base64,iVBORw0KGgo=')
+  })
+})

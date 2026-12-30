@@ -101,6 +101,7 @@ const extensionStep = (j, env, o, paired, ext) => {
 
 const KEY_HELP = 'It writes the words. Paste a key (a free OpenRouter key works, openrouter.ai/keys).'
 const DEC_HELP = 'It chooses each step; it uses the same key.'
+const DEC_OFF = 'The chat model chooses the steps. Turn the decision model on in Settings > Models.'
 /** What a model row says: its name when it is connected, else (once logged in) that it was put off, or how to connect it. */
 const modelDetail = (model, paired, skipped, help) =>
   model?.ready ? String(model.name || '') : !paired ? '' : skipped ? 'Skipped.' : help
@@ -110,7 +111,6 @@ function modelSteps(j, paired, o) {
   const m = j.models
   const skipped = !!o.skipped?.model
   const chatOk = !m || !!m.chat?.ready || skipped
-  const decOk = !m || !!m.decision?.ready || skipped
   const chat = {
     id: 'chat',
     title: m?.chat?.ready ? 'Chat model connected' : 'Connect a chat model',
@@ -118,11 +118,14 @@ function modelSteps(j, paired, o) {
     state: !paired ? 'wait' : chatOk ? 'done' : 'now',
     ...(!chatOk && paired ? { field: 'key', skip: 'model' } : {}),
   }
+  // the decision model never holds the page: a daemon that does not say, or one with it off, goes on (the chat model then chooses the steps), and it is said so
+  const decKnown = m?.decision !== undefined
+  const decReady = !decKnown || !!m.decision.ready
   const dec = {
     id: 'decision',
-    title: m?.decision?.ready ? 'Decision model connected' : 'Decision model',
-    detail: modelDetail(m?.decision, paired, skipped, DEC_HELP),
-    state: paired && decOk ? 'done' : 'wait',
+    title: decKnown && decReady ? 'Decision model connected' : decKnown ? 'Decision model off' : 'Decision model',
+    detail: decKnown && !decReady ? DEC_OFF : modelDetail(m?.decision, paired, skipped, DEC_HELP),
+    state: !paired ? 'wait' : decReady || chatOk ? 'done' : 'wait',
   }
   return [chat, dec]
 }

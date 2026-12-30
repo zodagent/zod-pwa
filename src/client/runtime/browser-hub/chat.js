@@ -160,6 +160,15 @@ export function createChatRunner({
 
   const { gate } = createGate({ approve, show: (...a) => harness.showDecision(...a) })
 
+  /** A picture a tool returned (a screenshot) is kept as a file of the hub and shown in the step by its address (the window draws it as a thumbnail that opens full size); a client that writes the words is shown it too. */
+  async function keepShot(ctx, id, extra) {
+    if (typeof extra.image !== 'string' || !extra.image.startsWith('data:')) return extra
+    const name = `shot-${id}`.replace(/[^\w-]/g, '')
+    await files.write(`shots/${name}.txt`, extra.image)
+    if (extra.image.length < 4_000_000) ctx.shots?.push(extra.image)
+    return { ...extra, image: { url: `/api/shots/${name}`, name: 'screenshot' } }
+  }
+
   /** One tool call: shown as a step, asked about when it changes something, run, and its result handed back as words for the model. */
   async function useTool(ctx, call) {
     const { runId, mid } = ctx
@@ -174,12 +183,7 @@ export function createChatRunner({
     ctx.start()
     emit(runId, { kind: 'tool_start', runId, mid, run: { ...row } })
     const end = async (ok, said, extra = {}) => {
-      // a picture the tool returned (a screenshot) is kept as a file of the hub and shown in the step by its address (the window draws it as a thumbnail that opens full size)
-      if (typeof extra.image === 'string' && extra.image.startsWith('data:')) {
-        const name = `shot-${id}`.replace(/[^\w-]/g, '')
-        await files.write(`shots/${name}.txt`, extra.image)
-        extra = { ...extra, image: { url: `/api/shots/${name}`, name: 'screenshot' } }
-      }
+      extra = await keepShot(ctx, id, extra)
       /** @type {Record<string, any>} */
       const patch = {
         status: ok ? 'success' : 'error',
@@ -418,6 +422,7 @@ export function createChatRunner({
       text: '',
       started: false,
       toolRuns: [],
+      shots: [], // the pictures tools returned since the last ask to a client that writes the words (screenshots)
       times: [], // every model request: { kind: 'decision' | 'model', ms }
       start() {
         if (st.started) return

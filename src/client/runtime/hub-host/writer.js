@@ -169,6 +169,7 @@ export function createWriter({
         {
           instruction: INSTRUCTION[kind] || INSTRUCTION.reply,
           ...compactAsk(messages),
+          ...(st.shots?.length ? { images: st.shots.splice(0).slice(-3) } : {}), // what the steps showed (a screenshot): the client's model looks at it
           ...(history ? earlierOf(messages) : {}), // a chat of the person's goes on over turns: the listener has not seen the earlier ones
           ...(offered.length
             ? {

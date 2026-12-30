@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.2] — 2026-12-30
+
+- The setup screen no longer waits for the decision model: when the daemon does not say, or it is off, the page opens and the chat model chooses the steps. A client that writes the words is shown the screenshots a step took.
+
 ## [4.1.1] — 2026-12-30
 
 - The agent runs in the daemon (the page has no hub of its own); the daemon fetches the runtime it needs. Needs a daemon with API level 4.

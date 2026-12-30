@@ -196,6 +196,15 @@ describe('splash gate: what it shows', () => {
     expect(v.phase).toBe('setup')
     expect(v.steps[5]).toMatchObject({ id: 'chat', state: 'now', field: 'key', skip: 'model' })
     expect(v.steps[6]).toMatchObject({ id: 'decision', state: 'wait' })
+    // the decision model never holds the page: off, or not said by an older daemon, the chat model chooses the steps
+    const chatOnly = { ...up, models: { chat: { ready: true, name: 'm' }, decision: { ready: false, name: '' } } }
+    expect(gateView(chatOnly, { env: linux }).phase).toBe('ready')
+    expect(gateView(chatOnly, { env: linux }).steps).toEqual([])
+    expect(gateView({ ...chatOnly, extension: { connected: false } }, { env: linux }).steps[6]).toMatchObject({
+      title: 'Decision model off',
+      state: 'done',
+    })
+    expect(gateView({ ...up, models: { chat: { ready: true, name: 'm' } } }, { env: linux }).phase).toBe('ready')
     expect(gateView(none, { env: linux, skipped: { model: true } }).phase).toBe('ready')
     const linked = gateView(
       {
