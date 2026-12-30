@@ -88,8 +88,7 @@ export function toolPanel(list, X0, W0, c, idp) {
     entries = []
   for (const f of foldSteps(list, toolVerb)) {
     if (f.type === 'row') entries.push({ i: f.index, decisions: f.decisions, indent: 0 })
-    else if (f.type === 'decided')
-      continue // (the model choosing and writing the reply: said once, under the reply, in "How it was decided")
+    else if (f.type === 'decided') entries.push({ decided: f })
     else {
       const key = `${st.sel}|${idp}g${f.start}`,
         open = st.toolOpen[key] != null ? !!st.toolOpen[key] : anyOpen
@@ -192,7 +191,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       hv = H_(id)
     if (n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#262625')
     // the verb is quiet ("Ran", "Read"), the subject (the command, the file) is the line; a chevron right after it says it opens
-    const vw = text(tv.verb, X + 2, cy, { size: 13.5, color: '#8c8a84' })
+    const vw = text(tv.verb, X + 2, cy, { size: 13.5, color: hv || open ? '#cfcdc7' : '#a3a19b' })
     // how it went at the right end: a loader while it runs, "failed" in red; a finished call says nothing (its time and model show when the pointer is on it or it is open)
     let right = X + W - 4
     if (run) {
@@ -208,10 +207,10 @@ export function toolPanel(list, X0, W0, c, idp) {
       right -= 24
     }
     const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
-    if (!run && !bad && (hv || open)) {
+    if (!run && !bad) {
       const extra = [q.tag, dur].filter(Boolean).join(' · ')
       if (extra) {
-        text(extra, right, cy, { size: 11.5, color: '#77756f', align: 'r' })
+        text(extra, right, cy, { size: 11.5, color: hv || open ? '#a3a19b' : '#8c8a84', align: 'r' })
         right -= mw(extra, 11.5) + 12
       }
     }
@@ -231,7 +230,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       size: 13.5,
       weight: 500,
       fam: tv.mono ? MONO : undefined,
-      color: bad ? '#f0a9a4' : hv || open ? '#f1efe9' : '#d6d4ce',
+      color: bad ? '#f0a9a4' : hv || open ? '#f1efe9' : '#e3e1db',
     })
     let sx = X + 2 + vw + 8 + sw + 8
     if (st0) {
@@ -239,7 +238,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       if (st0.add) sx += text(`+${st0.add}`, sx, cy, { size: 12, weight: 600, color: '#6fd08a' }) + 8
       if (st0.del) sx += text(`−${st0.del}`, sx, cy, { size: 12, weight: 600, color: '#e5857d' }) + 8
     }
-    icon(open ? 'chevD' : 'chevR', sx + 5, cy + 0.5, 11, hv || open ? '#cfcdc7' : '#77756f', 1.6)
+    icon(open ? 'chevD' : 'chevR', sx + 5, cy + 0.5, 11, hv || open ? '#e3e1db' : '#a3a19b', 1.6)
     hit(X, y, W, RH, id, () => {
       st.toolOpen[q.okey] = !open
       dirty()

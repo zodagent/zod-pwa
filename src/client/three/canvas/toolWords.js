@@ -240,7 +240,7 @@ export function toolHeadline(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } =
       calls.length === 1
         ? words[0]
         : verbs.size === 1
-          ? `${[...verbs][0]} ×${calls.length}`
+          ? `${[...verbs][0]}${new Set(calls.map((r) => toolVerb(r).subj)).size === 1 && toolVerb(calls[0]).subj ? ` ${toolVerb(calls[0]).subj}` : ''} ×${calls.length}`
           : calls.every((r) => toolVerb(r).kind === 'command')
             ? `Ran ${calls.length} commands`
             : `Used ${calls.length} tools`
