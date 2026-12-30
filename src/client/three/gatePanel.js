@@ -81,22 +81,22 @@ function fieldRow(win, kind, on) {
   const doc = win.document
   if (kind === 'login') {
     const box = secretInput(doc, 'Password or code', 'Daemon password or pairing code', 'current-password')
-    const go = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Log in' })
-    const send = () => box.value && on.pair(box.value)
-    go.onclick = send
-    box.onkeydown = (e) => {
-      if (e.key === 'Enter') send() // (a handler that returns false cancels the key: nothing could be typed)
+    const go = el(doc, 'button', { type: 'submit', textContent: 'Log in' })
+    const form = el(doc, 'form', { className: 'zc', noValidate: true }, box, go)
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      if (box.value) on.pair(box.value)
     }
-    return { row: el(doc, 'div', { className: 'zc' }, box, go), focus: box }
+    return { row: form, focus: box }
   }
   const one = secretInput(doc, 'New password (12 characters or more)', 'New daemon password', 'new-password')
-  const save = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Save' })
-  const send = () => one.value && on.setPassword(one.value, () => (one.value = ''))
-  save.onclick = send
-  one.onkeydown = (e) => {
-    if (e.key === 'Enter') send() // (a handler that returns false cancels the key: nothing could be typed)
+  const save = el(doc, 'button', { type: 'submit', textContent: 'Save' })
+  const form = el(doc, 'form', { className: 'zc', noValidate: true }, one, save)
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    if (one.value) on.setPassword(one.value, () => (one.value = ''))
   }
-  return { row: el(doc, 'div', { className: 'zc' }, one, save), focus: null } // optional: it does not take the focus from the step that holds the page
+  return { row: form, focus: null } // optional: it does not take the focus from the step that holds the page
 }
 
 function stepItem(win, s, on) {
@@ -116,7 +116,7 @@ function stepItem(win, s, on) {
     focus = f.focus
   }
   if (s.action) {
-    const go = el(doc, 'button', { type: 'button', className: 'zgo', textContent: s.action.label })
+    const go = el(doc, 'button', { type: 'button', textContent: s.action.label })
     go.onclick = () => on[s.action.id]?.(go)
     li.append(el(doc, 'div', { className: 'zc' }, go))
   }
@@ -144,20 +144,18 @@ export function buildPanel(win, on) {
   })
   addr.setAttribute('aria-label', 'Address of the daemon')
   const pass = secretInput(doc, 'Daemon password', 'Daemon password', 'current-password')
-  const join = el(doc, 'button', { type: 'button', className: 'zgo', textContent: 'Connect' })
-  const sendRemote = () =>
-    addr.value.trim() && pass.value && on.remote(addr.value.trim(), pass.value, () => (pass.value = ''))
-  join.onclick = sendRemote
-  pass.onkeydown = (e) => {
-    if (e.key === 'Enter') sendRemote() // (a handler that returns false cancels the key: nothing could be typed)
-  }
+  const join = el(doc, 'button', { type: 'submit', textContent: 'Connect' })
   const remoteForm = el(
     doc,
-    'div',
-    { hidden: true },
+    'form',
+    { hidden: true, noValidate: true },
     el(doc, 'div', { className: 'zc' }, addr),
     el(doc, 'div', { className: 'zc' }, pass, join),
   )
+  remoteForm.onsubmit = (e) => {
+    e.preventDefault()
+    if (addr.value.trim() && pass.value) on.remote(addr.value.trim(), pass.value, () => (pass.value = ''))
+  }
   const remoteLink = el(doc, 'button', {
     type: 'button',
     className: 'zskip',

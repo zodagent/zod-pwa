@@ -1,15 +1,17 @@
 import { describe, expect, test } from 'bun:test'
-import { connectDaemonHub } from '../../src/client/runtime/browser-hub/daemon-hub.js'
+import { connectDaemonHub, forgetProbes } from '../../src/client/runtime/browser-hub/daemon-hub.js'
 
 const enc = new TextEncoder()
 const TOKEN = 'browser-token-browser-token-browser-token'
 
 /** A daemon that answers the hub routes (and whose hub is up or not), and streams one event. */
 function daemon({ running = true, events = [] } = {}) {
+  forgetProbes()
   const seen = []
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(String(url))
     seen.push({ path: u.pathname, auth: init.headers?.authorization, body: init.body ? JSON.parse(init.body) : null })
+    if (u.pathname === '/api/browser/hello') return Response.json({ daemon: true, apiLevel: 4 })
     if (init.headers?.authorization !== `Bearer ${TOKEN}`) return Response.json({ ok: false }, { status: 401 })
     if (u.pathname === '/api/daemon/hubhost') return Response.json({ ok: true, hub: { running } })
     if (u.pathname === '/api/daemon/hubhost/events') {
@@ -184,6 +186,8 @@ describe('the window follows the daemon', () => {
     const { lobbyHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
     const fetchImpl = async (u) =>
       String(u).endsWith('/hubhost') ? new Response('', { status: 404 }) : Response.json({})
+    const { forgetProbes } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    forgetProbes()
     const hub = lobbyHub({ store: paired(), fetchImpl })
     const r = await hub.handle('GET', '/flow/zod/chats')
     expect(r.status).toBe(503)
@@ -233,18 +237,60 @@ describe('what the page asks of the daemon itself works with no hub up (the pass
 })
 
 describe("the daemon's hub: how it stands", () => {
-  test('a daemon that answers its status but whose hub route is a bare 404 (a network error in a browser) is older, not "starting"', async () => {
-    const { probeHub } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+  test('an older daemon is known from its hello (no call to a route it lacks), one that is up but still starting its hub is "starting"', async () => {
+    const { probeHub, forgetProbes } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
     const at = { base: 'http://127.0.0.1:8781', token: TOKEN }
-    const old = async (u) => {
-      if (String(u).endsWith('/hubhost')) throw new TypeError('Failed to fetch')
-      return Response.json({ ok: true })
+    const daemonAt = (level, hubhost) => async (u) => {
+      if (String(u).endsWith('/hello')) return Response.json({ daemon: true, apiLevel: level })
+      return hubhost(u)
     }
+    const calls = []
+    forgetProbes()
+    const old = daemonAt(3, (u) => {
+      calls.push(String(u))
+      return Promise.reject(new TypeError('Failed to fetch'))
+    })
     expect(await probeHub(at, old)).toBe('old')
+    expect(calls).toEqual([]) // the hub route was never asked of it: no blocked request in the console
+    forgetProbes()
+    expect(
+      await probeHub(
+        at,
+        daemonAt(4, async () => Response.json({ ok: true, hub: { running: false } })),
+      ),
+    ).toBe('starting')
+    forgetProbes()
+    expect(
+      await probeHub(
+        at,
+        daemonAt(4, async () => Response.json({ ok: true, hub: { running: true } })),
+      ),
+    ).toBe('running')
+    forgetProbes()
+    expect(
+      await probeHub(
+        at,
+        daemonAt(4, async () => new Response('', { status: 404 })),
+      ),
+    ).toBe('old')
+    forgetProbes()
     expect(await probeHub(at, async () => Promise.reject(new TypeError('Failed to fetch')))).toBe('down')
-    expect(await probeHub(at, async () => Response.json({ ok: true, hub: { running: false } }))).toBe('starting')
-    expect(await probeHub(at, async () => Response.json({ ok: true, hub: { running: true } }))).toBe('running')
+    forgetProbes()
     expect(await probeHub(null, old)).toBe('')
+  })
+
+  test('the answer is kept for a moment, so a page that asks again and again asks the daemon once', async () => {
+    const { probeHub, forgetProbes } = await import('../../src/client/runtime/browser-hub/daemon-hub.js')
+    forgetProbes()
+    let n = 0
+    const f = async () => {
+      n++
+      return Response.json({ daemon: true, apiLevel: 3 })
+    }
+    const at = { base: 'http://127.0.0.1:8799', token: TOKEN }
+    await Promise.all([probeHub(at, f), probeHub(at, f)])
+    await probeHub(at, f)
+    expect(n).toBeLessThanOrEqual(2)
   })
 })
 

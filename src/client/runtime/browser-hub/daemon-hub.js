@@ -117,6 +117,25 @@ function ownRoutes({ link, fetchImpl, page, syncNote, hubState }) {
 /** How the paired daemon's hub stands: 'running', 'starting' (the daemon is fetching or starting its runtime), 'old' (a daemon from before it ran the hub) or 'down' (not answering); '' when not paired. */
 export async function probeHub(at, fetchImpl) {
   if (!at) return ''
+  const fresh = seen.get(at.base)
+  if (fresh && Date.now() - fresh.at < PROBE_MS) return fresh.state
+  const state = await probeNow(at, fetchImpl)
+  seen.set(at.base, { at: Date.now(), state })
+  return state
+}
+
+const seen = new Map() // daemon address -> { at, state }: the answer is asked for by several callers at once, and a page that polls must not hammer a daemon
+const PROBE_MS = 2500
+export const forgetProbes = () => seen.clear() // (tests, and a page that was just paired)
+const HUB_API = 4 // the control API level that has the hub (the daemon's hello says it, and the hello is open to pages: an older daemon is known without asking it for a route it lacks)
+
+async function probeNow(at, fetchImpl) {
+  try {
+    const hello = await fetchImpl(`${at.base}/api/browser/hello`, { signal: AbortSignal.timeout(2500) })
+    if (Number((await hello.json())?.apiLevel || 0) < HUB_API) return 'old'
+  } catch {
+    return 'down'
+  }
   try {
     const r = await fetchImpl(`${at.base}/api/daemon/hubhost`, {
       headers: { authorization: `Bearer ${at.token}` },
@@ -125,17 +144,7 @@ export async function probeHub(at, fetchImpl) {
     if (r.status === 404) return 'old'
     return r.ok && (await r.json())?.hub?.running ? 'running' : 'starting'
   } catch {
-    // no answer to the hub route. An older daemon answers an unknown route with a bare 404 that carries no CORS headers, so the browser reports a network error: if the daemon
-    // answers its status, it is up and does not know the route (older); if not, it is down.
-    try {
-      const s = await fetchImpl(`${at.base}/api/daemon/status`, {
-        headers: { authorization: `Bearer ${at.token}` },
-        signal: AbortSignal.timeout(2500),
-      })
-      return s.ok ? 'old' : 'down'
-    } catch {
-      return 'down'
-    }
+    return 'down'
   }
 }
 
