@@ -6,6 +6,7 @@ import { contextParts } from '../zodLive.js'
 import { conv, msgsOf, st } from './appState.js'
 import { actSteps } from './chatSay.js'
 import { folderLabel } from './composerPicks.js'
+import { relaysOn, relayWord } from './daemonNeeded.js'
 import { CX } from './mainLayout.js'
 import { setSchema } from './settingsSchema.js'
 import { G, V } from './shared.js'
@@ -29,6 +30,10 @@ const CARDS = {
   'zod-routines': [
     'Routines: the jobs Zod runs on its own',
     'routine_list, routine_run, routine_toggle, routine_save, routine_remove',
+  ],
+  'zod-relays': [
+    'Relays (the jobs Zod runs on its own; they were called routines) and Connected apps (they were called connectors)',
+    'relay_list, relay_run, relay_toggle, relay_save, relay_remove; connectors_manage for an app; app tools are named name__tool',
   ],
   'zod-connectors': [
     'Connectors: the apps Zod is linked to',
@@ -98,7 +103,7 @@ const DATA = {
   'zod-shortcuts': () =>
     `built in: ${list(SHORTCUTS, ([k, w]) => `${w} = ${k}`, 40)}. Of their own: ${list(st.shortcuts, (x) => `${x.label} = ${x.keys}`)}`,
   'zod-home': () =>
-    `Settings, Wallpaper, Notifications (${(st.notes || []).length}), Routines (${(st.routines || []).length}), Connectors (${(CX.servers || []).length}), Keyboard shortcuts, Context, Usage, Updates, Computer and Chrome, Search`,
+    `Settings, Wallpaper, Notifications (${(st.notes || []).length}), ${relaysOn() ? `Relays (${(st.routines || []).length}, with ${(CX.servers || []).length} connected apps)` : `Routines (${(st.routines || []).length}), Connectors (${(CX.servers || []).length})`}, Keyboard shortcuts, Context, Usage, Updates, Computer and Chrome, Search`,
   'zod-themes': () =>
     `appearance ${st.settings?.appearance || 'auto'}, colour theme ${st.settings?.colorTheme || 'default'}`,
   'zod-notifications': () =>
@@ -108,6 +113,7 @@ const DATA = {
       st.routines,
       (r) => `${r.name || r.title || r.id} (${r.on ? 'on' : 'off'}${r.status === 'error' ? ', failing' : ''})`,
     ),
+  'zod-relays': () => G.relaysSummary?.() || '',
   'zod-connectors': () => list(CX.servers, (c) => `${c.name || c.id} (${c.status})`),
   'zod-usage': usageData,
   'zod-context': contextData,
@@ -176,7 +182,7 @@ function facts() {
     `mode ${st.mode}, model ${st.model}`,
     `update: ${v.label}${v.sub ? ` (${v.sub})` : ''}`,
     `${un} unread notification${un === 1 ? '' : 's'}`,
-    `${rt.filter((r) => r.on).length} of ${rt.length} routines on`,
+    `${rt.filter((r) => r.on).length} of ${rt.length} ${relayWord('relays', 'routines')} on`,
   ].join('; ')
 }
 

@@ -56,6 +56,7 @@ The chat's quiet style and the components in it (added since):
 | `chatDemo.js` | `/demo` (every block), `/demo jev`, `/demo splash` |
 | `msgNotch.js`, `toolPanel.js`, `toolsGroup.js`, `toolRunLine.js`, `approvalCard.js` | the actions inside a message, the tool calls of a reply (grouped, with a headline), and approvals |
 | `chatPanels.js`, `chatPanelTexts.js`, `wallTile.js`, `wallWarm.js`, `chatThemes.js`, `themeChat.js` | wallpaper and theme blocks in the chat |
+| `relaysPage.js`, `relays.js`, `relayWords.js` | Relays: the page (My relays, one relay, Connected apps), what the daemon has and the actions, the words. An older daemon keeps routines and connectors |
 | `chatContext.js`, `chatUsage.js`, `chatSteps.js`, `chatConnectors.js` | context, usage, the step account and connectors, each as a quiet block |
 
 The rest (`morph*.js`, `caret.js`, `depth.js`, `chime.js`, `payloads.js`, …) were already named for what they do.

@@ -23,6 +23,7 @@ const daemonStep = (j, env, o, command, machine, old) => {
           title: 'Daemon on another computer',
           detail: `${j.remote}${version ? ` · ${version}` : ''}${stale}`,
           state: 'done',
+          warn: old,
         }
       : {
           id: 'daemon',
@@ -32,7 +33,7 @@ const daemonStep = (j, env, o, command, machine, old) => {
           action: { id: 'unlink', label: 'Use this computer instead' },
         }
   }
-  if (running) return { id: 'daemon', title: 'Daemon running', detail: `${version}${stale}`, state: 'done' }
+  if (running) return { id: 'daemon', title: 'Daemon running', detail: `${version}${stale}`, state: 'done', warn: old }
   if (o.lost)
     return { id: 'daemon', title: 'Start the daemon', detail: '', state: 'now', cmd: 'zod-daemon start', alt: command }
   return {

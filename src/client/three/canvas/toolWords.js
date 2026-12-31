@@ -42,7 +42,7 @@ const planTitle = (code) => {
 
 const isPlan = (r) => {
   const n = String(r.args?.tool || r.name || '').toLowerCase()
-  return n === 'routine_run' || (typeof r.args?.code === 'string' && /\bzod\./.test(r.args.code))
+  return n === 'routine_run' || n === 'relay_run' || (typeof r.args?.code === 'string' && /\bzod\./.test(r.args.code))
 }
 
 /** "appearance  light → dark" (the old value when it is known), or "appearance to dark". */
@@ -77,7 +77,7 @@ const OPS = {
     ],
   },
   connectors_manage: {
-    list: ['Checked the connectors'],
+    list: ['Checked the connected apps'],
     connect: ['Connected', (a) => a.id || a.name],
     disconnect: ['Disconnected', (a) => a.id || a.name],
   },

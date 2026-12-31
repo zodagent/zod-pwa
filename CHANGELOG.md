@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Relays: with a daemon that has them (API level 5), one Relays page replaces Routines and Connectors in the menus, search, the @ and / lists, the composer bar ("3 relays on") and Home. "My relays" has a card for each: its apps, what it does, when it runs, how it last went or what is wrong ("GitHub needs reconnecting"), and a switch. Opening one shows its steps (read from its script), its runs, Run now and any error. "Connected apps" lists the apps with their status, and chats can use them without a relay.
+- An older daemon keeps the Routines and Connectors pages. The old names (/routines, /connectors, their pages) open the right tab.
+- Hub files touched: none.
+
 ## [4.3.0] — 2026-12-31
 
 - Choosing a folder opens your computer's own folder window. The folder browser in the chat is gone. This needs a Zod daemon with `POST /api/workspace/pick`; an older one is told to update. `/folder ~/path` still sets a folder by name, and `/folder none` (or the folder's menu in the sidebar) stops working in one.

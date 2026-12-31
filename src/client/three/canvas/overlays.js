@@ -2,6 +2,7 @@ import { contextParts } from '../zodLive.js'
 import { conv, dirty, H_, msgsOf, select, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
 import { convMenu } from './chatActions.js'
+import { relayWord } from './daemonNeeded.js'
 import { blob, mw, recentAnchor, rect, text, tipFlat } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { CX } from './mainLayout.js'
@@ -128,7 +129,7 @@ function drawRightRail() {
     st.rightSc = 160
     dirty()
   })
-  b2('qn', 210, 'plug', 'Connectors', () => {
+  b2('qn', 210, 'plug', relayWord('Connected apps', 'Connectors'), () => {
     st.rpMini = false
     st.rightSc = 640
     dirty()

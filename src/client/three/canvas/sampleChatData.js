@@ -167,6 +167,7 @@ DATA.slash = [
   ['/wallpaper', 'Change the wallpaper'],
   ['/shortcuts', 'Keyboard shortcuts'],
   ['/notifications', 'What needs you'],
+  ['/relays', 'Your relays and connected apps'],
   ['/routines', 'Your routines'],
   ['/connectors', 'The apps I am connected to'],
   ['/usage', 'How much we have talked'],

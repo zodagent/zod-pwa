@@ -12,6 +12,7 @@ import {
   toast,
   toggleTheme,
 } from './chatActions.js'
+import { relayWord } from './daemonNeeded.js'
 import { goHome, openWall } from './homePage.js'
 import { applyDrag, cv, focusSink, pick, ti } from './inputAndLoop.js'
 import { newChat } from './newChat.js'
@@ -210,7 +211,11 @@ function quickMenu(x, y) {
   ]
   if (inChat)
     items.push(
-      { label: 'Make it a routine', ic: 'clock', fn: () => wishChat(`Make a routine from this chat: ${c.title}`) },
+      {
+        label: relayWord('Make it a relay', 'Make it a routine'),
+        ic: relayWord('relay', 'clock'),
+        fn: () => wishChat(`Make a ${relayWord('relay', 'routine')} from this chat: ${c.title}`),
+      },
       {
         label: 'Compact this chat',
         ic: 'expand',

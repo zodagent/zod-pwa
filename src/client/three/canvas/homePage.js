@@ -1,6 +1,7 @@
 import { dirty, H_, select, st } from './appState.js'
 import { startChat, toast } from './chatActions.js'
 import { LV } from './composerAndMarkdown.js'
+import { relaysOn } from './daemonNeeded.js'
 import { disc, mw, rect, text, tipFlat } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { send } from './sendAndReply.js'
@@ -47,7 +48,7 @@ const HOME_HINTS = [
 ]
 
 export function typedHint() {
-  const hints = HOME_HINTS,
+  const hints = HOME_HINTS.map((h) => (relaysOn() ? h.replace('routine', 'relay') : h)),
     _T0 = performance.now() % 60000,
     per = hints.map((h) => h.length * 38 + 1800 + h.length * 18 + 300)
   let tt = performance.now() % per.reduce((a, b) => a + b, 0),

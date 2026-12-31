@@ -7,7 +7,7 @@ import { plain } from './chatAsk.js'
 import { context } from './chatContext.js'
 import { headline, hintLine, listLines } from './chatMin.js'
 import { clip, note, start } from './chatSay.js'
-import { extensionHint, installHint } from './daemonNeeded.js'
+import { extensionHint, installHint, relaysOn, relayWord } from './daemonNeeded.js'
 import { text } from './drawPrimitives.js'
 import { inlineField } from './inlineField.js'
 import { CX } from './mainLayout.js'
@@ -44,7 +44,12 @@ function notifications(_b, X, c, width) {
           x,
           yy,
           w,
-          [{ label: 'Failed and finished routines, and questions for you, show up here.', dim: true }],
+          [
+            {
+              label: `Failed and finished ${relayWord('relays', 'routines')}, and questions for you, show up here.`,
+              dim: true,
+            },
+          ],
           'nt',
         ) -
         y
@@ -243,7 +248,10 @@ function shortcuts(_b, X, c, width) {
       yy,
       w,
       [
-        { label: 'A shortcut runs a routine, opens a page or starts a chat from the keys you choose.', dim: true },
+        {
+          label: `A shortcut runs a ${relayWord('relay', 'routine')}, opens a page or starts a chat from the keys you choose.`,
+          dim: true,
+        },
         {
           label: 'Add a shortcut',
           on: true,
@@ -393,8 +401,17 @@ function home(_b, X, c, width) {
     { sub: 'Look, wallpaper, model, safety', ...go('Settings', 'settings') },
     { sub: 'Pick a picture', ...go('Wallpaper', 'wallpaper') },
     { sub: `${(st.notes || []).length} waiting`, ...go('Notifications', 'notifications') },
-    { sub: `${(st.routines || []).length} that run on their own`, ...go('Routines', 'routines') },
-    { sub: `${(CX.servers || []).length} apps connected`, ...go('Connectors', 'connectors') },
+    ...(relaysOn()
+      ? [
+          {
+            sub: `${(st.routines || []).filter((r) => r.on).length} on, ${(CX.servers || []).filter((s) => s.status === 'connected').length} apps connected`,
+            ...go('Relays', 'relays'),
+          },
+        ]
+      : [
+          { sub: `${(st.routines || []).length} that run on their own`, ...go('Routines', 'routines') },
+          { sub: `${(CX.servers || []).length} apps connected`, ...go('Connectors', 'connectors') },
+        ]),
     { sub: 'Keys for the things you do', ...go('Keyboard shortcuts', 'shortcuts') },
     { sub: 'How full this chat is', ...go('Context', 'context') },
     { sub: 'Your messages, by day', ...go('Usage', 'usage') },
@@ -422,8 +439,9 @@ const WHERE = [
   [/^wall ?papers?$/, 'wallpaper'],
   [/^(keyboard )?shortcuts?$/, 'shortcuts'],
   [/^notifications?$/, 'notifications'],
+  [/^relays?$/, 'relays'],
   [/^routines?$/, 'routines'],
-  [/^connectors?$/, 'connectors'],
+  [/^(connectors?|connected apps)$/, 'connectors'],
   [/^usage$/, 'usage'],
   [/^context$/, 'context'],
   [/^search$/, 'search'],

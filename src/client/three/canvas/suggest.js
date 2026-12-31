@@ -1,8 +1,10 @@
 // The lists above the message box: the / commands and the @ mentions (the pickers of model and folder come from pickEngine.js and use the same drawing).
 // This file builds the rows and keeps the highlight; suggestModel.js has the pure parts, suggestDraw.js draws.
 import { dirty, st } from './appState.js'
+import { relaysOn, relayWord } from './daemonNeeded.js'
 import { DATA } from './hitRegions.js'
 import { mentionItems } from './mentions.js'
+import { pageList } from './pageWidgets.js'
 import { pickRows } from './pickEngine.js'
 import { G, V } from './shared.js'
 import { fileParts, nextSel, SG_CAP, SG_ROWS, windowOff } from './suggestModel.js'
@@ -15,11 +17,13 @@ export const routinesOn = () => {
 
 /** every slash command: Zod's own and the ones the routines that are on answer */
 export const slashAll = () =>
-  DATA.slash.concat(
-    routinesOn()
-      .filter((k) => k.approved && !k.broken)
-      .flatMap((k) => k.commands.map((c) => [`/${c}`, k.title])),
-  )
+  DATA.slash
+    .filter(([c]) => (relaysOn() ? c !== '/routines' && c !== '/connectors' : c !== '/relays'))
+    .concat(
+      routinesOn()
+        .filter((k) => k.approved && !k.broken)
+        .flatMap((k) => k.commands.map((c) => [`/${c}`, k.title])),
+    )
 
 /** What was typed after the / or @ that opens the list. */
 export const typedQuery = () => /[/@]([^\s@/]*)$/.exec(st.input)?.[1] || ''
@@ -31,14 +35,13 @@ const pointable = () => [
     'Wallpaper',
     'Keyboard shortcuts',
     'Notifications',
-    'Routines',
-    'Connectors',
+    ...pageList().map((p) => p[0]),
     'Usage',
     'Context',
     'Updates',
   ].map((t) => [t, 'place']),
-  ...(st.routines || []).map((r) => [r.title, 'routine']),
-  ...(G.CX?.servers || []).map((s) => [s.name || s.id, 'connector']),
+  ...(st.routines || []).map((r) => [r.title, relayWord('relay', 'routine')]),
+  ...(G.CX?.servers || []).map((s) => [s.name || s.id, relayWord('app', 'connector')]),
   ...(st.projects || []).map((p) => [p.name, 'folder']),
   ...V.convs.filter((c) => !c.fresh && !c.panelKind).map((c) => [c.title, 'chat']),
 ]

@@ -6,11 +6,13 @@ import { PANELS, TITLES } from './chatPanelTexts.js'
 import { rowsCard } from './chatRows.js'
 import { note } from './chatSay.js'
 import './chatUiNotes.js'
+import { relaysOn } from './daemonNeeded.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { openFolderPicker } from './folderInline.js'
 import { inlineField } from './inlineField.js'
 import { liveContext, liveWorkspace } from './mainLayout.js'
 import { menuIntro } from './menuAbout.js'
+import { relayTab } from './relayWords.js'
 import { setSchema } from './settingsSchema.js'
 import { G, V } from './shared.js'
 import { updateAct } from './sidebarRows.js'
@@ -54,6 +56,16 @@ function chatPanel(kind, only, said) {
   kind = typeof kind === 'number' ? TAB_KIND[kind] : kind
   if (kind === 'folder') return openFolderPicker() // the computer's own folder window, never a chat card
   if (kind === 'update') return updateAct() // updates live in the footer row, never in a chat card
+  const tab = relayTab(kind, only)
+  if (tab && relaysOn()) {
+    // Routines and Connectors are the two tabs of Relays
+    kind = 'relays'
+    only = undefined
+    st.relayTab = tab
+    st.relaySel = null
+    void G.readRelays()
+  } else if (kind === 'relays') kind = tab === 'apps' ? 'connectors' : 'routines' // an older daemon: the pages it has
+  if (tab) only = undefined
   const p = PANELS[kind]
   if (!p) return
   st.menu = null
@@ -150,7 +162,7 @@ function markAllRead() {
 }
 PANELS.notifications.follow = [
   { label: 'Mark everything as read', key: 'notifications:readall', run: markAllRead },
-  'Why did that routine fail?',
+  'Why did the last one fail?',
 ]
 PANELS.update.follow = [{ label: 'What changed in the last version?', key: 'update:notes', run: updateNotes }]
 

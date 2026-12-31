@@ -2,6 +2,7 @@
 
 import { dress } from './gateField.js'
 import { modelPicker, providerForm } from './gateModels.js'
+import { stepPlayer } from './gateSteps.js'
 
 export const PANEL_CSS = `
 /* the setup screen wears the website's design (zod-website input.css): its paper, ink and teal, Inter, a large quiet headline, a solid ink button and teal links;
@@ -29,7 +30,9 @@ export const PANEL_CSS = `
 #zsetup{width:100%;max-width:460px;min-width:0;font:400 14px/1.5 var(--w-font,Inter,Arial,sans-serif);color:var(--label);-webkit-font-smoothing:antialiased}
 /* the rows are Settings' rows: the label, its quiet description under it, a hairline between rows, the control on the right or across the row, fields and buttons of its size and colours */
 #zsetup h2{margin:0 0 22px;font:500 34px/1.1 var(--w-font,Inter,Arial,sans-serif);letter-spacing:-.02em;color:var(--label)}
-#zsetup ol{list-style:none;margin:0;padding:0}
+/* one check at a time, all in the same place (gateSteps.js) */
+#zsetup ol{list-style:none;margin:0;padding:0;min-height:60px;transition:opacity .2s ease}
+#zsetup ol.zout{opacity:0}
 #zsetup li{display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:start;margin:0 0 18px}
 #zsetup li.wait{opacity:.5}
 #zsetup .zk{grid-column:2;grid-row:1;font-size:12.5px;font-weight:600;line-height:22px;color:var(--za,var(--ac));text-align:right;min-width:18px}
@@ -79,7 +82,7 @@ export const PANEL_CSS = `
 #zsetup .zskip{display:block;width:auto;margin:6px 0 0;padding:0;font-size:14px;text-align:left;white-space:nowrap;color:var(--za,var(--ac))}
 #zgate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;background:var(--paper);color:var(--ink);font:400 15px/1.4 var(--w-font)}
 @keyframes zsup{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){#zsetup li.now .zk{animation:none}}
+@media (prefers-reduced-motion:reduce){#zsetup li.now .zk{animation:none}#zsetup ol{transition:none}}
 `
 
 const SYMBOL = { done: '✓', now: '●', wait: '○' }
@@ -151,35 +154,6 @@ function fieldRow(win, kind, on) {
   return { row: form, focus: null } // optional: it does not take the focus from the step that holds the page
 }
 
-const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
-const EACH = 340 // ms between one row and the next
-const CHECK = 280 // ms a row is "being checked"
-
-/** Each row shows a spinner until its turn (one after the other), then its result. `until` (ms) per row; Infinity keeps it spinning. Where motion is reduced nothing spins. */
-function reveal(win, rows, forever = false) {
-  if (win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return 0
-  rows.forEach((li, i) => {
-    const mark = li.querySelector('.zk')
-    if (!mark) return
-    const final = mark.textContent || ''
-    let n = i
-    mark.textContent = SPIN[n % SPIN.length]
-    const spin = win.setInterval(() => {
-      if (!li.isConnected) return win.clearInterval(spin)
-      mark.textContent = SPIN[++n % SPIN.length]
-    }, 70)
-    if (!forever)
-      win.setTimeout(
-        () => {
-          win.clearInterval(spin)
-          if (li.isConnected) mark.textContent = final
-        },
-        i * EACH + CHECK,
-      )
-  })
-  return forever ? 0 : rows.length * EACH + CHECK
-}
-
 function stepItem(win, s, on) {
   const doc = win.document
   const li = el(
@@ -222,7 +196,9 @@ function stepItem(win, s, on) {
 /** The panel: the steps, the way to a daemon on another computer, a status line and the way past the extension. `on` says what the buttons do. */
 export function buildPanel(win, on) {
   const doc = win.document
-  const list = el(doc, 'div')
+  const head = el(doc, 'div')
+  const list = el(doc, 'ol')
+  const player = stepPlayer(win, list, (s) => stepItem(win, s, on))
   const status = el(doc, 'p', { className: 'zm2' })
   status.setAttribute('aria-live', 'polite')
   const mirror = { el: null, was: '' } // in the splash, what the panel says is the splash's own status line
@@ -302,7 +278,7 @@ export function buildPanel(win, on) {
     load.textContent = rowOf(Date.now() - t0)
   }, 33)
   const foot = el(doc, 'p', { className: 'zfoot' }) // the versions: this page, and the daemon
-  const panel = el(doc, 'section', { id: 'zsetup' }, list, remoteLink, remoteForm, status, skip, load, go, foot)
+  const panel = el(doc, 'section', { id: 'zsetup' }, head, list, remoteLink, remoteForm, status, skip, load, go, foot)
   panel.setAttribute('aria-label', 'Set up Zod')
   return {
     panel,
@@ -321,25 +297,17 @@ export function buildPanel(win, on) {
       go.hidden = false
       go.onclick = fn
     },
-    /** `animate`: the rows come one by one, each a spinner for a moment, then what it found. Returns how long that takes (ms). */
-    show(v, animate = false) {
-      let focus = null
-      const items = v.steps.map((s) => stepItem(win, s, on))
-      for (const it of items) focus ||= it.focus
-      list.replaceChildren(
+    /** The checks, one after the other in the same place; the first that needs something stays. */
+    show(v) {
+      head.replaceChildren(
         el(doc, 'h2', { textContent: v.headline }),
         ...(v.note ? [el(doc, 'p', { className: 'zd', textContent: v.note })] : []),
-        el(doc, 'ol', {}, ...items.map((it) => it.li)),
       )
       skip.hidden = !v.canSkipExt
       remoteLink.hidden = !v.canRemote
       if (!v.canRemote) remoteForm.hidden = true
-      focus?.focus()
-      return v.phase === 'checking'
-        ? reveal(win, list.querySelectorAll('li'), true)
-        : animate
-          ? reveal(win, list.querySelectorAll('li'))
-          : 0
+      player.show(v.steps)
     },
+    playing: player.playing,
   }
 }

@@ -9,6 +9,7 @@ import { plain } from './chatAsk.js'
 import { hintLine, listLines } from './chatMin.js'
 import { note, start } from './chatSay.js'
 import { folderLabel } from './composerPicks.js'
+import { relayWord } from './daemonNeeded.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { openFolderPicker } from './folderInline.js'
 import { hit, shortModel } from './hitRegions.js'
@@ -24,7 +25,7 @@ const WHAT = {
   Messages: 'what you and I have said in this chat. A long chat is summarised when it fills up.',
   'Tool results': 'what the steps I ran returned (files read, command output). Long ones are cut short.',
   'Connector tools':
-    'the list of what each connected app lets me do, sent with every message. Fewer connectors on means more room.',
+    'the list of what each connected app lets me do, sent with every message. Fewer apps connected means more room.',
   'System tools': 'the list of my own tools, sent with every message.',
   'System prompt': 'my standing instructions and the routines that are on.',
 }
@@ -254,7 +255,7 @@ export function context(_b, X, c, width) {
       x,
       yy,
       w,
-      `CONNECTORS · ${servers.length} ON, ${servers.reduce((n, v) => n + (v.tools || []).length, 0)} TOOLS`,
+      `${relayWord('CONNECTED APPS', 'CONNECTORS')} · ${servers.length} ON, ${servers.reduce((n, v) => n + (v.tools || []).length, 0)} TOOLS`,
       servers.length
         ? servers.slice(0, 6).map((v, i) => ({
             mark: '●',

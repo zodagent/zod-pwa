@@ -1,5 +1,6 @@
 import { st } from './appState.js'
 import { LIVE, toggleTheme } from './chatActions.js'
+import { relayWord } from './daemonNeeded.js'
 import { ZD } from './demoData.js'
 import { modelChoices } from './modelList.js'
 import { accessToken, downloadBackup, restoreBackup, secretText, setDaemonPassword } from './settingsBackup.js'
@@ -219,7 +220,7 @@ export function setSchema() {
         {
           t: 'button',
           l: 'Backup',
-          d: 'Save everything to one file on this computer: chats, notes, routines, settings, pictures, keys and tokens. Keep the file private.',
+          d: `Save everything to one file on this computer: chats, notes, ${relayWord('relays', 'routines')}, settings, pictures, keys and tokens. Keep the file private.`,
           label: 'Download',
           fn: downloadBackup,
         },

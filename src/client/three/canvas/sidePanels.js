@@ -1,5 +1,6 @@
 import { conv, dirty, H_, msgsOf, navBack, select, st } from './appState.js'
 import { LIVE, toast } from './chatActions.js'
+import { relaysOn, relayWord } from './daemonNeeded.js'
 import { rect } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { ago, cnAll, goPage } from './pageWidgets.js'
@@ -133,7 +134,8 @@ export function searchResults() {
     else if (limitM) f.limit = +limitM[1]
     else if (!/^(before|sort|do):/i.test(t)) words.push(t.toLowerCase())
   })
-  const on = (k) => (ins.length ? ins.includes(k) : st.qscope[k]),
+  const on = (k) =>
+      ins.length ? ins.includes(k) || (ins.includes('relays') && ['routines', 'connectors'].includes(k)) : st.qscope[k],
     res = [],
     ok = (s) => words.every((w) => s.toLowerCase().includes(w))
   const chatOk = (c) =>
@@ -149,6 +151,21 @@ export function searchResults() {
       .forEach((c) => {
         res.push({ k: 'Chat', ic: 'chat', t: c.title, s: agoOf(c), fn: () => select(c.id), id: c.id })
       })
+  if (on('routines') && relaysOn())
+    (st.routines || [])
+      .filter((r) => ok(`${r.title} ${r.goal}`))
+      .forEach((r) => {
+        res.push({
+          k: 'Relay',
+          ic: 'relay',
+          t: r.title,
+          s: r.goal,
+          fn: () => {
+            goPage('Relays')
+            G.openRelay(r.id)
+          },
+        })
+      })
   if (on('routines'))
     V.convs
       .filter((c) => isRt(c) && ok(c.title) && chatOk(c))
@@ -156,15 +173,17 @@ export function searchResults() {
         res.push({ k: 'Routine', ic: 'clock', t: c.title, s: agoOf(c), fn: () => select(c.id), id: c.id })
       })
   if (on('pages') || ins.includes('pages'))
-    PLACES.filter((p) => ok(`${p[0]} ${p[2]}`)).forEach((p) => {
-      res.push({
-        k: 'Page',
-        ic: p[1],
-        t: p[0],
-        s: p[2],
-        fn: () => goPage(p[0]),
+    PLACES.filter((p) => (relaysOn() ? !['Routines', 'Connectors'].includes(String(p[0])) : p[0] !== 'Relays'))
+      .filter((p) => ok(`${p[0]} ${p[2]}`))
+      .forEach((p) => {
+        res.push({
+          k: 'Page',
+          ic: p[1],
+          t: p[0],
+          s: p[2],
+          fn: () => goPage(p[0]),
+        })
       })
-    })
   if (ins.includes('runs'))
     (st.runs || [])
       .filter((r) => ok(r.title || ''))
@@ -183,7 +202,7 @@ export function searchResults() {
       .filter((c) => ok(c[1]))
       .forEach((c) => {
         res.push({
-          k: 'Connector',
+          k: relayWord('App', 'Connector'),
           ic: 'plug',
           t: c[1],
           s: (LIVE ? c[2] : st.conn[c[1]]) ? 'connected' : 'not connected',

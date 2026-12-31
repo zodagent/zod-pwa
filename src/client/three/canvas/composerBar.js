@@ -4,8 +4,12 @@
 import { conv, H_, st } from './appState.js'
 import { LIVE, liveMode } from './chatActions.js'
 import { folderLabel } from './composerPicks.js'
+import { relaysOn } from './daemonNeeded.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
+import { pageList } from './pageWidgets.js'
+import { RL } from './relays.js'
+import { countLine } from './relayWords.js'
 import { DS } from './renderCore.js'
 import { G, V } from './shared.js'
 
@@ -37,10 +41,13 @@ function drawComposerBar(g, k) {
       ['cbask', 'Ask', () => liveMode('Ask'), auto ? null : DS.accent, true],
       ['cbauto', 'Auto', () => liveMode('Auto'), auto ? DS.accent : null, true],
       ['cbf', folder.length > 18 ? `${folder.slice(0, 17)}…` : folder, () => G.openFolderPicker(), null],
-      ...(routinesOn
+      ...(relaysOn() && countLine(RL.list?.counts)
+        ? [['cbr', countLine(RL.list.counts), () => G.goPage('Relays'), null, false, 'relay']]
+        : []),
+      ...(routinesOn && !relaysOn()
         ? [['cbr', `${routinesOn} routine${routinesOn === 1 ? '' : 's'} on`, () => G.goPage('Routines'), null]]
         : []),
-      ...(servers
+      ...(servers && !relaysOn()
         ? [['cbc', `${servers} connector${servers === 1 ? '' : 's'}`, () => G.goPage('Connectors'), null]]
         : []),
       ...(fill >= 70
@@ -48,12 +55,14 @@ function drawComposerBar(g, k) {
         : []),
     ]
   let x = g.cl + 12
-  items.forEach(([id, label, fn, col, joined], i) => {
-    const w = mw(label, 12.5),
+  items.forEach(([id, label, fn, col, joined, ic], i) => {
+    const lead = ic ? 18 : 0,
+      w = mw(label, 12.5) + lead,
       hv = H_(id)
     if (x + w > g.R - (g.cw2 < 620 ? 8 : 250)) return
     if (joined && col) rect(x - 7, y - 10, w + 14, 20, '#34332f', { r: 10 }) // the side in use
-    text(label, x, y, {
+    if (ic) icon(ic, x + 6, y, 13, hv ? '#ffffff' : '#8c8a84', 1.4)
+    text(label, x + lead, y, {
       size: 12.5,
       weight: col ? 600 : 400,
       color: hv ? '#ffffff' : col || '#8c8a84',
@@ -71,8 +80,7 @@ function drawComposerBar(g, k) {
   if (g.cw2 < 620) return
   /** @type {[string, string, () => unknown][]} */
   const links = [
-    ['Routines', 'clock', () => G.goPage('Routines')],
-    ['Connectors', 'plug', () => G.goPage('Connectors')],
+    ...pageList().map(([n, ic]) => /** @type {[string, string, () => unknown]} */ ([n, ic, () => G.goPage(n)])),
     ['Usage', 'list', () => G.chatPanel('usage')],
   ]
   let rx = g.R - 8

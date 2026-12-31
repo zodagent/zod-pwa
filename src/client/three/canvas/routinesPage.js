@@ -3,6 +3,7 @@ import { hashCol, MODALS } from './appCatalog.js'
 import { conv, dirty, H_, select, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
 import { LIVE, liveRoutines, liveRt, setRight, toast } from './chatActions.js'
+import { relaysOn } from './daemonNeeded.js'
 import { disc, mw, rect, text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { badge, cnAll, cnInstall, cnTools, goPage, POL, segCtl, tile } from './pageWidgets.js'
@@ -204,6 +205,7 @@ export function noteOpen(n) {
   if (n.link === 'schedule' || String(n.link).startsWith('routine:')) {
     st.rtSel = String(n.link).startsWith('routine:') ? n.link.slice(8) : null
     goPage('Routines')
+    if (st.rtSel && relaysOn()) G.openRelay(st.rtSel)
     return
   }
   toast('Nothing more to open for this one')

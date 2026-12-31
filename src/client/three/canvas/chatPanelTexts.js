@@ -1,5 +1,6 @@
 // What Zod says when a panel opens in the chat: the narration, the card that goes in it, and the answers suggested under it.
 
+import { relayWord } from './daemonNeeded.js'
 import { setSchema } from './settingsSchema.js'
 
 /** Zod talks the person through each panel: what it is doing, what each part means, what it suggests, and what to say next. */
@@ -24,16 +25,22 @@ export const PANELS = {
     ask: 'Show me the context',
     follow: ['Compact this chat', 'What takes the most space?'],
     md: () =>
-      `${did('Counting what this chat sends to the model')}\n\nEvery answer I give carries your messages, what my tools returned, the connectors I can use and my own instructions. This is how full that is, with the controls for it.\n\n${fence('zod-context')}`,
+      `${did('Counting what this chat sends to the model')}\n\nEvery answer I give carries your messages, what my tools returned, the apps I can use and my own instructions. This is how full that is, with the controls for it.\n\n${fence('zod-context')}`,
   },
   notifications: {
     ask: 'What needs me?',
     follow: /** @type {(string | { label: string, key: string, run: () => unknown })[]} */ ([
       'Mark everything as read', // chatPanels.js swaps in the real action: the model has no notification tool
-      'Why did that routine fail?',
+      'Why did the last one fail?',
     ]),
     md: () =>
       `${did('Checking what finished, what failed and what is waiting for you')}\n\nHere is what happened while you were busy. Where I ask **Allow** or **Deny**, I will not move until you answer.\n\n${fence('zod-notifications')}`,
+  },
+  relays: {
+    ask: 'Show my relays',
+    follow: ['Make a relay that checks my email every Friday', 'Which relays failed?'],
+    md: () =>
+      `${did('Looking at your relays and apps')}\n\nRelays are the things I do on my own, with the apps you have connected. Press one to see its steps and runs.\n\n${fence('zod-relays')}`,
   },
   routines: {
     ask: 'Show my routines',
@@ -51,7 +58,7 @@ export const PANELS = {
     ask: 'What can I do here?',
     follow: [],
     md: () =>
-      `Everything in Zod is here in the chat. Press a tile, or type its name (for example *routines* or *settings*). Anything else you say, I will do.\n\n${fence('zod-home')}`,
+      `Everything in Zod is here in the chat. Press a tile, or type its name (for example *${relayWord('relays', 'routines')}* or *settings*). Anything else you say, I will do.\n\n${fence('zod-home')}`,
   },
   wallpaper: {
     ask: 'Change my wallpaper',
@@ -69,7 +76,7 @@ export const PANELS = {
     ask: 'Is my computer connected?',
     follow: ['Why is Chrome not connected?', 'How do I install the daemon?'],
     md: () =>
-      `${did('Checking the daemon on this computer and the Chrome extension')}\n\nThe daemon is what lets me use your files, a terminal, routines and Chrome. This is how it stands and what to do next; I check again by myself every few seconds.\n\n${fence('zod-daemon')}`,
+      `${did('Checking the daemon on this computer and the Chrome extension')}\n\nThe daemon is what lets me use your files, a terminal, ${relayWord('relays', 'routines')} and Chrome. This is how it stands and what to do next; I check again by myself every few seconds.\n\n${fence('zod-daemon')}`,
   },
   update: {
     ask: 'Check for updates',
@@ -87,7 +94,7 @@ export const PANELS = {
   },
   search: {
     ask: 'Search my chats',
-    follow: ['Find the chat where I set up a routine'],
+    follow: ['Find the chat where I asked about email'],
     md: () =>
       `${did('Listing your chats, newest first')}\n\nPress a chat to open it. To look for something inside your chats, tell me what to look for and I will search them for you.\n\n${fence('zod-search')}`,
   },
@@ -112,6 +119,7 @@ export const PANELS = {
 
 export const TITLES = {
   notifications: 'Notifications',
+  relays: 'Relays',
   routines: 'Routines',
   connectors: 'Connectors',
   home: 'Everything',

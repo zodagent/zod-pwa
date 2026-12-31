@@ -270,7 +270,7 @@ export function paletteItems(qq, lim) {
         toast(`Mode: ${st.mode}`)
       },
     },
-    ...G.PAGE_LIST.map(([n, ic]) => ({ label: `Open ${n}`, ic, fn: () => G.goPage(n) })),
+    ...G.pageList().map(([n, ic]) => ({ label: `Open ${n}`, ic, fn: () => G.goPage(n) })),
     {
       label: 'Open Settings',
       ic: 'gear',

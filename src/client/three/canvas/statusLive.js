@@ -1,6 +1,8 @@
 // The status teller on the canvas: reads what is really going on (the chats being answered, their rows, a question waiting, routines, an update) into statusWords' input,
 // and draws one line: a braille loader that fits the phase, what Zod is doing in words, how long, and (in a chat) a chevron that opens the last steps.
+
 import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
+import { relayWord } from './daemonNeeded.js'
 import { srcInk } from './decisionRow.js'
 import { mw, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
@@ -34,7 +36,7 @@ export function statusNow(update = '') {
       .map((id) => ({ id, status: statusFor(id) }))
       .filter((c) => c.status),
     routines = (st.routines || []).filter((r) => r.status === 'running').map((r) => r.title || r.name || 'a routine')
-  return overall({ chats, routines, update })
+  return overall({ chats, routines, update, noun: relayWord('relay', 'routine') })
 }
 
 const ink = (s) =>

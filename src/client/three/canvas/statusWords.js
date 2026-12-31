@@ -107,11 +107,12 @@ export const sentence = (s) => `Zod is ${lower(s.text.replace(/^Waiting for your
 
 /**
  * Everything Zod is doing, as one line for the sidebar: the chat that needs the person first, else the one open now, then how many others work.
- * @param {{ chats: { id: string, status: any }[], routines?: string[], update?: string }} i  chats: the ones working, the open one first
+ * @param {{ chats: { id: string, status: any }[], routines?: string[], update?: string, noun?: string }} i  chats: the ones working, the open one first
  * @returns {{ phase: string, text: string, since: number, id?: string } | null}
  */
 export function overall(i) {
-  const chats = i.chats || []
+  const chats = i.chats || [],
+    noun = i.noun || 'routine'
   const first = chats.find((c) => c.status.phase === 'wait') || chats[0]
   const extra = (n, one, many) => (n > 0 ? ` · ${n} ${n === 1 ? one : many}` : '')
   if (first) {
@@ -120,7 +121,7 @@ export function overall(i) {
       phase: first.status.phase,
       since: first.status.since,
       id: first.id,
-      text: `${sentence(first.status)}${extra(others, 'other chat', 'other chats')}${extra((i.routines || []).length, 'routine', 'routines')}`,
+      text: `${sentence(first.status)}${extra(others, 'other chat', 'other chats')}${extra((i.routines || []).length, noun, `${noun}s`)}`,
     }
   }
   const rs = i.routines || []
@@ -129,7 +130,7 @@ export function overall(i) {
       phase: 'tool',
       since: 0,
       text:
-        rs.length === 1 ? `Zod is running the routine “${clip(rs[0], 40)}”` : `Zod is running ${rs.length} routines`,
+        rs.length === 1 ? `Zod is running the ${noun} “${clip(rs[0], 40)}”` : `Zod is running ${rs.length} ${noun}s`,
     }
   if (i.update) return { phase: 'tool', since: 0, text: i.update }
   return null

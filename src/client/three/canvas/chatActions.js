@@ -11,6 +11,7 @@ import {
 import { conv, dirty, folderNow, folderProject, msgsOf, projOfConv, select, st } from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
+import { relaysOn } from './daemonNeeded.js'
 import { forBell } from './feedback.js'
 import { DATA } from './hitRegions.js'
 import { hydrateLive } from './hydrate.js'
@@ -190,12 +191,14 @@ if (LIVE) {
       }
       if (e.patch.crons) void liveRoutines()
       if (e.patch.settings) applyServerSettings(e.patch)
+      if (e.patch.files && (e.patch.files === true || e.patch.files.some((f) => !f.startsWith('chats/'))))
+        G.readRelaysSoon?.()
       if (e.patch.files && !st.busy && !G.ownWrite?.()) void liveHydrate() // a file changed outside the window (not by it): read the files again
       if (e.patch.chats) G.applyServerChats(e.patch.chats)
     }
     // what the agent asks the window to open: a page, a search, a chat
     if (e.kind === 'ui_command') {
-      if (e.action === 'open_page' && e.params?.page) G.goPage(e.params.page)
+      if (e.action === 'open_page' && e.params?.page) G.goPage(e.params.page, e.params.tab)
       else if (e.action === 'open_search') G.openSearch(String(e.params?.q || ''))
       else if (e.action === 'open_run' && e.params?.runId) select(e.params.runId)
       else if (e.action === 'make_theme' && e.params?.phrase) void G.makeTheme(String(e.params.phrase))
@@ -359,6 +362,7 @@ if (LIVE) void liveHydrate().then(() => G.goHome?.()) // a refresh, or opening t
 
 export async function liveRoutines() {
   if (!LIVE) return
+  if (relaysOn()) return G.readRelays?.() // the daemon has relays: they are read in one call
   try {
     const list = routinesFromList(await LIVE.schedules())
     st.routines = list

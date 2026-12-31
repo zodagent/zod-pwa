@@ -334,20 +334,16 @@ export function startSplashGate(win = window) {
         say('back')
       }
     }
-    let holdUntil = 0 // the first look shows every check one by one; the app opens after the last
-    let showed = false
+    let holding = false // the first look shows every check, one after the other; the way in is offered after the last
     let waitKey = null // the key press the first opening waits for, once every check has been shown
     let go = false
-    const draw = (v, j, animate = false) => {
+    const draw = (v, j) => {
       mounter.mount('splash')
       const { ui } = mounter
       const key = `${v.phase}|${j?.version || ''}|${j?.extension?.connected}|${v.canSkipExt}|${j?.remote || ''}|${j?.password}|${j?.hub}|${j?.models?.chat?.ready}|${j?.models?.chat?.name}|${j?.models?.decision?.name}|${JSON.stringify(lookNow(j, win))}`
       if (key !== mounter.shown) {
         mounter.shown = key
-        const first = animate && !showed && v.phase !== 'checking'
-        const ms = ui.show(v, first)
-        if (first) holdUntil = Date.now() + ms + 500
-        if (v.phase !== 'checking') showed = true
+        ui.show(v)
       }
       ui.footer([appVersion && `Zod ${appVersion}`, j?.version && `daemon ${j.version}`].filter(Boolean).join(' · '))
       if (!ui.said() || /^(Looking|Waiting)/.test(ui.said())) ui.say(WAITING[v.phase] || '')
@@ -366,17 +362,22 @@ export function startSplashGate(win = window) {
         letIn()
       } else if (!open || ++bad >= LOST_AFTER) {
         if (open) say('lost', { was: lastGood?.version || '' })
-        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j, win) }), j, !open)
+        draw(gateView(j, { env, noExt, skipped, lost: open, waited, look: lookNow(j, win) }), j)
       }
     }
-    /** All in place on the first look: show each check once, one by one, then wait for a key (or a click) before the app opens. True while it waits. */
+    /** All in place on the first look: show each check once, one at a time, then wait for a key (or a click) before the app opens. True while it waits. */
     function holdFirst(v, j) {
       if (open) return false
-      if (!showed && v.steps.length) draw(v, j, true)
-      else if (showed) draw(v, j)
-      if (Date.now() < holdUntil) {
+      draw(v, j)
+      const playing = mounter.ui?.playing()
+      if (playing) {
         clearTimeout(timer)
-        timer = Number(setTimeout(look, holdUntil - Date.now() + 20))
+        if (!holding)
+          void playing.then(() => {
+            holding = false
+            void look()
+          })
+        holding = true
         return true
       }
       if (go) return false

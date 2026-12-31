@@ -3,6 +3,13 @@ import { G } from './shared.js'
 /* ---------- full-page places: header, place switcher, intro splash ---------- */
 export const PLACES = [
   [
+    'Relays',
+    'relay',
+    'What Zod does on its own',
+    'Work Zod repeats for you with your connected apps.',
+    ['Zod makes a relay from one sentence.', 'See every run, and turn any relay off.', 'Chats can use your apps too.'],
+  ],
+  [
     'Connectors',
     'plug',
     'Connect apps and tools',

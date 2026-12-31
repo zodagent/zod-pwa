@@ -2,10 +2,12 @@ import { dirty, H_, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
 import { LIVE, setTab, startChat, toast } from './chatActions.js'
 import { codeLine } from './composerAndMarkdown.js'
+import { relaysOn } from './daemonNeeded.js'
 import { ZD } from './demoData.js'
 import { disc, mw, rect, slidePill, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { logoOf } from './logos.js'
+import { relayTab } from './relayWords.js'
 import { anim, DS, glowRing, MONO, mixHex } from './renderCore.js'
 import { send } from './sendAndReply.js'
 import { G, V } from './shared.js'
@@ -176,7 +178,7 @@ export function inputBox(x, y, w, obj, key, ph, secret, id, err) {
   return 46
 }
 
-export function goPage(v) {
+export function goPage(v, tab) {
   if (v === 'Notifications') {
     st.menu = null
     st.modal = null
@@ -192,8 +194,8 @@ export function goPage(v) {
     G.openSearch()
     return
   }
-  if (v === 'Connectors' || v === 'Routines') {
-    G.chatPanel(v.toLowerCase())
+  if (relayTab(v)) {
+    G.chatPanel(v.toLowerCase(), tab)
     return
   }
   st.pageSc = 0
@@ -204,6 +206,9 @@ export function goPage(v) {
   dirty()
 }
 
+/** The pages of the menus: one Relays entry when the daemon has relays, else Routines and Connectors. */
+export const pageList = () => (relaysOn() ? RELAY_PAGE : PAGE_LIST)
+const RELAY_PAGE = [['Relays', 'relay', 'What Zod does on its own, and the apps it can use']]
 const PAGE_LIST = [
   ['Connectors', 'plug', 'MCP servers and the tools the agent can use'],
   ['Routines', 'clock', 'What Zod does on its own, on a timetable'],
@@ -274,4 +279,4 @@ export function ghHeader(x, w, y, title, sub, _right) {
   return y + 24
 }
 
-Object.assign(G, { PAGE_LIST, goPage, tile })
+Object.assign(G, { pageList, goPage, tile })

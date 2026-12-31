@@ -1,5 +1,6 @@
 import { dirty, st } from './appState.js'
 import { LIVE, liveHydrate, toast } from './chatActions.js'
+import { relayWord } from './daemonNeeded.js'
 import { V } from './shared.js'
 
 /** Clear every chat (Settings > Danger): the server's files go, then the window is emptied. */
@@ -34,7 +35,7 @@ export function liveSetSecs(secs) {
             r.l === 'Clear all messages'
               ? {
                   ...r,
-                  d: 'Removes every chat from Zod. Routines and settings stay.',
+                  d: `Removes every chat from Zod. ${relayWord('Relays', 'Routines')} and settings stay.`,
                   label: 'Clear chats',
                   fn: clearChatsLive,
                 }

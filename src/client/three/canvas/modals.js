@@ -7,9 +7,10 @@ import { caretSlot, editText, shapeshifter } from './caret.js'
 import { copyText, LIVE, NATIVE, toast } from './chatActions.js'
 import { drawViewer } from './chatImages.js'
 import { justCopied } from './copyFeedback.js'
+import { relaysOn, relayWord } from './daemonNeeded.js'
 import { blob, markRect, mw, plane, rect, sbar, text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
-import { goPage, pTabs } from './pageWidgets.js'
+import { goPage, pageList, pTabs } from './pageWidgets.js'
 import { AN, easeBack, MONO, setClip, T } from './renderCore.js'
 import { paletteItems } from './sendAndReply.js'
 import { reduced } from './settingsNetwork.js'
@@ -26,6 +27,8 @@ const GROUP = {
   Run: 'Routine runs',
   Notification: 'Notifications',
   Connector: 'Connectors',
+  Relay: 'Relays',
+  App: 'Connected apps',
   Setting: 'Settings',
   Action: 'Actions',
   Message: 'Inside chats',
@@ -44,16 +47,16 @@ export function drawSearchPage() {
   const TABS = [
     ['All', null],
     ['Chats', 'chats'],
-    ['Routines', 'routines'],
+    relaysOn() ? ['Relays', 'relays'] : ['Routines', 'routines'],
     ['Pages', 'pages'],
     ['Settings', 'settings'],
-    ['Connectors', 'connectors'],
+    ...(relaysOn() ? [] : [['Connectors', 'connectors']]),
   ]
   const setTab = (t) => {
     st.qTab = t
     const key = (TABS.find((z) => z[0] === t) || [])[1]
     Object.keys(st.qscope).forEach((k) => {
-      st.qscope[k] = !key || k === key
+      st.qscope[k] = !key || k === key || (key === 'relays' && (k === 'routines' || k === 'connectors'))
     })
     st.qSel = 0
     st.fpSc = 0
@@ -77,10 +80,15 @@ export function drawSearchPage() {
         dirty()
       })
     } else {
-      text(narrow ? 'Search Zod' : 'Search chats, routines, pages and settings', x + 44 + caretSlot(foc), y + FH / 2, {
-        size: 14,
-        color: '#6f6d68',
-      })
+      text(
+        narrow ? 'Search Zod' : `Search chats, ${relayWord('relays', 'routines')}, pages and settings`,
+        x + 44 + caretSlot(foc),
+        y + FH / 2,
+        {
+          size: 14,
+          color: '#6f6d68',
+        },
+      )
       if (foc) shapeshifter(x + 43, y + FH / 2, 20, '', 15)
     }
     hit(
@@ -215,13 +223,18 @@ export function drawSearchPage() {
     y += 20
     if (pan) {
       // the search panel does one thing: search. With nothing typed it only says what can be found.
-      text('Chats, routines, pages, settings, connectors', x, y + 2, { size: 13, color: '#8c8a84' })
+      text(
+        relayWord('Chats, relays, apps, pages, settings', 'Chats, routines, pages, settings, connectors'),
+        x,
+        y + 2,
+        { size: 13, color: '#8c8a84' },
+      )
       return y + 28
     }
     head('GO TO', '')
     {
       let lx = x
-      ;['Connectors', 'Routines', 'Settings'].forEach((n) => {
+      ;[...pageList().map((p) => p[0]), 'Settings'].forEach((n) => {
         const lw = mw(n, 13.5, 500),
           id = `go${n}`
         if (lx + lw > x + w && lx > x) {

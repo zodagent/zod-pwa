@@ -198,6 +198,19 @@ export const I = {
     g.moveTo(10, 13.5)
     g.lineTo(10, 16.5)
   },
+  // Relays: a dashed route from an open point to a filled one (drawn on 64 units, set here on the icons' 20: bigger ends and fewer dashes, so it reads at 13 px)
+  relay: (g) => {
+    const way = new Path2D('M7.9 14.7c3.6-1.4 0.9-6.4 5-8.2'),
+      end = new Path2D()
+    end.arc(15.8, 4.6, 2.1, 0, 7)
+    g.setLineDash([1.6, 3.2])
+    g.stroke(way)
+    g.setLineDash([])
+    g.stroke(end)
+    g.fill(end)
+    g.moveTo(7.2, 15.2)
+    g.arc(4.4, 15.2, 2.8, 0, 7)
+  },
   branch: (g) => {
     g.moveTo(6, 4)
     g.lineTo(6, 13)

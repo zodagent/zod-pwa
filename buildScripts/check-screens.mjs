@@ -32,6 +32,8 @@ const H = 800
 const CHAT = { x: 0, y: 0, width: W, height: Math.round(H * 0.55), scale: 0.5 } // the chat area, above the message box (its caret blinks)
 
 /** What is typed, and the hub routes that screen reads: [method, path, body]. */
+// `-- --relays`: a daemon that has relays (API level 5), where one Relays page stands for Routines and Connectors
+const RELAYS = process.argv.includes('--relays')
 const SCREENS = [
   [
     'settings',
@@ -64,6 +66,18 @@ const SCREENS = [
   ['daemon', [['GET', '/api/daemon']]],
   ['search', [['GET', '/flow/zod/chats']]],
   ['home', []],
+  ...(RELAYS
+    ? [
+        [
+          'relays',
+          [
+            ['GET', '/api/relays'],
+            ['GET', '/api/relays/issues-mail'],
+          ],
+        ],
+        ['connected apps', [['GET', '/api/relays']]],
+      ]
+    : []),
 ]
 
 if (!existsSync(join(DIST, 'index.html'))) {
@@ -78,7 +92,7 @@ if (!chrome) {
 
 const shots = mkdtempSync(join(tmpdir(), 'zod-screens-'))
 const server = serveDir(DIST)
-const daemon = startFakeDaemon() // the page's hub is the daemon's: the real hub behind a stand-in daemon
+const daemon = startFakeDaemon({ apiLevel: RELAYS ? 5 : 4 }) // the page's hub is the daemon's: the real hub behind a stand-in daemon
 const launched = await launchChrome(chrome, 'zod-screens-profile-')
 const done = (code, msg) => {
   console[code ? 'error' : 'log'](msg)

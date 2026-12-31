@@ -280,6 +280,11 @@ export function createLive({
     catalog: async () => (await json('/api/connectors/catalog')).mcp || [],
     /** connect | disconnect, on one connector by id */
     connectorOp: (id, act) => json(`/api/connectors/${encodeURIComponent(id)}/${act}`, {}),
+    /** Relays (a daemon of API level 5 or later): the list with its apps, one with its script and runs, run | set | remove on one, and connect | disconnect | remove on an app. */
+    relays: () => json('/api/relays'),
+    relay: (id) => json(`/api/relays/${encodeURIComponent(id)}`),
+    relayOp: (body) => json('/api/relays/op', body),
+    relayAppOp: (id, act) => json(`/api/relays/apps/${encodeURIComponent(id)}/${act}`, {}),
     contextWindow: async () => (await json('/flow/llm/window')).window || 128000,
     compact: (runId) => json('/api/compact', { runId }),
     schedules: () => readRoutines(files),

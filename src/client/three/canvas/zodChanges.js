@@ -94,6 +94,12 @@ const HANDLERS = {
   ],
   routine_remove: (a) => [`routine ${a.id || ''}`.trim(), one('-', a.id)],
   routine_toggle: (a) => [`routine ${a.id || ''}`.trim(), one('+', 'switched on or off')],
+  relay_save: (a) => [
+    `relay ${a.id || ''}`.trim(),
+    [...(a.when ? one('+', `when: ${a.when}`) : []), ...(a.what ? one('+', a.what) : [])],
+  ],
+  relay_remove: (a) => [`relay ${a.id || ''}`.trim(), one('-', a.id)],
+  relay_toggle: (a) => [`relay ${a.id || ''}`.trim(), one('+', 'switched on or off')],
 }
 
 /**
