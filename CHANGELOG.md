@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.3] — 2026-12-31
+
+- Attachments are paths: a + menu for files, folders, skills
+
 ## [4.3.2] — 2026-12-31
 
 - Composer toggles: flatter and quieter
