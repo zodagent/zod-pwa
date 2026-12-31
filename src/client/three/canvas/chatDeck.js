@@ -156,8 +156,7 @@ MODALS.deck = () => {
   deck.ids = list.map((c) => c.id)
   deck.to = clamp(deck.to, 0, Math.max(0, list.length - 1))
   deck.pos = anim('deckpos', deck.to, 9)
-  G.scrim(G.closeModal, 0)
-  rect(0, 0, V.W, V.H, '#1d1c1b') // the page's own colour, so nothing shows through between the cards
+  G.scrim(G.closeModal, 0.6) // a soft dim over the wallpaper: the deck floats on the page's picture, not a flat colour
   const w = cardW(),
     cx = V.W / 2,
     cy = V.H / 2 - 24,
