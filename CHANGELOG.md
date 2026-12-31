@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.2.4] — 2026-12-31
+
+- A reply that ran no tool says "Decided how to answer" (or "Wrote the reply") once: its card, which opens to the decisions. The folded heading that repeated it above the card is gone.
+- Hub files touched: none.
+
 ## [4.2.3] — 2026-12-31
 
 - A reply's step list is quiet again: a row's model and time show on the pointer or when the row is open, so the same model name is no longer printed down every line. The picture a tool returned keeps its own room at the row's end, so the preview no longer covers the row's words or its tag.
