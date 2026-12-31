@@ -8,7 +8,7 @@ import {
   runsFromHistory,
   serverSettings,
 } from '../zodLive.js'
-import { conv, dirty, folderNow, folderProject, msgsOf, projOfConv, select, st } from './appState.js'
+import { conv, dirty, folderNow, folderProject, msgsOf, NO_FOLDER, projOfConv, select, st } from './appState.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { relaysOn } from './daemonNeeded.js'
@@ -207,7 +207,7 @@ if (LIVE) {
         void G.refreshChats?.() // a chat was made, compacted or changed by the agent
       else if (e.action === 'move_chat' && e.params?.id) {
         if (e.params.folder) st.projOf[e.params.id] = folderProject(e.params.folder)
-        else delete st.projOf[e.params.id]
+        else st.projOf[e.params.id] = NO_FOLDER
         V.persist()
         dirty()
       }
@@ -482,7 +482,11 @@ export async function liveSend(id, text, replaceMsg) {
   try {
     const fl = V.LIVE_FILES
     V.LIVE_FILES = []
-    if (!st.projOf[id] && projOfConv(conv(id))) st.projOf[id] = projOfConv(conv(id)) // a chat sent from keeps its folder for good
+    // a chat sent from keeps its folder for good, and so does one sent from with no folder
+    if (!st.projOf[id]) {
+      const at = projOfConv(conv(id)) || (folderNow(id) ? '' : NO_FOLDER)
+      if (at) st.projOf[id] = at
+    }
     res = await LIVE.send(id, text, { ...(fl.length ? { files: fl } : {}), folder: folderNow(id), ...G.panelExtra?.() })
   } catch (_e) {
     res = { ok: false, error: 'Zod could not reach its server.' }

@@ -228,8 +228,13 @@ export const projectsAll = () => {
 
 export const projById = (id) => projectsAll().find((x) => x.id === id)
 
+/** What st.projOf holds for a chat that was told to work in no folder (nothing there means it was never said). */
+export const NO_FOLDER = '-'
+const saidNoFolder = (c) => !!c && (st.projOf[c.id] || (c.parent && st.projOf[c.parent])) === NO_FOLDER
+
 export const projOfConv = (c) =>
   (c &&
+    !saidNoFolder(c) &&
     (st.projOf[c.id] ||
       (c.fresh && (st.proj || folderProjectId())) || // a new chat nothing was sent to yet sits in the folder that is chosen
       (c.parent && st.projOf[c.parent]) ||
@@ -261,9 +266,9 @@ export function folderProject(folder) {
   return p.id
 }
 
-/** The folder a chat works in: its project's folder, else the one chosen in Settings. */
+/** The folder a chat works in: none when it was told so, else its project's folder, else the one chosen in Settings. */
 export const folderNow = (id = st.sel) =>
-  projById(projOfConv(conv(id)) || st.proj)?.folder || st.settings.workFolder || ''
+  saidNoFolder(conv(id)) ? '' : projById(projOfConv(conv(id)) || st.proj)?.folder || st.settings.workFolder || ''
 
 export function projUse(p) {
   st.proj = p ? p.id : ''
@@ -273,7 +278,17 @@ export function projUse(p) {
   }
 }
 
-export function projAdd(folder) {
+/** Work in this folder (null: in none), from here on: the open chat moves with it, and new chats start there. */
+export function projHere(p) {
+  projUse(p)
+  if (!p) st.settings.workFolder = ''
+  const c = conv(st.sel)
+  if (c) projMove(c, p)
+  else V.persist()
+  dirty()
+}
+
+export function projAdd(folder, quiet) {
   folder = String(folder || '')
     .trim()
     .replace(/[\\/]+$/, '')
@@ -286,10 +301,8 @@ export function projAdd(folder) {
     p = { id: `p${Date.now().toString(36)}`, name: projBase(folder), folder }
     st.projects.push(p)
   }
-  projUse(p)
-  V.persist()
-  G.toast(`Folder: ${p.name}`)
-  dirty()
+  projHere(p)
+  if (!quiet) G.toast(`Folder: ${p.name}`)
   return p
 }
 
@@ -306,7 +319,7 @@ export function projRemove(p) {
 
 export function projMove(c, p) {
   if (p) st.projOf[c.id] = p.id
-  else delete st.projOf[c.id]
+  else st.projOf[c.id] = NO_FOLDER
   V.persist()
   dirty()
 }

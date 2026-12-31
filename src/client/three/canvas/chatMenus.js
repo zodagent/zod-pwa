@@ -1,5 +1,17 @@
 // The menus of a chat and of a folder (right-click, the ... button): shown as an answer in the chat, each choice a row to press. Each says which chat and which folder it is for.
-import { conv, dirty, folderNow, projById, projMove, projOfConv, projRemove, projUse, select, st } from './appState.js'
+import {
+  conv,
+  dirty,
+  folderNow,
+  projById,
+  projHere,
+  projMove,
+  projOfConv,
+  projRemove,
+  projUse,
+  select,
+  st,
+} from './appState.js'
 import { LIVE, openMenu, serverChatIds, startChat, toast } from './chatActions.js'
 import { useNoFolder } from './folderInline.js'
 import { aboutChat, aboutFolder } from './menuAbout.js'
@@ -21,8 +33,7 @@ export function projMenu(pj, x, y) {
           label: 'Work in this folder',
           ic: 'folder',
           fn: () => {
-            projUse(pj)
-            V.persist()
+            projHere(pj)
             toast(`Working in ${pj.folder}`)
           },
         },
