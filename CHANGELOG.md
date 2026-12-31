@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.2.1] — 2026-12-31
+
+- Settings shows the keys and tokens it holds: the model Key and Decision key, this browser's Access token, and a Daemon password you can set, each as dots with an eye to show or hide it. The full Settings page's key rows have the eye too.
+- Hub files touched: none.
+
 ## [4.2.0] — 2026-12-31
 
 - The backup is full: every file the daemon keeps (chats, notes, routines, settings, your own pictures), the model keys and tokens, and this app's look settings, in one file. Restore puts all of it back, keys included. The file holds secrets: keep it private.

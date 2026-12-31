@@ -27,7 +27,7 @@ function draft(r, take) {
     Object.defineProperty(d, 'onEnter', {
       value() {
         const t = String(d.v).trim()
-        d.v = ''
+        if (!d.keep) d.v = '' // (a row that shows what it holds keeps it on its line)
         st.kb = null
         if (t) d.take(t)
         dirty()
@@ -97,13 +97,27 @@ function toItem(r, key, idx) {
           V.persist()
           confirm(r, secret ? 'saved' : t)
         }
+    const d = draft(r, apply)
+    d.keep = !!r.prefill
+    // a row that can show what it holds (a key, a token): the stored text is put on its line once, as dots, and the eye shows it (`prefill` returns it, or a promise of it)
+    if (r.prefill && !d.loaded) {
+      d.loaded = true
+      void Promise.resolve(r.prefill())
+        .then((t) => {
+          if (t && !d.v) {
+            d.v = t
+            dirty()
+          }
+        })
+        .catch(() => {})
+    }
     return {
       ...base,
-      value: r.apply ? '' : secret ? (v || st.keySaved ? 'Saved' : 'Not set') : v || 'Not set',
+      value: r.apply && !r.prefill ? '' : secret ? (v || st.keySaved || d.v ? 'Saved' : 'Not set') : v || 'Not set',
       valueColor: v || (secret && st.keySaved) ? '#4ec27a' : '#d99a1f',
       // typed on the row itself (a key as dots); Enter saves it
       field: {
-        obj: draft(r, apply),
+        obj: d,
         key: 'v',
         secret,
         placeholder: r.ph || (secret ? 'Paste the new key, then Enter' : `New ${r.l.toLowerCase()}, then Enter`),

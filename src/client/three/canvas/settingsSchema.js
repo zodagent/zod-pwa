@@ -2,7 +2,7 @@ import { st } from './appState.js'
 import { LIVE, toggleTheme } from './chatActions.js'
 import { ZD } from './demoData.js'
 import { modelChoices } from './modelList.js'
-import { downloadBackup, restoreBackup } from './settingsBackup.js'
+import { accessToken, downloadBackup, restoreBackup, secretText, setDaemonPassword } from './settingsBackup.js'
 import { liveSetSecs } from './settingsSections.js'
 import { V } from './shared.js'
 import { cap } from './sidebar.js'
@@ -125,10 +125,20 @@ export function setSchema() {
         {
           t: 'input',
           l: 'Key',
-          d: 'Saved on this computer only.',
+          d: 'Your provider key, kept by the daemon. It shows as dots; the eye shows it.',
           key: 'llmApiKey',
           ph: 'Paste your key',
           secret: true,
+          prefill: () => secretText('llmApiKey'),
+        },
+        {
+          t: 'input',
+          l: 'Decision key',
+          d: 'Only if the decision model uses another key than the one above.',
+          key: 'decisionApiKey',
+          ph: 'Same as the key above',
+          secret: true,
+          prefill: () => secretText('decisionApiKey'),
         },
         {
           t: 'input',
@@ -181,6 +191,31 @@ export function setSchema() {
             V.persist()
           },
           show: () => modelChoices('decision').length > 0,
+        },
+      ],
+    },
+    {
+      id: 'access',
+      cat: 'DATA',
+      title: 'Access',
+      tag: 'password token access daemon',
+      rows: [
+        {
+          t: 'input',
+          l: 'Access token',
+          d: 'This browser’s key to the daemon. Anyone with it can use your daemon: do not share it.',
+          secret: true,
+          ph: 'Not paired',
+          prefill: () => accessToken(),
+          apply: () => {},
+        },
+        {
+          t: 'input',
+          l: 'Daemon password',
+          d: 'Type a new one (12 characters or more) and press Enter. The daemon keeps only a scrambled copy, so the current one cannot be shown.',
+          secret: true,
+          ph: 'New password, then Enter',
+          apply: (t) => setDaemonPassword(t),
         },
       ],
     },

@@ -255,7 +255,25 @@ function setRow(r, x, y, w, id) {
       iw = Math.min(w, 460),
       iy = y + hb - 34
     rect(x, iy + 13, iw, foc ? 2 : 1, foc ? '#e8b84a' : '#3a3a38') // a line to type on, not a box (the way the app's own questions take an answer)
-    if (v) editText(v, x + 2, iy, { size: 13, color: '#efede7', active: foc, maxW: iw - 8, secret: !!r.secret })
+    st.reveal ||= {}
+    const eyeId = `sp${r.key}e`,
+      shown = !!st.reveal[eyeId]
+    if (r.secret) {
+      // the eye at the right end of a key or password line shows its characters or hides them again
+      icon(shown ? 'eyeOff' : 'eye', x + iw - 12, iy, 15, H_(eyeId) ? '#f1efe9' : '#8c8a84', 1.5)
+      hit(x + iw - 24, iy - 14, 24, 28, eyeId, () => {
+        st.reveal[eyeId] = !shown
+        dirty()
+      })
+    }
+    if (v)
+      editText(v, x + 2, iy, {
+        size: 13,
+        color: '#efede7',
+        active: foc,
+        maxW: iw - 8 - (r.secret ? 26 : 0),
+        secret: !!r.secret && !shown,
+      })
     else if (r.secret && st.keySaved) {
       // the key is kept on this computer, not in this window: say so instead of showing an empty box
       const dots = '••••••••••••••••'

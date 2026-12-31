@@ -24,6 +24,39 @@ async function allFiles(dir = '') {
   return out
 }
 
+/** What the daemon holds under a model key's name ('' when nothing). */
+export const secretText = (name) => secretOf(name)
+
+/** This browser's access token for the daemon ('' when it is not paired). */
+export function accessToken() {
+  try {
+    const d = JSON.parse(localStorage.getItem('zod-browser:secrets') || '{}')?.daemon
+    return String((typeof d === 'string' ? JSON.parse(d) : d)?.token || '')
+  } catch {
+    return ''
+  }
+}
+
+/** Set a new daemon password (12 characters or more); the daemon says if it is not good. */
+export async function setDaemonPassword(password) {
+  try {
+    const r = await (
+      await fetch('/api/daemon/password', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+    ).json()
+    toast(
+      r.ok === false ? r.error || 'The password was not changed.' : 'The daemon password is saved.',
+      null,
+      r.ok === false ? 'warning' : undefined,
+    )
+  } catch {
+    toast('The password could not be saved. Is the daemon running?', null, 'danger')
+  }
+}
+
 const secretOf = async (name) => {
   try {
     return String((await (await fetch(`/api/daemon/hub/secret?name=${name}`)).json()).v || '')
