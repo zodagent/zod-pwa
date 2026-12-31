@@ -1,19 +1,21 @@
 // ── The chat deck: your chats as a stack of cards in depth ────────────────────────────────────────────────────────────────────────────────
-// Ctrl Shift H (or "Flip through chats" in the search box): the chat you are in comes to the front and the older ones sit behind it, turned and
-// receding, like a rack of cards. Arrow keys, the wheel or a click flip through them; Enter (or a click on the front card) opens one.
+// Ctrl Shift H (or "Flip through chats" in the search box): the chat you are in comes to the front and the older ones stand beside it, turned and
+// receding. Arrow keys, the wheel or a click flip through them; Enter (or a click on the front card) opens one.
+// A card says what was asked last, what Zod answered, the folder, how long ago, and whether the chat works now or waits for the person.
 // Each card is drawn flat like everything else, then lifted into its own 3D group (turned about its middle and pushed back along z).
 import * as THREE from 'three'
 import { MODALS } from './appCatalog.js'
-import { dirty, H_, msgsOf, select, st } from './appState.js'
-import { rect, text } from './drawPrimitives.js'
+import { dirty, H_, msgsOf, projById, projOfConv, RUNNING, select, st } from './appState.js'
+import { chatState } from './chatDot.js'
+import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
+import { ago } from './pageWidgets.js'
 import { anim, DS, LAYERS } from './renderCore.js'
-import { sayWords } from './sayWords.js'
 import { G, V } from './shared.js'
 import { wrap } from './uiControls.js'
 
-const CW = 360, // card size
-  CH = 220
+const CH = 300 // a card's height; its width follows the window (see cardW)
+const cardW = () => Math.min(440, V.W - 48)
 
 const deck = { pos: 0, to: 0, ids: [] }
 
@@ -26,10 +28,33 @@ function chats() {
   return cur > 0 ? [all[cur], ...all.slice(0, cur), ...all.slice(cur + 1)] : all
 }
 
-const preview = (id) => {
-  const list = msgsOf(id) || [],
-    last = [...list].reverse().find((m) => sayWords(m?.t))
-  return { n: list.length, text: last ? sayWords(last.t).slice(0, 220) : 'Nothing said yet.' }
+/** What a card says in place of the time when the chat wants attention (the states of the sidebar's dot). */
+const NOW = { wait: 'Needs you', work: 'Working now', bad: 'Failed', warn: 'Look at this', done: 'New answer' }
+
+/** What was said, as plain words: no code blocks, no markdown signs. */
+const plain = (t) =>
+  String(t || '')
+    .slice(0, 6000)
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(#+|>|[-*]|\|)\s*/gm, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** What a card tells about a chat: the last thing asked, the last thing answered, how many messages, and whether it works now or waits for the person. */
+function about(c) {
+  const list = msgsOf(c.id) || [],
+    last = (r) => plain([...list].reverse().find((m) => m?.r === r && plain(m.t))?.t),
+    n = list.length,
+    state = chatState(c.id, st.notes, RUNNING),
+    folder = projById(projOfConv(c))?.name
+  return {
+    asked: last('u'),
+    said: last('a'),
+    facts: [folder || 'No folder', n === 1 ? '1 message' : `${n} messages`].join('  ·  '),
+    now: NOW[state] || '',
+  }
 }
 
 function openDeck() {
@@ -60,31 +85,68 @@ G.deckWheel = (d) => {
   dirty()
 }
 
-/** Draw one card flat at (x, y), then lift what was drawn into a group that is turned and pushed back. */
-function card(c, x, y, o, t) {
+/** `s` cut to `max` lines of width w, with "…" when there was more. */
+function lines(s, w, size, max) {
+  const all = wrap(s, w, size)
+  if (all.length <= max) return all
+  const out = all.slice(0, max)
+  let t = out[max - 1].trimEnd()
+  while (t.length > 1 && mw(`${t}…`, size) > w) t = t.slice(0, -1)
+  out[max - 1] = `${t.trimEnd()}…`
+  return out
+}
+
+/** One card, flat at (x, y): the chat's name and when, its facts, what was asked and what was answered, and at its foot what a press does. */
+function face(c, x, y, w, front) {
+  const p = about(c),
+    L = x + 24,
+    R = x + w - 24,
+    when = p.now || (c.ts ? ago(c.ts) : '')
+  rect(x, y, w, CH, front ? '#272625' : '#222120')
+  const title = lines(String(c.title || 'New chat'), R - L - mw(when, 12.5, 500) - 40, 18, 1)[0]
+  text(title, L, y + 34, { size: 18, weight: 600, color: front ? DS.accent : '#d3d1cb', raw: 1, nb: 1 })
+  text(when, R, y + 35, {
+    size: 12.5,
+    weight: 500,
+    color: p.now ? DS.accent : '#8c8a84',
+    align: 'r',
+    nb: 1,
+  })
+  text(p.facts, L, y + 60, { size: 12.5, color: '#8c8a84', nb: 1 })
+  let yy = y + 96
+  for (const [who, said, max, ink] of /** @type {[string, string, number, string][]} */ ([
+    ['You', p.asked, 2, '#a3a19b'],
+    ['Zod', p.said, p.asked ? 4 : 6, '#e3e1db'],
+  ])) {
+    if (!said) continue
+    text(who, L, yy, { size: 12.5, weight: 600, color: '#7d7b75', nb: 1 })
+    for (const l of lines(said, R - L - 42, 14, max)) {
+      text(l, L + 42, yy, { size: 14, color: ink, raw: 1, nb: 1 })
+      yy += 21
+    }
+    yy += 12
+  }
+  if (!p.asked && !p.said) text('Nothing said yet.', L, yy, { size: 14, color: '#8c8a84', nb: 1 })
+  if (front) {
+    text('Open', L, y + CH - 25, { size: 13, weight: 600, color: H_('deckfront') ? '#ffffff' : DS.accent, nb: 1 })
+    if (c.id === st.sel) text('You are here', R, y + CH - 25, { size: 12.5, color: '#7d7b75', align: 'r', nb: 1 })
+  }
+}
+
+/** Draw a card, then lift what was drawn into a group that is turned, moved to its place and pushed back. */
+function card(c, x, y, w, o, front) {
   const layer = LAYERS[1],
-    from = layer.children.length,
-    pv = preview(c.id)
-  rect(x, y, CW, CH, '#2a2a28', { r: 0 }) // flat: no border, the front one has a gold strip
-  rect(x, y, CW, 4, t === 0 ? DS.accent : '#454543')
-  let title = String(c.title || 'Chat')
-  if (title.length > 30) title = `${title.slice(0, 29)}…`
-  text(title, x + 22, y + 38, { size: 17, weight: 600, color: '#f1efe9' })
-  text(`${pv.n} message${pv.n === 1 ? '' : 's'}`, x + 22, y + 60, { size: 12.5, color: '#8c8a84' })
-  wrap(pv.text, CW - 44, 13.5)
-    .slice(0, 5)
-    .forEach((l, i) => {
-      text(l, x + 22, y + 94 + i * 22, { size: 13.5, color: '#bdbbb5' })
-    })
+    from = layer.children.length
+  face(c, x, y, w, front)
   const group = new THREE.Group(),
-    px = x + CW / 2,
+    px = x + w / 2,
     py = y + CH / 2
   for (const m of layer.children.splice(from)) {
     m.position.x -= px
     m.position.y += py
     group.add(m)
   }
-  group.position.set(px, -py, o.z)
+  group.position.set(px + o.shift, -py, o.z)
   group.rotation.y = o.rot
   layer.add(group)
 }
@@ -95,62 +157,52 @@ MODALS.deck = () => {
   deck.to = clamp(deck.to, 0, Math.max(0, list.length - 1))
   deck.pos = anim('deckpos', deck.to, 9)
   G.scrim(G.closeModal, 0)
-  rect(0, 0, V.W, V.H, '#1d1c1b', { opacity: 0.97 }) // the page's own colour: the chat behind does not show through the words
-  const cx = V.W / 2,
-    cy = V.H / 2 - 10
-  if (!list.length) {
+  rect(0, 0, V.W, V.H, '#1d1c1b') // the page's own colour, so nothing shows through between the cards
+  const w = cardW(),
+    cx = V.W / 2,
+    cy = V.H / 2 - 24,
+    foot = cy + CH / 2 + 44
+  if (!list.length)
     text('No chats yet. Start one and it will be here.', cx, cy, { size: 15, color: '#bdbbb5', align: 'c' })
-    return
-  }
   // back to front: the farthest card is drawn first
   const order = list.map((_, i) => i).sort((a, b) => Math.abs(b - deck.pos) - Math.abs(a - deck.pos))
   for (const i of order) {
     const t = i - deck.pos,
-      s = Math.sign(t),
       a = Math.abs(t),
-      shift = t * 74 + s * Math.min(a, 1) * 190,
-      o = { rot: -clamp(t * 0.62, -1.05, 1.05), z: -Math.min(a, 4) * 120 },
+      z = -Math.min(a, 4) * 120,
+      k = 1400 / (1400 - z), // how much smaller it looks that far back
+      rot = -clamp(t * 0.38, -0.6, 0.6),
+      seen = w * Math.cos(rot) * k, // its width on the screen
+      off = Math.sign(t) * (Math.min(a, 1) * (w * 0.93 + 22) + Math.max(0, a - 1) * (w * 0.88 + 24)), // beside the front card, never over it
       saved = V.GA
-    if (a > 3.6) continue
-    V.GA = saved * clamp(1.2 - a * 0.3, 0, 1)
-    card(list[i], cx - CW / 2, cy - CH / 2, o, Math.round(t))
+    if (a > 3 || Math.abs(off) - seen / 2 > V.W / 2) continue
+    V.GA = saved * clamp(1.25 - a * 0.4, 0, 1)
+    const front = Math.round(t) === 0
+    card(list[i], cx - w / 2, cy - CH / 2, w, { rot, z, shift: off / k }, front)
     V.GA = saved
-    // where the card is on the screen now (its width is foreshortened by the turn), so a click lands on it
-    const w = CW * Math.cos(o.rot) * (1400 / (1400 - o.z)),
-      h = CH * (1400 / (1400 - o.z)),
-      bx = cx + shift * (1400 / (1400 - o.z)) - w / 2
-    // the card's group sits at the middle of the screen: shift it sideways
-    LAYERS[1].children.at(-1).position.x += shift
-    hit(
-      bx,
-      cy - h / 2,
-      w,
-      h,
-      `deck${i}`,
-      () => {
-        if (Math.abs(t) < 0.5) select(list[i].id)
-        else {
-          deck.to = i
-          dirty()
-        }
-      },
-      {
-        cur: 'pointer',
-      },
-    )
+    const press = () => {
+      if (Math.abs(t) < 0.5) select(list[i].id)
+      else {
+        deck.to = i
+        dirty()
+      }
+    }
+    hit(cx + off - seen / 2, cy - (CH * k) / 2, seen, CH * k, front ? 'deckfront' : `deck${i}`, press, {
+      cur: 'pointer',
+    })
   }
-  const n = list.length,
-    at = Math.round(deck.pos) + 1
-  text(`${at} of ${n}`, cx, cy + CH / 2 + 56, { size: 13, color: '#bdbbb5', align: 'c' })
-  text('← → or scroll to flip   ↵ to open', cx, cy + CH / 2 + 80, { size: 12, color: '#8c8a84', align: 'c' })
-  // closing is a plain word here, under the cards (an x in the corner sat on the bell)
-  text('Close', cx, cy + CH / 2 + 108, { size: 12.5, weight: 600, color: H_('mx') ? '#ffffff' : DS.accent, align: 'c' })
-  hit(cx - 34, cy + CH / 2 + 95, 68, 26, 'mx', G.closeModal)
-  for (const [d, ic, bx] of /** @type {[number, string, number][]} */ ([
-    [-1, 'chevL', cx - 64],
-    [1, 'chevR', cx + 64],
-  ])) {
-    icon(ic, bx, cy + CH / 2 + 56, 16, H_(`deckf${d}`) ? '#ffffff' : '#a3a19b', 1.8)
-    hit(bx - 18, cy + CH / 2 + 42, 36, 28, `deckf${d}`, () => flip(d))
+  if (list.length) {
+    text(`${Math.round(deck.pos) + 1} of ${list.length}`, cx, foot, { size: 13, color: '#bdbbb5', align: 'c', nb: 1 })
+    for (const [d, ic] of /** @type {[number, string][]} */ ([
+      [-1, 'chevL'],
+      [1, 'chevR'],
+    ])) {
+      icon(ic, cx + d * 60, foot, 16, H_(`deckf${d}`) ? '#ffffff' : '#a3a19b', 1.6)
+      hit(cx + d * 60 - 20, foot - 18, 40, 36, `deckf${d}`, () => flip(d))
+    }
   }
+  // closing is a plain word under the cards, not a cross on top of the bell
+  const cw = mw('Go back', 13, 600)
+  text('Go back', cx, foot + 34, { size: 13, weight: 600, color: H_('mx') ? '#ffffff' : '#8c8a84', align: 'c', nb: 1 })
+  hit(cx - cw / 2 - 10, foot + 18, cw + 20, 32, 'mx', G.closeModal)
 }
