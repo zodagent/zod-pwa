@@ -3,6 +3,7 @@ import {
   byPath,
   filesOutcome,
   pathsIn,
+  replyTo,
   splitAttached,
   userParts,
   withAttached,
@@ -36,4 +37,18 @@ test('the file window: chosen, closed, and why it could not open', () => {
   const old = "this route is not in the daemon's hub yet: /api/workspace/pick-files"
   expect(filesOutcome(here, { ok: false, error: old }).error).toContain('Update your Zod daemon')
   expect(filesOutcome({ paired: false }, null).error).toContain('needs the Zod daemon')
+})
+
+test('a reply quotes the message it is to, and comes back the same', () => {
+  const re = replyTo('## Done\n\nAll **3** tests pass.\n')
+  expect(re.name).toBe('Done All 3 tests pass.')
+  const sent = withAttached('why three?', [re, ...list.slice(0, 1)])
+  expect(sent).toBe(
+    'why three?\n\nIn reply to your message:\n> ## Done\n> \n> All **3** tests pass.\n\nAttached (by path, read when needed):\n- file: /home/me/my news.md',
+  )
+  expect(splitAttached(sent)).toEqual({ text: 'why three?', list: [re, list[0]] })
+  const long = replyTo(`start ${'x '.repeat(3000)}end`)
+  expect(long.text.length).toBeLessThan(1600)
+  expect(long.text).toMatch(/^start [\s\S]*\[…\][\s\S]*end$/)
+  expect(splitAttached(withAttached('and?', [long]))).toEqual({ text: 'and?', list: [long] })
 })

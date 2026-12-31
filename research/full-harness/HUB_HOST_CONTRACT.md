@@ -89,6 +89,8 @@ The owner's direction is that the PWA stores nothing and the daemon is the sourc
 
 **Attachments** (daemon hub, Go only): nothing is uploaded, there is no `/api/attachments`. A message that has something attached ends with a list, which is part of its text (so it is in the chat file and any client can write it): a blank line, `Attached (by path, read when needed):`, then one line each, `- file: <absolute path>`, `- folder: <absolute path>`, `- skill: @[name]`, `- agent: @[name]`. The page shows the list as chips and pictures, not as words. `fs_read`, `fs_list` and `fs_stat` may look at an attached path, or inside an attached folder, in every mode and also outside the chat's folder; writing may not. `POST /api/workspace/pick-files` `{ title?, start? }` opens the computer's own file window: `{ ok: true, paths }`, else as `pick`. `GET /api/workspace/picture?path=` is a picture file (png, jpg, gif, webp, bmp, avif, up to 12 MB) for its preview, 404 for anything else.
 
+**Replying to a message** (part of the text, like attachments; no route and nothing to implement): after the person's words and before the attached list, a blank line, `In reply to your message:`, then the quoted message with `> ` before each line (over 1,600 characters: its first 1,000, `[…]`, its last 500). The page shows it as a quote, not as words.
+
 ## 9. What the hub host implements now (30 Dec 2026, second pass)
 
 The loop now runs in the daemon (items 1 to 4 of section 5; 5 is not done). See `DELEGATION_MEASURED.md` for what that saves an MCP client (little, with stand-ins).

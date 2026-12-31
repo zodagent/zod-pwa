@@ -1,4 +1,5 @@
 import { serverSettings } from '../zodLive.js'
+import { notReply } from './attached.js'
 import { DATA } from './hitRegions.js'
 import { store } from './renderCore.js'
 import { G, V } from './shared.js'
@@ -399,6 +400,7 @@ export function msgsOf(id) {
 
 /* ---------- actions ---------- */
 export function select(id) {
+  if (id !== st.sel) st.att = notReply(st.att) // a reply is to a message of the chat it was started in
   st.sel = id
   st.busy = RUNNING.has(id) // the meter is the server's word for this chat, not what the last one was doing
   st.view = 'chat'

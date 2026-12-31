@@ -428,19 +428,14 @@ if (LIVE)
   )
 }
 
-export async function liveSend(id, text, replaceMsg) {
-  if (replaceMsg) {
-    const L = msgsOf(id),
-      i = L.indexOf(replaceMsg)
-    if (i >= 0) L.splice(i, 1)
-  }
+export async function liveSend(id, text) {
   st.busy = true
   st.stick = true
   st.chatSc = Infinity
   dirty()
   let res
   try {
-    const said = msgsOf(id).findLast((m) => m.r === 'u' && m.t === text) // what was attached goes again on a retry
+    const said = msgsOf(id).findLast((m) => m.r === 'u' && m.t === text) // what was attached goes again when it is run again
     // a chat sent from keeps its folder for good, and so does one sent from with no folder
     if (!st.projOf[id]) {
       const at = projOfConv(conv(id)) || (folderNow(id) ? '' : NO_FOLDER)

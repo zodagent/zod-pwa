@@ -1,4 +1,5 @@
 import { conv, dirty, H_, msgsOf, st } from './appState.js'
+import { notReply } from './attached.js'
 import { attachMenu } from './attachMenu.js'
 import { flip, runsRtl } from './bidi.js'
 import { caretSlot, drawInputLines, shapeshifter } from './caret.js'
@@ -348,7 +349,7 @@ export function drawComposer() {
       ay -= 34
     }
   }
-  if (st.att.length) ay -= drawAttRow(cl, ay)
+  if (st.att.length) ay -= drawAttRow(cl, ay, cw2)
   rect(bx, by0, bw, bh, POCKET, { r: Math.min(bh / 2, n > 1 || extra ? 20 : 24) })
   {
     // the chat's memory, as a thin line under the box: it shows only once the memory is filling (amber from 70%, red from 90%); a press opens the context
@@ -402,7 +403,7 @@ export function drawComposer() {
     if (foc && !status) shapeshifter(cl + 51, top + 24, 20, '', 15)
   }
   const by = bottom - 24,
-    ok = st.input.trim() || st.att.length
+    ok = st.input.trim() || notReply(st.att).length
   if (st.busy) {
     icon('stop', R - 26, by, 18, H_('stop') ? '#ffffff' : '#e8b84a', 1.5, true)
     hit(R - 42, by - 16, 32, 32, 'stop', stopStream)

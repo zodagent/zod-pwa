@@ -1,6 +1,7 @@
 import { yesNo } from '../../../shared/yes-no.js'
 import { answerApproval } from './approvalCard.js'
 import { conv, dirty, msgsOf, select, st } from './appState.js'
+import { notReply, replyOf } from './attached.js'
 import {
   LIVE,
   liveMode,
@@ -18,16 +19,15 @@ import { newChat } from './newChat.js'
 import { queueDrop, queueOf, queuePush, queueShift } from './queue.js'
 import { G, V } from './shared.js'
 
-export function reply(id, userText, replaceMsg) {
+export function reply(id, userText) {
   stopStream()
   if (LIVE) {
-    liveSend(id, userText, replaceMsg)
+    liveSend(id, userText)
     return
   }
   const _cm = conv(id),
     pr = pickReply(userText),
-    m = replaceMsg || { r: 'a', t: '', shown: 0 }
-  const prev = replaceMsg ? replaceMsg.t : null
+    m = { r: 'a', t: '', shown: 0 }
   m.t = pr.text
   m.follow = pr.follow
   m.shown = 0
@@ -37,11 +37,7 @@ export function reply(id, userText, replaceMsg) {
   m.ts = Date.now()
   m.model = st.model
   m.steps = ['Read the request', 'Checked the chat and the app state', 'Wrote the answer']
-  if (replaceMsg) {
-    m.versions = (m.versions?.length ? m.versions : [prev]).concat([m.t])
-    m.vi = m.versions.length - 1
-  }
-  if (!replaceMsg) msgsOf(id).push(m)
+  msgsOf(id).push(m)
   st.busy = true
   st.stick = true
   st.chatSc = Infinity
@@ -86,8 +82,8 @@ export function send(t, attOverride) {
   if (msg.att?.length && !attOverride) attOverride = msg.att
   t = String(msg.t || '').trim()
   const att = wantAtt(attOverride)
-  if (!t && !att.length) return
-  if (G.route?.(t)) return // a short "settings" or "routines" takes you there, in the chat
+  if (!t && !notReply(att).length) return // a quote alone says nothing
+  if (!replyOf(att) && G.route?.(t)) return // a short "settings" or "routines" takes you there, in the chat
   const id = st.sel,
     c = conv(id)
   if (t[0] === '/') {
@@ -160,7 +156,7 @@ export function send(t, attOverride) {
     st.att = []
     V.persist()
     st.input = ''
-    toast(att.length ? 'Queued with its files: Zod answers it next' : 'Queued: Zod answers it next')
+    toast(notReply(att).length ? 'Queued with its files: Zod answers it next' : 'Queued: Zod answers it next')
     dirty()
     return
   }

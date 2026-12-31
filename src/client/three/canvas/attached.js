@@ -2,10 +2,14 @@
 // ends with a short list, and the model reads what it needs from there. Pure (no drawing, no network), so it can be tested.
 // The daemon reads the same list (zod-daemon hub/attached.go): change both together.
 
-/** @typedef {{ name: string, kind: string, path?: string }} Attached  kind: file | folder | skill | agent */
+// A reply to one message of Zod travels the same way: the words, then that message quoted, then the list.
+
+/** @typedef {{ name: string, kind: string, path?: string, text?: string }} Attached  kind: file | folder | skill | agent | reply (text: what is quoted) */
 
 const HEAD = 'Attached (by path, read when needed):'
 const LIST = /(?:^|\n\n)Attached \(by path, read when needed\):((?:\n- (?:file|folder|skill|agent): [^\n]+)+)\s*$/
+const REPLY_HEAD = 'In reply to your message:'
+const REPLY = /(?:^|\n\n)In reply to your message:((?:\n>[^\n]*)+)\s*$/
 const ICONS = { file: 'file', folder: 'folder', skill: 'zap', agent: 'bot' }
 
 export const attIcon = (a) => ICONS[a?.kind] || 'file'
@@ -13,27 +17,52 @@ export const baseName = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() ||
 /** @returns {Attached} */
 export const byPath = (path, kind = 'file') => ({ name: baseName(path), kind, path })
 
+/** The one message being replied to, among what goes with a message. */
+export const replyOf = (list) => (list || []).find((a) => a?.kind === 'reply') || null
+/** Everything else that goes with it. */
+export const notReply = (list) => (list || []).filter((a) => a?.kind !== 'reply')
+
+/** What is quoted of a message: all of it, or the start and the end of a long one (the model has the whole in the chat, this says which one is meant). */
+export function quoteOf(text) {
+  const t = String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+  return t.length > 1600 ? `${t.slice(0, 1000).trimEnd()}\n[…]\n${t.slice(-500).trimStart()}` : t
+}
+
+/** A reply to a message, to go with the next one. Its name is the message on one line, without the markdown marks. @returns {Attached} */
+export function replyTo(text) {
+  const q = quoteOf(text),
+    name = q
+      .replace(/[#*`>|]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  return { kind: 'reply', name: name.slice(0, 200) || 'Message', text: q }
+}
+
 /** The words with the list of what is attached under them, as the model gets them. */
 export function withAttached(text, list) {
   const rows = (list || [])
     .filter((a) => a.path || a.kind === 'skill' || a.kind === 'agent')
     .map((a) => `- ${a.kind}: ${a.path || `@[${a.name}]`}`)
-  return rows.length ? [text, `${HEAD}\n${rows.join('\n')}`].filter(Boolean).join('\n\n') : text
+  const re = replyOf(list),
+    quote = re?.text ? `${REPLY_HEAD}\n${re.text.replace(/^/gm, '> ')}` : ''
+  if (!rows.length && !quote) return text
+  return [text, quote, rows.length ? `${HEAD}\n${rows.join('\n')}` : ''].filter(Boolean).join('\n\n')
 }
 
 /** The other way round: a saved message as its words and what was attached. */
 export function splitAttached(full) {
   const s = String(full || ''),
-    m = LIST.exec(s)
-  if (!m) return { text: s, list: [] }
-  const list = m[1]
-    .trim()
-    .split('\n')
-    .map((l) => {
-      const [, kind, what] = /^- (\w+): (.+)$/.exec(l) || []
-      return kind === 'skill' || kind === 'agent' ? { name: what.replace(/^@\[|\]$/g, ''), kind } : byPath(what, kind)
-    })
-  return { text: s.slice(0, m.index), list }
+    m = LIST.exec(s),
+    said = m ? s.slice(0, m.index) : s,
+    q = REPLY.exec(said),
+    list = q ? [replyTo(q[1].slice(1).replace(/^> ?/gm, ''))] : []
+  for (const l of m ? m[1].trim().split('\n') : []) {
+    const [, kind, what] = /^- (\w+): (.+)$/.exec(l) || []
+    list.push(kind === 'skill' || kind === 'agent' ? { name: what.replace(/^@\[|\]$/g, ''), kind } : byPath(what, kind))
+  }
+  return { text: q ? said.slice(0, q.index) : said, list }
 }
 
 /** A message of the person as the chat keeps it. */

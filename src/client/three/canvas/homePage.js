@@ -1,4 +1,5 @@
 import { dirty, H_, select, st } from './appState.js'
+import { notReply } from './attached.js'
 import { startChat, toast } from './chatActions.js'
 import { LV } from './composerAndMarkdown.js'
 import { relaysOn } from './daemonNeeded.js'
@@ -25,7 +26,7 @@ export function openWall() {
 export function homeSend() {
   const t = st.input.trim()
   // a file attached with no words yet is still a message: the same rule as the chat's composer (its send button lights for files too)
-  if (!t && !st.att.length) return
+  if (!t && !notReply(st.att).length) return
   if (t[0] === '/') {
     send(t)
     return
@@ -69,7 +70,7 @@ export function typedHint() {
 }
 
 /* ---------- message navigator: prev / next + an outline of the conversation ---------- */
-function navTo(it) {
+export function navTo(it) {
   st.scrollTo = Math.max(0, it.y + 17)
   st.stick = false
   dirty()

@@ -1,5 +1,6 @@
 import { comboOf } from '../../../shared/shortcuts.js'
 import { dirty, msgsOf, navBack, st } from './appState.js'
+import { replyOf } from './attached.js'
 import { arrow, cutSelection, del, put, selectAll, selectedText, targetText } from './caret.js'
 import {
   copyText,
@@ -25,6 +26,7 @@ import { cnAll, goPage } from './pageWidgets.js'
 import { closePick, pickKey } from './pickEngine.js'
 import { commitRename } from './renameChat.js'
 import { AN, every, ui } from './renderCore.js'
+import { dropReply } from './replyQuote.js'
 import { rtPlan } from './routinePlan.js'
 import { clearSelect, hasSelection, selectEverything, selectedPlain } from './selectText.js'
 import { compactChat, paletteItems, reply, send } from './sendAndReply.js'
@@ -190,6 +192,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
   }
   if (k === 'Escape') {
     if (hasSelection()) clearSelect()
+    else if (replyOf(st.att) && !st.modal && !st.menu && !st.pick && !st.rx) dropReply()
     else if (st.rx) st.rx = null
     else if (st.modal) closeModal()
     else if (st.pick) closePick()

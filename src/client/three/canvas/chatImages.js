@@ -2,9 +2,10 @@
 // full-size viewer (a lightbox with a download button). Nothing here touches the network except GET of the picture itself.
 
 import { dirty, H_, st } from './appState.js'
-import { attIcon } from './attached.js'
+import { attIcon, replyOf } from './attached.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
+import { drawReplyBand, REPLY_H } from './replyQuote.js'
 import { G, V } from './shared.js'
 import { fit } from './suggestModel.js'
 
@@ -18,8 +19,9 @@ export function isImg(f) {
   return f.kind === 'file' && !!f.path && IMG_EXT.test(f.path) && cache.get(`${fileUrl(f.path)}|360`)?.state !== 'err'
 }
 
-/** How much room the composer's attachment row needs above it: none, a slim row of names, or a row of pictures. */
-export const attRowH = () => (st.att.some(isImg) ? 62 : st.att.length ? 38 : 0)
+/** How much room the composer's attachment row needs above it: none, a slim row of names, or a row of pictures; and the quote of a reply over it. */
+const chipsH = () => (st.att.some(isImg) ? 62 : st.att.some((a) => a.kind !== 'reply') ? 38 : 0)
+export const attRowH = () => chipsH() + (replyOf(st.att) ? REPLY_H : 0)
 
 const fileUrl = (path) => `/api/workspace/picture?path=${encodeURIComponent(path)}`
 
@@ -179,9 +181,11 @@ const clip = (s) => fit((t) => mw(t, 12.5), s, 220, 'middle')
 
 /** The attachment row above a composer: a photo as a thumbnail, any other file as a chip with its name; each has a cross to take it off.
     `ax` is the left edge, `ay` the bottom of the row (the top of the composer's box). Returns the height it took. */
-export function drawAttRow(ax, ay) {
+export function drawAttRow(ax, ay, w0) {
   const gap = 8
+  if (replyOf(st.att)) drawReplyBand(ax, ay - chipsH(), w0)
   st.att.forEach((a, i) => {
+    if (a.kind === 'reply') return
     const label = clip(a.name)
     if (isImg(a)) {
       ax += drawAttThumb(a, i, ax, ay)

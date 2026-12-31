@@ -2,8 +2,8 @@ import { paceStep, STREAM_CPS } from '../../../shared/reading-pace.js'
 import { settled } from '../../../shared/stream-md.js'
 import { AGENT_T, BLK } from './agentBlocks.js'
 import { approvalCard } from './approvalCard.js'
-import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
-import { attIcon } from './attached.js'
+import { dirty, H_, RUNNING, st } from './appState.js'
+import { attIcon, replyOf } from './attached.js'
 import { rtlX } from './bidi.js'
 import { changesCard } from './changesCard.js'
 import { copyText, setTab, toast } from './chatActions.js'
@@ -18,7 +18,8 @@ import { DATA, hit, icon } from './hitRegions.js'
 import { actionsWidth, msgNotch } from './msgNotch.js'
 import { payloadOf } from './payloads.js'
 import { anim, COL, DS, SANS, setClip } from './renderCore.js'
-import { reply, send } from './sendAndReply.js'
+import { drawQuote, QUOTE_H, quoteWidth, startReply } from './replyQuote.js'
+import { send } from './sendAndReply.js'
 import { G, V } from './shared.js'
 import { shortModel, stampOf } from './stamp.js'
 import { liveLine } from './statusLive.js'
@@ -27,7 +28,7 @@ import { liveMark, manyToolsLine, toolPanel, toolsLive } from './toolPanel.js'
 import { headline, replyStatus } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
 import { toolSummary } from './toolWords.js'
-import { lastUser, mx, paraLine, reflow, wrap } from './uiControls.js'
+import { mx, paraLine, reflow, wrap } from './uiControls.js'
 
 function flow(blocks, c) {
   const X = mx(640),
@@ -96,16 +97,19 @@ function flow(blocks, c) {
         lines = long && !open && !isMd ? lines0.slice(0, 8) : lines0,
         textH = !b.text ? 0 : isMd ? (long && !open ? LIM : mdH) : lines.length * 22,
         moreH = long ? 30 : 0,
-        files = (b.files || []).filter((n) => !imgNames.has(n) || !imgs.length),
+        quote = replyOf(b.refs), // the message it replies to, above everything else in the bubble
+        qH = quote ? QUOTE_H : 0,
+        files = (b.files || []).filter((n) => n !== quote?.name && (!imgNames.has(n) || !imgs.length)),
         R_ = X + V.TW,
         // pictures sit above the words: one big one, or small ones three to a row
         itw = imgs.length === 1 ? 200 : 112,
         ith = imgs.length === 1 ? 140 : 88,
         iper = imgs.length === 1 ? 1 : 3,
         irows = Math.ceil(imgs.length / iper),
-        imgH = imgs.length ? irows * (ith + 8) + 2 : 0
+        imgH = qH + (imgs.length ? irows * (ith + 8) + 2 : 0)
       let w = imgs.length ? Math.min(iper, imgs.length) * (itw + 8) - 8 : 0
       if (isMd) w = Math.max(w, TWm)
+      if (quote) w = Math.max(w, quoteWidth(quote, TWm))
       lines.forEach((l) => {
         w = Math.max(w, mw(l, 15))
       })
@@ -122,16 +126,18 @@ function flow(blocks, c) {
           moreH +
           files.length * 26 +
           50 + // the words' own padding above, the row of actions and the time (one line, 30 px) and a little under it: the row sits close to the words
-          (imgs.length ? imgH + (b.text || files.length ? 0 : -8) : 0),
+          imgH +
+          (imgs.length && !b.text && !files.length ? -8 : 0),
         top = c - 17,
         gid = `m:${b.idx == null ? `s${Math.round(c)}` : b.idx}:`,
         hov = b.idx != null && st.hover?.startsWith(gid)
       if (b.idx != null) hit(R_ - bw - 12, top, bw + 12, bh + 34, `${gid}z`, () => {}, { cur: 'default' })
       rect(R_ - bw, top, bw, bh, b.waiting ? '#242321' : '#2d2c2a', { r: 8 })
+      if (quote) drawQuote(quote, R_ - bw + 18, top + 10, bw - 36, `${gid}q`)
       imgs.forEach((im, i) => {
         const col = i % iper,
           row = Math.floor(i / iper)
-        drawThumb(im, R_ - bw + 18 + col * (itw + 8), top + 12 + row * (ith + 8), itw, ith, `${gid}i${i}`, 9)
+        drawThumb(im, R_ - bw + 18 + col * (itw + 8), top + 12 + qH + row * (ith + 8), itw, ith, `${gid}i${i}`, 9)
       })
       if (b.text && isMd) {
         const y0 = top + 12 + imgH
@@ -189,6 +195,7 @@ function flow(blocks, c) {
         st.navItems.push({
           y: c - 10,
           k: 'a',
+          m: b.m,
           t: ((b.m ? b.m.t : b.text) || '')
             .replace(/[#*`>-]/g, '')
             .replace(/\s+/g, ' ')
@@ -252,33 +259,12 @@ function flow(blocks, c) {
         if (live) liveMark(X + 6, c)
         else icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
         const nT = m.steps?.length,
-          wide = headline(tl0, X + 20, c, V.TW - 24 - (m.versions?.length > 1 ? 90 : 0), sid, nT)
+          wide = headline(tl0, X + 20, c, V.TW - 24, sid, nT)
         hit(X, c - 11, wide + 30, 22, sid, () => {
           st.stepOpen ||= {}
           st.stepOpen[skey] = !open
           dirty()
         })
-        if (m.versions && m.versions.length > 1) {
-          const n = m.versions.length,
-            lab = `${(m.vi || 0) + 1} / ${n}`,
-            rx = X + V.TW
-          text('›', rx, c, { size: 15, color: H_(`${sid}n`) ? '#ffffff' : '#a3a19b', align: 'r' })
-          hit(rx - 16, c - 11, 20, 22, `${sid}n`, () => {
-            m.vi = ((m.vi || 0) + 1) % n
-            m.t = m.versions[m.vi]
-            m.shown = m.t.length
-            dirty()
-          })
-          text(lab, rx - 22, c, { size: 12, color: '#8c8a84', align: 'r' })
-          const lw = mw(lab, 12)
-          text('‹', rx - 28 - lw, c, { size: 15, color: H_(`${sid}p`) ? '#ffffff' : '#a3a19b', align: 'r' })
-          hit(rx - 44 - lw, c - 11, 20, 22, `${sid}p`, () => {
-            m.vi = ((m.vi || 0) - 1 + n) % n
-            m.t = m.versions[m.vi]
-            m.shown = m.t.length
-            dirty()
-          })
-        }
         c += 24
         if (open) {
           if (tl0.length) {
@@ -344,24 +330,20 @@ function flow(blocks, c) {
             if (ic === 'copy') copyText(m.t)
             else if (ic === 'list') G.showPayload(m)
             else if (ic === 'layers') G.chatPanel('context')
-            else if (ic === 'retry') {
-              const l = msgsOf(st.sel),
-                at = l.indexOf(m)
-              let u = ''
-              for (let q = at - 1; q >= 0; q--)
-                if (l[q].r === 'u') {
-                  u = l[q].t
-                  break
-                }
-              reply(st.sel, u || lastUser(st.sel), m)
-            } else {
+            else if (ic === 'reply') startReply(m)
+            else {
               m.fb = m.fb === ic ? null : ic
               V.persist()
               toast(m.fb ? 'Thanks for the feedback' : 'Feedback removed')
             }
           },
         })
-        notch = { gid, items: ['copy', 'up', 'down', 'retry', 'layers', ...(payloadOf(m) ? ['list'] : [])].map(act) }
+        notch = {
+          gid,
+          items: ['copy', 'up', 'down', ...(m.t ? ['reply'] : []), 'layers', ...(payloadOf(m) ? ['list'] : [])].map(
+            act,
+          ),
+        }
         notch.ts = b.ts || m.ts
         bottom = res.bottom + 4
         c = bottom + 56 // the card carries its actions: it reaches 58px below `bottom`, then a small gap (8px) to the next message

@@ -1,4 +1,4 @@
-// The actions on a message (copy, good, bad, again, edit) as a notch: a tab that hangs from the lower edge of the message, the same colour and the same
+// The actions on a message (copy, good, bad, reply, edit) as a notch: a tab that hangs from the lower edge of the message, the same colour and the same
 // surface as the message, with soft curves where it meets the edge, like the notches of the title and the message box. The icons sit in it, dim until
 // the pointer is near, each lighting when it is under the pointer.
 
@@ -12,7 +12,7 @@ const LABEL = {
   check: 'Copied',
   up: 'Good',
   down: 'Bad',
-  retry: 'Retry',
+  reply: 'Reply',
   layers: 'Context',
   list: 'Payload',
   pencil: 'Edit',
@@ -23,7 +23,7 @@ const TONE = {
   check: '#4ec27a',
   up: '#4ec27a',
   down: '#e5534b',
-  retry: '#4f86e8',
+  reply: '#4f86e8',
   layers: '#c084fc',
   list: '#4f86e8',
   pencil: '#e8b84a',

@@ -1,5 +1,5 @@
 import { button } from './agentBlocks.js'
-import { dirty, H_, msgsOf, st } from './appState.js'
+import { dirty, H_, st } from './appState.js'
 import { flip, MIR, runsRtl } from './bidi.js'
 import { toast } from './chatActions.js'
 import { attRowH } from './chatImages.js'
@@ -296,12 +296,6 @@ export function paraLine(line, x, c, size = 15, fam = SANS, w = 0) {
       })
     off += lw
   })
-}
-
-export function lastUser(id) {
-  const l = msgsOf(id)
-  for (let i = l.length - 1; i >= 0; i--) if (l[i].r === 'u') return l[i].t
-  return ''
 }
 
 Object.assign(G, { WRC, chip, clamp, paraLine, pill, reflow, runW, toggle, wrap })
