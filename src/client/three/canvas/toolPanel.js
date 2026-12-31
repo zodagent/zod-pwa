@@ -236,7 +236,8 @@ export function toolPanel(list, X0, W0, c, idp) {
       right -= 24
     }
     const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
-    if (!run && !bad) {
+    if (!run && !bad && (hv || open)) {
+      // on the pointer or open only: a resting row's line is its words, not the same model name again and again down the list
       const extra = [q.tag, dur].filter(Boolean).join(' · ')
       if (extra) {
         text(extra, right, cy, { size: 11.5, color: hv || open ? '#a3a19b' : '#8c8a84', align: 'r' })
@@ -249,6 +250,10 @@ export function toolPanel(list, X0, W0, c, idp) {
       text(chip, right, cy, { size: 12, weight: 600, color: '#a3a19b', align: 'r' })
       right -= mw(chip, 12, 600) + 12
     }
+    // the picture the tool returned, as a preview at the row's end: its own room is taken first, so it never sits on the tag, the count or the state mark
+    const hasImg = !!r.image?.url
+    const thumbX = hasImg ? right - 34 : 0
+    if (hasImg) right = thumbX - 8
     const st0 = /** @type {{ stat?: { add?: number, del?: number } }} */ (tv).stat,
       statW = st0 ? (st0.add ? mw(`+${st0.add}`, 12, 600) + 8 : 0) + (st0.del ? mw(`−${st0.del}`, 12, 600) + 8 : 0) : 0
     let subj = tv.subj
@@ -273,7 +278,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       dirty()
     })
     // a screenshot or picture the tool returned: a small preview at the end of the row (a press opens it full size)
-    if (r.image?.url) drawThumb(r.image, right + 4, cy - 12, 34, 24, `${id}t`, 6)
+    if (hasImg) drawThumb(r.image, thumbX, cy - 12, 34, 24, `${id}t`, 6)
     if (run) dirty()
     if (open && q.body) q.body.draw(X + SP.indent, y + RH)
     if (open && q.imgBox)

@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.2.3] — 2026-12-31
+
+- A reply's step list is quiet again: a row's model and time show on the pointer or when the row is open, so the same model name is no longer printed down every line. The picture a tool returned keeps its own room at the row's end, so the preview no longer covers the row's words or its tag.
+- Hub files touched: none.
+
 ## [4.2.2] — 2026-12-31
 
 - The Settings Key row now shows the key the daemon holds (it read the wrong field of the daemon's answer, so it stayed empty). There is one key, for the chat model and the decision model: the separate Decision key row is gone.
