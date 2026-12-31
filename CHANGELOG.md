@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.6] — 2026-12-31
+
+- Compaction at the memory bar, pasted images, the plan card as a message, the splash pill
+
 ## [4.3.5] — 2026-12-31
 
 - Reply to a message of Zod: a quote over the message box, sent as context
