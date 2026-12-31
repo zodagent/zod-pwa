@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.2] — 2026-12-31
+
+- Composer toggles: flatter and quieter
+
 ## [4.3.1] — 2026-12-31
 
 - Relays: with a daemon that has them (API level 5), one Relays page replaces Routines and Connectors in the menus, search, the @ and / lists, the composer bar ("3 relays on") and Home. "My relays" has a card for each: its apps, what it does, when it runs, how it last went or what is wrong ("GitHub needs reconnecting"), and a switch. Opening one shows its steps (read from its script), its runs, Run now and any error. "Connected apps" lists the apps with their status, and chats can use them without a relay.
