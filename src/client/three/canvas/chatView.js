@@ -23,8 +23,8 @@ import { G, V } from './shared.js'
 import { shortModel, stampOf } from './stamp.js'
 import { liveLine } from './statusLive.js'
 import { thoughtLine, thoughtTail } from './thoughtBlock.js'
-import { headlineOf, liveMark, manyToolsLine, toolFailed, toolPanel, toolsLive } from './toolPanel.js'
-import { replyStatus } from './toolRunLine.js'
+import { liveMark, manyToolsLine, toolPanel, toolsLive } from './toolPanel.js'
+import { headline, replyStatus } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
 import { toolSummary } from './toolWords.js'
 import { lastUser, mx, paraLine, reflow, wrap } from './uiControls.js'
@@ -200,7 +200,7 @@ function flow(blocks, c) {
         gid = `a:${b.idx == null ? `s${Math.round(c)}` : b.idx}:`
       G.logoMark(X + 9, c, 17)
       text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
-      const sw = m ? replyStatus(m, X + V.TW, c) : 0 // how it stands (a spinner, or a red mark when a step failed), at the far right
+      const sw = m ? replyStatus(m, X + V.TW, c) : 0 // how it stands (a red word when it failed), at the far right
       text(shortModel(m?.model || st.model), X + V.TW - sw, c, { size: 12, color: '#8c8a84', align: 'r' }) // the model, top right, without its provider
       c += 30
       if (m?.plan) c = G.planInline(m, X, c) // the checklist of the reply (pinned over the chat while it works: planCard.js)
@@ -251,11 +251,9 @@ function flow(blocks, c) {
           sid = `${sgid}st`
         if (live) liveMark(X + 6, c)
         else icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, '#8c8a84', 1.6)
-        const nT = tl0.length || m.steps.length,
-          nBad = tl0.filter(toolFailed).length,
-          tl = tl0.length ? headlineOf(tl0) : `Used ${nT} ${nT === 1 ? 'tool' : 'tools'}`
-        text(tl, X + 20, c, { size: 12.5, color: nBad ? '#f0a9a4' : H_(sid) ? '#d3d1cb' : '#8c8a84' })
-        hit(X, c - 11, mw(tl, 12.5) + 30, 22, sid, () => {
+        const nT = m.steps?.length,
+          wide = headline(tl0, X + 20, c, V.TW - 24 - (m.versions?.length > 1 ? 90 : 0), sid, nT)
+        hit(X, c - 11, wide + 30, 22, sid, () => {
           st.stepOpen ||= {}
           st.stepOpen[skey] = !open
           dirty()

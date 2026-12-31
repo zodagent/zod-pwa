@@ -17,7 +17,7 @@ import { inputOf } from './toolBodies.js'
 import { plainBody } from './toolPlain.js'
 import { foldSteps } from './toolSteps.js'
 import { stopButton, stoppable } from './toolStop.js'
-import { toolHeadline, toolVerb } from './toolWords.js'
+import { headlineParts, toolVerb } from './toolWords.js'
 
 const CARD_PAD = 12
 
@@ -72,14 +72,16 @@ function liveHeadline(list) {
   return `${what}${going.length > 1 ? ` +${going.length - 1}` : ''}${clock ? `  ·  ${clock}` : ''}`
 }
 
-export const headlineOf = (list) =>
+/** The headline of a set of calls in its parts: { main, bad, time } (toolRunLine.js draws them). */
+export const headlineBits = (list) =>
   toolsLive(list)
-    ? liveHeadline(list)
-    : toolHeadline(list, {
+    ? { main: liveHeadline(list), bad: '', time: '' }
+    : headlineParts(list, {
         bad: list.filter(toolFailed).length,
         ms: list.reduce((t, r) => t + (Number(r.durationMs) || 0), 0),
         fmt: fmtDur,
       })
+const headlineOf = (list) => Object.values(headlineBits(list)).filter(Boolean).join('  ·  ')
 
 /** A reply with a great many calls: one quiet line that shows or hides their panels (always drawn, so an open list can be closed again). Returns the y below it. */
 export function manyToolsLine(m, X, c, key, open) {
@@ -276,7 +278,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       size: 13.5,
       weight: 500,
       fam: tv.mono ? MONO : undefined,
-      color: bad ? '#f0a9a4' : hv || open ? '#f1efe9' : '#e3e1db',
+      color: hv || open ? '#f1efe9' : '#e3e1db', // a failed step says so in its one red word at the right, never in red all along
     })
     let sx = X + 2 + vw + 8 + sw + 8
     if (st0) {

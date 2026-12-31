@@ -8,11 +8,15 @@ import { mw, rect, text } from './drawPrimitives.js'
 import { MONO } from './renderCore.js'
 import { SP } from './rhythm.js'
 import { SHELL_INK, shellTokens } from './shellInk.js'
-import { monoLines, outColor, planCode, planResult } from './toolBodies.js'
-import { cutColumns } from './wideText.js'
+import { outColor, planCode, planResult } from './toolBodies.js'
+import { cutColumns, wrapColumns } from './wideText.js'
 
 const OUT_CAP = 12 // lines of output in view before "Show more"
 const per = (w) => Math.max(10, Math.floor(w / 7.4))
+
+const PROMPT_CAP = 16 // lines of a very long command; the copy button has all of it
+const capPrompt = (l) =>
+  l.length > PROMPT_CAP ? [...l.slice(0, PROMPT_CAP), `… ${l.length - PROMPT_CAP} more lines`] : l
 
 /** Draw a command line piece by piece, each in its colour; returns the quote still open for the next line. */
 function drawShellLine(line, x, cy, quote = '') {
@@ -27,7 +31,11 @@ export function commandBlock(o) {
   const { w, key, id, run } = o,
     res = commandResult(o.raw, o.parsed, o.bad),
     pad = SP.pad,
-    prompt = monoLines(o.cmd, w - pad * 2 - 96, 4),
+    prompt = capPrompt(
+      String(o.cmd)
+        .split('\n')
+        .flatMap((l) => wrapColumns(l, per(w - pad * 2 - 110))),
+    ),
     all = !!st.toolOpen[key],
     out = run ? [] : res.out ? res.out.split('\n').flatMap((l) => cutColumns(l, per(w - pad * 2))) : [],
     cap = capLines(out, OUT_CAP, all),
@@ -47,7 +55,8 @@ export function commandBlock(o) {
       })
       const cy0 = y + pad + SP.line / 2
       copyButton(o.cmd, `${id}cp`, x + w - pad - 8, cy0)
-      if (res.word)
+      // the row already says "failed": here only what it does not say, the exit code
+      if (res.exit != null)
         text(res.word, x + w - pad - 30, cy0, {
           size: 12,
           fam: MONO,

@@ -21,3 +21,17 @@ export function cutColumns(line, per) {
   out.push(cur)
   return out
 }
+
+/** The same, broken after a space where there is one in the last half of the piece: a command keeps its words whole. */
+export function wrapColumns(line, per) {
+  const out = []
+  let rest = line
+  for (;;) {
+    const [head] = cutColumns(rest, per)
+    if (head.length >= rest.length) return [...out, rest]
+    const sp = rest[head.length] === ' ' ? head.length : head.lastIndexOf(' ')
+    const at = sp > head.length / 2 ? sp + 1 : head.length
+    out.push(rest.slice(0, at).trimEnd())
+    rest = rest.slice(at)
+  }
+}

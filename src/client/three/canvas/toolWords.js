@@ -226,7 +226,13 @@ export const callCount = (list) => list.filter((r) => toolVerb(r).kind !== 'deci
  * @param {any[]} list the rows
  * @param {{ bad?: number, ms?: number, fmt?: (ms: number) => string }} o how many failed, how long it all took, how to write a time
  */
-export function toolHeadline(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } = {}) {
+export function toolHeadline(list, o = {}) {
+  const { main, bad, time } = headlineParts(list, o)
+  return [main, bad, time].filter(Boolean).join('  ·  ')
+}
+
+/** The same line in its parts, so each can have its own colour and a long command gives way to them: { main, bad: "1 failed" or '', time }. */
+export function headlineParts(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } = {}) {
   const calls = list.filter((r) => toolVerb(r).kind !== 'decision')
   let main
   if (!calls.length) main = 'Decided how to answer'
@@ -245,5 +251,6 @@ export function toolHeadline(list, { bad = 0, ms = 0, fmt = (n) => `${n} ms` } =
             ? `Ran ${calls.length} commands`
             : `Used ${calls.length} tools`
   }
-  return `${main}${bad ? `  ·  ${bad} failed` : ''}${ms ? `  ·  ${fmt(ms)}` : ''}`
+  // one call that failed is just "failed"; of several it says how many
+  return { main, bad: bad ? (calls.length === 1 ? 'failed' : `${bad} failed`) : '', time: ms ? fmt(ms) : '' }
 }

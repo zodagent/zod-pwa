@@ -5,6 +5,7 @@ import { changeOf, diffRows, filesWord, splitPath, summarize } from '../../src/c
 import { SP } from '../../src/client/three/canvas/rhythm.js'
 import { gistOf } from '../../src/client/three/canvas/toolPlainText.js'
 import { toolVerb } from '../../src/client/three/canvas/toolWords.js'
+import { wrapColumns } from '../../src/client/three/canvas/wideText.js'
 import { zodChange } from '../../src/client/three/canvas/zodChanges.js'
 
 const call = (name, args = {}, extra = {}) => ({ name, args, status: 'success', ...extra })
@@ -202,4 +203,10 @@ test('a web page or a search is one line of gist', () => {
   expect(gistOf('', { title: 'Docs', text: 'How to install the daemon.' })).toBe('Docs · How to install the daemon.')
   expect(gistOf('', { results: [{ title: 'First hit' }, { title: 'Second' }] })).toBe('2 results  ·  First hit')
   expect(gistOf('just text', null)).toBe('just text')
+})
+
+test('a failed command shows its error, and a long one breaks between words', () => {
+  expect(commandResult('', { error: '/nope is not a folder' }, true).out).toBe('/nope is not a folder')
+  expect(wrapColumns('git status --short && git log', 20)).toEqual(['git status --short', '&& git log'])
+  expect(wrapColumns('x'.repeat(25), 10).map((l) => l.length)).toEqual([10, 10, 5])
 })

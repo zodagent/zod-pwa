@@ -9,6 +9,7 @@ import { hit, icon } from './hitRegions.js'
 import { SP } from './rhythm.js'
 import { V } from './shared.js'
 import { fitHead, fitTail } from './thoughtFit.js'
+import { fitWords } from './toolRunLine.js'
 
 const DIM = 0.86 // how much of the answer's brightness a thought keeps
 const INDENT = 20 // under the word "Thought": one left edge
@@ -48,8 +49,17 @@ export function thoughtLine(m, X, c, fam) {
   const id = `th${m.mid || m.ts}`,
     open = m.thoughtOpen != null ? !!m.thoughtOpen : st.settings.openDetails === true // the setting opens it; a click still flips it
   icon(open ? 'chevD' : 'chevR', X + 6, c + 2, 11, H_(id) ? '#d3d1cb' : '#8c8a84', 1.6)
-  text('Thought', X + 20, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
-  hit(X, c - SP.fold / 2, 110, SP.fold, id, () => {
+  // folded, the line says what it was about: the thought's first words after the label
+  const gist = open
+      ? ''
+      : String(m.thought)
+          .slice(0, 400)
+          .replace(/[#*`>_]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+    label = fitWords(gist ? `Thought  ·  ${gist}` : 'Thought', V.TW - 24, 12.5),
+    wide = text(label, X + 20, c, { size: 12.5, color: H_(id) ? '#d3d1cb' : '#8c8a84' })
+  hit(X, c - SP.fold / 2, wide + 30, SP.fold, id, () => {
     m.thoughtOpen = !open
     dirty()
   })

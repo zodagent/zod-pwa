@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test'
 import { foldSteps, mergeDecisions } from '../../src/client/three/canvas/toolSteps.js'
-import { callCount, ownWords, toolHeadline, toolSummary, toolVerb } from '../../src/client/three/canvas/toolWords.js'
+import {
+  callCount,
+  headlineParts,
+  ownWords,
+  toolHeadline,
+  toolSummary,
+  toolVerb,
+} from '../../src/client/three/canvas/toolWords.js'
 
 const dec = (decision, extra = {}) => ({ name: 'decision', args: { decision, ...extra } })
 const call = (name, args = {}) => ({ name, args })
@@ -142,4 +149,13 @@ test('a long run of the same call says the first two and how many more', () => {
   const rows = ['a', 'b', 'c', 'd'].map((p) => ({ name: 'fs_read', args: { tool: 'fs_read', path: `src/${p}.js` } }))
   const [g] = foldSteps(rows, toolVerb)
   expect(g).toMatchObject({ type: 'group', count: 4, subj: 'a.js, b.js and 2 more' })
+})
+
+test('the headline comes in parts, so a long command can be cut and "failed" is still seen', () => {
+  const run = { name: 'shell_run', args: { command: 'ls -lt /a/very/long/path' }, status: 'error' }
+  expect(headlineParts([run], { bad: 1, ms: 400 })).toEqual({
+    main: 'Ran ls -lt /a/very/long/path',
+    bad: 'failed',
+    time: '400 ms',
+  })
 })

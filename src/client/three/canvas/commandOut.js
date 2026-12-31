@@ -12,7 +12,9 @@ export function commandResult(raw, parsed, bad = false) {
   let out = ''
   let exit = null
   if (parsed && typeof parsed === 'object') {
-    out = [parsed.output, parsed.stdout, parsed.stderr].filter((s) => typeof s === 'string' && s).join('\n')
+    out = [parsed.output, parsed.stdout, parsed.stderr, parsed.error]
+      .filter((s) => typeof s === 'string' && s)
+      .join('\n')
     exit = num(parsed.exitCode, parsed.exit_code, parsed.code, parsed.exit) ?? null
   } else out = String(raw ?? '')
   if (/^\(done\)$/.test(out.trim())) out = ''
