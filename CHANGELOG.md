@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.5] — 2026-12-31
+
+- Reply to a message of Zod: a quote over the message box, sent as context
+
 ## [4.3.4] — 2026-12-31
 
 - The No folder / folder switch of the composer is in the sidebar too, next to New.
