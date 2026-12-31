@@ -23,9 +23,9 @@ const did = (t) => fence('zod-steps', { steps: [t.replace(/^[A-Z][a-z]+/, (w) =>
 export const PANELS = {
   context: {
     ask: 'Show me the context',
-    follow: ['Compact this chat', 'What takes the most space?'],
+    follow: [],
     md: () =>
-      `${did('Counting what this chat sends to the model')}\n\nEvery answer I give carries your messages, what my tools returned, the apps I can use and my own instructions. This is how full that is, with the controls for it.\n\n${fence('zod-context')}`,
+      `${did('Counting what this chat sends to the model')}\n\nEvery answer I give carries your messages, what my tools returned, the apps I can use and my own instructions. This is how full that is.\n\n${fence('zod-context')}`,
   },
   notifications: {
     ask: 'What needs me?',

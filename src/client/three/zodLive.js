@@ -257,6 +257,8 @@ export function createLive({
     /** Start a run for chat `runId`. Resolves { ok, error }. */
     send: (runId, prompt, extra = {}) => json('/api/chat', { runId, prompt, ...extra }),
     stop: (runId) => json('/api/stop', { runId }),
+    /** Stop one running step of a reply; the reply goes on. { ok, stopped }, or { ok: false } from a daemon that cannot. */
+    stopStep: (runId, step) => json('/api/stop-step', { runId, step }),
     answer: (id, ok, choice = '') => json('/api/confirm', { id, ok, choice }),
     running: () => json('/api/running'),
     updater: () => json('/api/updater/status'),

@@ -1,23 +1,18 @@
-// The context of a chat in the chat: how full the model's memory is, what fills it, and everything around it with the controls the old panel had.
+// The context of a chat in the chat: how full the model's memory is, what fills it, and what is running or waiting around it. Compacting is set on the stripes themselves.
 
 import { contextParts } from '../zodLive.js'
 import { kTokens } from '../zodLiveMap.js'
 import { conv, H_, msgsOf, st } from './appState.js'
-import { COMPACT_AT, compactChoice, compactNow, setCompactChoice } from './autoCompact.js'
-import { LIVE, liveMode } from './chatActions.js'
+import { LIVE } from './chatActions.js'
 import { plain } from './chatAsk.js'
 import { hintLine, listLines } from './chatMin.js'
 import { note, start } from './chatSay.js'
-import { folderLabel } from './composerPicks.js'
-import { relayWord } from './daemonNeeded.js'
+import { drawCompactOn } from './compactControl.js'
 import { mw, rect, text } from './drawPrimitives.js'
-import { openFolderPicker } from './folderInline.js'
-import { hit, shortModel } from './hitRegions.js'
+import { hit } from './hitRegions.js'
 import { CX, WS } from './mainLayout.js'
-import { writerName } from './modelList.js'
 import { queueClear, queueOf } from './queue.js'
 import { MONO } from './renderCore.js'
-import { G } from './shared.js'
 
 const BAR = ['#3d7de0', '#f97316', '#14b8a6', '#f59e0b', '#8c8a84']
 // what each part of the memory is, said when it is pressed
@@ -42,10 +37,8 @@ export function context(_b, X, c, width) {
       routinesOn = CX.folders?.routines || [],
       bg = (CX.term?.processes || []).filter((p) => p.chat === st.sel),
       queued = queueOf(st),
-      choice = compactChoice(),
       over = base.used > base.win, // more was sent than the window I assumed: the window is not known for this model
       calls = msgs.reduce((n, m) => n + (m.tools?.length || 0), 0),
-      S = st.settings,
       rows = base.rows
     // the line: how full the memory is, big, in the typewriter face, over a line in the colour of how full
     text(over ? `${kTokens(base.used)} tokens in memory` : `${base.pct}% of the model's memory`, x + 4, y + 18, {
@@ -81,9 +74,11 @@ export function context(_b, X, c, width) {
       }
       sx += bw
     })
+    // over the stripes: the handle for auto-compact; under them: Compact now
+    const under = drawCompactOn(x, y + 50, w, 40)
     // the colour map: every colour once, with its name, its tokens and its share; press one to hear what it is
     let kx = x,
-      ky = y + 104
+      ky = y + 104 + under
     parts.forEach((r, i) => {
       const label = `${r.name}  ${kTokens(r.tokens)} · ${Math.round((100 * r.tokens) / Math.max(1, share))}%`,
         lw = mw(label, 11.5, 500) + 22,
@@ -118,70 +113,24 @@ export function context(_b, X, c, width) {
       ].map((it) => ({ ...it, dim: true })),
       'cxi',
     )
-    // what can be done, as hints
-    const decide = S.decisionModel || S.decisionBaseUrl ? S.decisionModel || 'its default model' : ''
-    yy += 4
-    yy += hintLine(
-      x,
-      yy,
-      w,
-      [
-        {
-          label: CX.busy ? 'Compacting…' : 'Compact now',
-          fn: () => {
-            note('info', 'Compacting this chat…')
-            compactNow()
+    // the changes on this branch, when there are any
+    if (info.branch && (info.added || info.removed || info.files))
+      yy += hintLine(
+        x,
+        yy + 4,
+        w,
+        [
+          {
+            label: `+${info.added || 0} −${info.removed || 0}: create a pull request`,
+            fn: () =>
+              start(
+                `Create a pull request for the changes on ${info.branch}: review the diff, commit it with a clear message, push the branch and open the PR.`,
+                'Send it and I will do it step by step, saying each one.',
+              ),
           },
-        },
-        ...Object.keys(COMPACT_AT).map((k) => ({
-          label: `${k === 'Off' ? 'No auto-compact' : `Auto-compact ${k === 'Auto' ? '' : `${k.toLowerCase()} `}${Math.round(COMPACT_AT[k] * 100)}%`}`,
-          on: k === choice,
-          fn: () => {
-            setCompactChoice(k)
-            note('success', `Auto-compact is now ${k}.`)
-          },
-        })),
-      ],
-      'cxc',
-    )
-    yy += hintLine(
-      x,
-      yy,
-      w,
-      [
-        ...['Ask', 'Auto'].map((m) => ({
-          label: m === 'Ask' ? 'Ask first' : 'Run on its own',
-          on: st.mode === m,
-          fn: () => {
-            liveMode(m)
-            note('success', m === 'Ask' ? 'I will ask before I change anything.' : 'I will go ahead without asking.')
-          },
-        })),
-        {
-          label: `Folder: ${info.folder || S.workFolder ? info.name || folderLabel() : 'none'}${info.branch ? ` (${info.branch})` : ''}`,
-          fn: openFolderPicker,
-        },
-        {
-          label: `Writes: ${LIVE && !st.linked ? 'no model linked' : shortModel(writerName() || st.model)}`,
-          color: LIVE && !st.linked ? '#e5534b' : undefined,
-          dim: true,
-        },
-        { label: `Decides: ${decide || 'the model above'}`, dim: true },
-        ...(info.branch && (info.added || info.removed || info.files)
-          ? [
-              {
-                label: `+${info.added || 0} −${info.removed || 0}: create a pull request`,
-                fn: () =>
-                  start(
-                    `Create a pull request for the changes on ${info.branch}: review the diff, commit it with a clear message, push the branch and open the PR.`,
-                    'Send it and I will do it step by step, saying each one.',
-                  ),
-              },
-            ]
-          : []),
-      ],
-      'cxa',
-    )
+        ],
+        'cxa',
+      )
     yy += 6
     // the rest, as short quiet lists
     const done = (t) => t.status === 'done' || t.status === 'completed'
@@ -251,22 +200,6 @@ export function context(_b, X, c, width) {
         ],
         'cxq',
       )
-    yy += listLines(
-      x,
-      yy,
-      w,
-      `${relayWord('CONNECTED APPS', 'CONNECTORS')} · ${servers.length} ON, ${servers.reduce((n, v) => n + (v.tools || []).length, 0)} TOOLS`,
-      servers.length
-        ? servers.slice(0, 6).map((v, i) => ({
-            mark: '●',
-            markColor: '#3fb97a',
-            text: v.name || v.id,
-            sub: `${(v.tools || []).length} tools`,
-            action: i === 0 ? { label: 'Manage', fn: () => G.chatPanel('connectors') } : undefined,
-          }))
-        : [{ mark: '○', text: 'None connected', action: { label: 'Add one', fn: () => G.chatPanel('connectors') } }],
-      'cxn',
-    )
     if (routinesOn.length)
       yy += listLines(
         x,

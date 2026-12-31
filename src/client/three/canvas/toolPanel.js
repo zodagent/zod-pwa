@@ -12,9 +12,11 @@ import { SP } from './rhythm.js'
 import { G, V } from './shared.js'
 import { stepBlock } from './stepBlock.js'
 import { byLine, groupModel, stepModel } from './stepModels.js'
+import { stepStopped } from './stepStopped.js'
 import { inputOf } from './toolBodies.js'
 import { plainBody } from './toolPlain.js'
 import { foldSteps } from './toolSteps.js'
+import { stopButton, stoppable } from './toolStop.js'
 import { toolHeadline, toolVerb } from './toolWords.js'
 
 const CARD_PAD = 12
@@ -28,7 +30,8 @@ export const fmtDur = (ms) => {
 }
 
 export const toolFailed = (r) =>
-  r.status === 'error' || (unfinished(r) && !RUNNING.has(st.sel) && r.status === 'running')
+  !stepStopped(r) && // the person's own doing is not a failure
+  (r.status === 'error' || (unfinished(r) && !RUNNING.has(st.sel) && r.status === 'running'))
 
 // a call is loading only while the server is answering its chat: one left 'running' by a run that died is interrupted, never loading for ever
 const unfinished = (r) => r.status === 'running' || (!r.status && r.result == null)
@@ -138,6 +141,8 @@ export function toolPanel(list, X0, W0, c, idp) {
           open: e.open,
           bad: ms.some(toolFailed),
           run: ms.some(toolRunning),
+          halted: ms.some(stepStopped),
+          stops: stoppable(ms, toolRunning), // folded or open, its button stops every call of it that is going
           okey: e.key,
           hid: `${idp}g${e.head.start}`,
           indent: 0,
@@ -200,6 +205,8 @@ export function toolPanel(list, X0, W0, c, idp) {
         open,
         bad,
         run,
+        halted: stepStopped(r),
+        stops: stoppable([r], toolRunning),
         body,
         imgBox,
         okey,
@@ -230,11 +237,16 @@ export function toolPanel(list, X0, W0, c, idp) {
       const word = stateWord(r)
       text(word, right, cy, { size: 11.5, color: '#e5857d', align: 'r' })
       right -= mw(word, 11.5) + 12
+    } else if (q.halted) {
+      text('stopped', right, cy, { size: 11.5, color: '#a3a19b', align: 'r' })
+      right -= mw('stopped', 11.5) + 12
     } else {
       // finished well: a small tick in the theme's "done" green, so every state has a mark (working, done, failed, interrupted, denied)
       icon('check', right - 6, cy, 13, '#4ec27a', 1.8)
       right -= 24
     }
+    const stopX = q.stops?.length ? Math.min(right, X + W - 30) - 20 : 0 // its button goes on top of the row's own press, so it is drawn after it
+    if (stopX) right = stopX - 10
     const dur = run ? '' : fmtDur(r.durationMs || (r.endedAt && r.startedAt ? r.endedAt - r.startedAt : 0))
     if (!run && !bad && (hv || open)) {
       // on the pointer or open only: a resting row's line is its words, not the same model name again and again down the list
@@ -277,6 +289,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       st.toolOpen[q.okey] = !open
       dirty()
     })
+    if (stopX) stopButton(q.stops, stopX + 10, cy, `${id}s`)
     // a screenshot or picture the tool returned: a small preview at the end of the row (a press opens it full size)
     if (hasImg) drawThumb(r.image, thumbX, cy - 12, 34, 24, `${id}t`, 6)
     if (run) dirty()

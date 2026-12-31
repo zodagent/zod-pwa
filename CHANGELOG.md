@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- The No folder / folder switch of the composer is in the sidebar too, next to New.
+- Auto-compact is a handle on the memory bar of the context message: drag it from 50% to 99%, or to the right end for Off. Compact now is under the bar. The choice you had (60, 80, 90% or none) is kept.
+- The context message is shorter: its rows of compact choices, mode, folder, model and connected apps, and its suggestions, are gone.
+- Hub files touched: none.
+
 ## [4.3.3] — 2026-12-31
 
 - Attachments are paths: a + menu for files, folders, skills

@@ -2,7 +2,7 @@ import { conv, dirty, H_, projUse, RUNNING, select, st } from './appState.js'
 import { caretSlot, editText, shapeshifter } from './caret.js'
 import { convMenu, LIVE, projMenu, startChat, toast } from './chatActions.js'
 import { chatState, dotLook } from './chatDot.js'
-import { folderLabel } from './composerPicks.js'
+import { drawFolderSwitch } from './composerSwitch.js'
 import { disc, markRect, mw, rect, sbar, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { newChat } from './newChat.js'
@@ -74,19 +74,9 @@ export function drawSide() {
         else goPage(r.n)
       })
       if (r.n === 'New') {
-        // the folder Zod is working in, as a small pill at the end of the row: a folder icon (lit in the accent colour when a folder is chosen), its name, and a
-        // click opens the computer's folder window
-        const name = folderLabel(),
-          has = name !== 'No folder',
-          hv = H_('nfold')
-        let label = name
-        while (label.length > 4 && mw(label, 12) > 118) label = `${label.slice(0, -2)}…`
-        const w = mw(label, 12.5, 500) + 12,
-          px = 8 + RWd - 10 - w
-        icon('folder', px - 8, y, 14, hv ? '#ffffff' : has ? DS.accent : '#6f6d68', 1.5)
-        text(label, px + 6, y, { size: 12.5, weight: 500, color: hv ? '#ffffff' : has ? DS.accent : '#6f6d68', nb: 1 })
-        if (hv) rect(px + 6, y + 9, w - 12, 1, '#ffffff', { opacity: 0.6 })
-        hit(px, y - 11, w, 22, 'nfold', () => G.openFolderPicker(), { cur: 'pointer' })
+        // the folder switch of the composer's bar, at the end of the row
+        const right = 8 + RWd - 6
+        drawFolderSwitch(right, y, 'ns', right - 44 - mw('New', 14.5, 600) - 14, true)
       }
     } else if (r.k === 'needhead') {
       text(`${r.n} ${r.n === 1 ? 'NEEDS' : 'NEED'} YOU`, 44, y, { size: 10.5, weight: 700, color: DS.accent, nb: 1 })

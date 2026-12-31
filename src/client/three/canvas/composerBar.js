@@ -1,47 +1,18 @@
 // The Home composer's bar, now under every chat's message box: the mode and the folder (each switched right here) on the left,
 // and the places on the right. Nothing here is a menu.
 
-import { conv, folderNow, H_, st } from './appState.js'
+import { conv, H_, st } from './appState.js'
 import { LIVE, liveMode } from './chatActions.js'
-import { folderLabel, lastFolderLabel } from './composerPicks.js'
+import { drawFolderSwitch, drawSwitch } from './composerSwitch.js'
 import { relaysOn } from './daemonNeeded.js'
 import { mw, rect, text } from './drawPrimitives.js'
-import { useFolder, useNoFolder } from './folderInline.js'
 import { hit, icon } from './hitRegions.js'
 import { pageList } from './pageWidgets.js'
 import { RL } from './relays.js'
 import { countLine } from './relayWords.js'
-import { DS } from './renderCore.js'
 import { G, V } from './shared.js'
 
 const BAR_H = 30
-
-const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
-
-/** One switch: one faint, flat shape with its sides [id, label, on, press] in it, only the words of the side in use lit, and maybe an icon button [id, icon, press, tip] at its end. Returns where it ends. */
-function drawSwitch(x, y, sides, button = null) {
-  const wide = sides.map(([, label]) => mw(label, 12.5, 500) + 14),
-    w = wide.reduce((a, b) => a + b, 6) + (button ? 22 : 0)
-  rect(x, y - 11, w, 22, '#252423', { r: 11 })
-  let sx = x + 3
-  sides.forEach(([id, label, on, press], i) => {
-    text(label, sx + wide[i] / 2, y, {
-      size: 12.5,
-      weight: on ? 500 : 400,
-      color: on ? DS.accent : H_(id) ? '#ffffff' : '#75736d',
-      align: 'c',
-      nb: 1,
-    })
-    hit(sx, y - 13, wide[i], 26, id, press)
-    sx += wide[i]
-  })
-  if (button) {
-    const [id, ic, press, tip] = button
-    icon(ic, sx + 9, y, 12, H_(id) ? '#ffffff' : '#75736d', 1.3)
-    hit(sx, y - 13, 24, 26, id, press, { tip })
-  }
-  return x + w
-}
 
 /** The bar, in the room under the box (g.bottom to the window's foot). `k` is how far the box is open (0 to 1): it appears with it. */
 function drawComposerBar(g, k) {
@@ -55,8 +26,6 @@ function drawComposerBar(g, k) {
     routinesOn = (st.routines || []).filter((r) => r.on).length,
     servers = (G.CX?.servers || []).filter((v) => v.status === 'connected').length,
     auto = st.mode === 'Auto',
-    inFolder = !!folderNow(),
-    folder = short(inFolder ? folderLabel() : lastFolderLabel(), g.cw2 < 620 ? 10 : 18),
     // after the two switches, one status line of plain words: what is on
     /** @type {any[][]} */
     items = [
@@ -88,16 +57,7 @@ function drawComposerBar(g, k) {
     ['cbask', 'Ask', !auto, () => liveMode('Ask')],
     ['cbauto', 'Auto', auto, () => liveMode('Auto')],
   ])
-  // pressing the folder in use, or the folder icon at any time, opens the computer's folder window
-  x = drawSwitch(
-    x + 10,
-    y,
-    [
-      ['cbnf', 'No folder', !inFolder, () => inFolder && useNoFolder(true)],
-      ['cbf', folder, inFolder, useFolder],
-    ],
-    ['cbpick', 'folder', () => G.openFolderPicker(), 'Choose a folder'],
-  )
+  x = drawFolderSwitch(x + 10, y, 'cb', Math.min(240, g.R - 8 - (x + 10)))
   x += 16
   items.forEach(([id, label, fn, col, ic], i) => {
     const lead = ic ? 18 : 0,

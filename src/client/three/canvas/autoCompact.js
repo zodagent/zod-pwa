@@ -1,24 +1,27 @@
 // Auto-compact: when a chat has filled the model's window past a chosen share, its older part is summarised on its own once the answer ends,
-// so a long chat keeps going. The choice (Auto, Early, Late, Off) is kept in this browser; Compact now is in the same menu.
+// so a long chat keeps going. The share is set on the memory bar of the context message (compactControl.js), next to Compact now.
 import { contextParts } from '../zodLive.js'
 import { conv, dirty, msgsOf, st } from './appState.js'
 import { LIVE, toast } from './chatActions.js'
+import { compactDue, compactPercent } from './compactAt.js'
 import { CX } from './mainLayout.js'
 import { store } from './renderCore.js'
 import { G } from './shared.js'
 
-export const COMPACT_AT = { Auto: 0.8, Early: 0.6, Late: 0.9, Off: 0 }
-export const compactChoice = () =>
-  store.get('autoCompact', 'Auto') in COMPACT_AT ? store.get('autoCompact', 'Auto') : 'Auto'
-export const setCompactChoice = (v) => {
-  store.set('autoCompact', v)
-  dirty()
+/** What the slider reads and sets: a percent, kept in this browser. Until it is moved, the older named choice (Auto, Early, Late, Off) still counts. */
+export const compactAt = {
+  get percent() {
+    return compactPercent(store.get('autoCompactAt', null), store.get('autoCompact', 'Auto'))
+  },
+  set percent(v) {
+    store.set('autoCompactAt', compactPercent(v))
+  },
 }
 
 /** Summarise the chat's older messages now. */
 export async function compactNow() {
   if (CX.busy) return
-  if (!msgsOf(st.sel).length) return toast('Nothing to compact yet')
+  if (!msgsOf(st.sel).length) return toast('Nothing to compact yet', null, 'info')
   CX.busy = true
   dirty()
   try {
@@ -26,7 +29,7 @@ export async function compactNow() {
     toast(
       j.ok ? 'The older part of this chat was summarised' : j.reason || 'Could not compact this chat',
       null,
-      j.ok ? 'success' : 'danger',
+      j.ok ? 'success' : /^nothing to/i.test(j.reason || '') ? 'info' : 'danger',
     )
   } catch (_e) {
     toast('Zod could not reach its server', null, 'danger')
@@ -37,8 +40,7 @@ export async function compactNow() {
 
 /** Called when an answer ends: compacts when the chat is past the chosen share of the window. */
 function maybeAutoCompact() {
-  const at = COMPACT_AT[compactChoice()]
-  if (!LIVE || !at || CX.busy) return
+  if (!LIVE || CX.busy) return
   const msgs = msgsOf(st.sel)
   if (msgs.length < 6) return
   const c = contextParts(
@@ -47,7 +49,7 @@ function maybeAutoCompact() {
     CX.win,
     conv(st.sel)?.ctx || 0,
   )
-  if (c.used / c.win >= at) void compactNow()
+  if (compactDue(compactAt.percent, c.used / c.win)) void compactNow()
 }
 
 Object.assign(G, { maybeAutoCompact })

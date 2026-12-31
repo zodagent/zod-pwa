@@ -6,7 +6,8 @@ import { hit, icon } from './hitRegions.js'
 import { SP } from './rhythm.js'
 import { V } from './shared.js'
 import { groupModel } from './stepModels.js'
-import { headlineOf, liveMark, toolPanel, toolsLive } from './toolPanel.js'
+import { headlineOf, liveMark, toolPanel, toolRunning, toolsLive } from './toolPanel.js'
+import { stopButton, stoppable } from './toolStop.js'
 import { callCount } from './toolWords.js'
 
 // `c` is the middle of a line of text; the lists are drawn from their top, so a line is 12 px either side of its middle (half of SP.fold)
@@ -29,6 +30,9 @@ function toolsGroupLine(group, X, c, key, idp) {
     st.toolOpen[key] = !open
     dirty()
   })
+  // folded, what still runs under it (a background process too) can be stopped from the line; open, each row has its own button
+  const stops = open ? [] : stoppable(group, toolRunning)
+  if (stops.length) stopButton(stops, X + 20 + mw(tl, 12.5) + 24, c, `${key}s`)
   c += SP.fold
   if (open) c = toolPanel(group, X, V.TW, c - TOP, idp) + TOP + SP.unit
   return c

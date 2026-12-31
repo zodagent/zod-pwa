@@ -30,6 +30,7 @@ Every file is named for what it holds. The first ones were once numbered `p01`..
 | `uiControls.js` | layout, switches, pills, sliders | p30 |
 | `chatView.js` | the chat column and the sidebar's chat list | p31 |
 | `sidebarRows.js`, `sidebar.js` | the sidebar | p32, p33 |
+| `composerSwitch.js`, `compactControl.js`, `compactAt.js` | the switches of the bar under the message box (the folder one is in the sidebar too), and the compact slider on the context message's memory bar | new |
 | `settingsNetwork.js`, `settingsSections.js`, `settingsSchema.js`, `settingsPage.js` | Settings | p34, p35, p36, p37 |
 | `sidePanels.js` | panels that slide in over the app, search results | p38 |
 | `modals.js` | pop-ups, the search page, the logo | p39 |
