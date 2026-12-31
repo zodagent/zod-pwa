@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.7] — 2026-12-31
+
+- Flip through chats: flat cards that say what each chat is about
+
 ## [4.3.6] — 2026-12-31
 
 - Compaction at the memory bar, pasted images, the plan card as a message, the splash pill
