@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.8] — 2026-12-31
+
+- Deck: the flip cards sit over the wallpaper, dimmed, instead of a flat fill
+
 ## [4.3.7] — 2026-12-31
 
 - Flip through chats: flat cards that say what each chat is about
