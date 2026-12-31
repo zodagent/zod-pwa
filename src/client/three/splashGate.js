@@ -11,7 +11,7 @@
 
 import { watchDaemon } from '../runtime/daemon-events.js'
 import { detectEnv } from './canvas/daemonSetup.js'
-import { hasColours, lookNow, showLook } from './gateLook.js'
+import { coloursOf, hasColours, lookNow, showLook } from './gateLook.js'
 import { buildPanel, el, PANEL_CSS } from './gatePanel.js'
 import { gateView } from './gateView.js'
 
@@ -270,7 +270,7 @@ export function startSplashGate(win = window) {
     /** The splash wears the colours of the look the daemon says is in use (the app's own colours for it). */
     const wear = (j) => {
       const l = lookNow(j, win)
-      const k = `${l.theme}|${l.colour}`
+      const k = JSON.stringify(coloursOf(win, l))
       if (!j?.models?.look || k === wornLook) return
       wornLook = k
       showLook(win, l)

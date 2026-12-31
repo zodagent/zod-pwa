@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { COLOURS } from '../../../shared/colour-names.js'
 import { THEME_SENTENCES } from '../../../shared/theme-sentences.js'
+import { splashOf } from '../lookColours.js'
 import { dirty, st } from './appState.js'
 import { mirX } from './bidi.js'
 import { autoTheme } from './chatActions.js'
-import { hslHex, scene, setTheme, T, toHex, toHsl } from './renderCore.js'
+import { hslHex, scene, setTheme, store, T, toHex, toHsl } from './renderCore.js'
 import { G, V } from './shared.js'
 import { WALL_FS, WALL_VS, wall, wallOn } from './wallpaper.js'
 
@@ -359,6 +360,10 @@ function fingerprint(pal) {
   return (h >>> 0).toString(36)
 }
 
+/** The splash of the next start wears the look chosen in Settings (not the one a routine puts on while it is on). */
+const keepSplash = (S) =>
+  store.set('splash', splashOf(S.theme, (S.cTheme !== 'zod' && DAISY[S.cTheme]) || null, autoTheme()))
+
 let customKey = ''
 export function applyLook() {
   const S = st.settings
@@ -392,6 +397,7 @@ export function applyLook() {
   // the key names the palette by what is in it: custom themes all share one name, and a texture drawn in the old colours must not be reused
   V.PALKEY = pal ? `${key}:${fingerprint(pal)}` : key
   setTheme(mode)
+  keepSplash(S)
   dirty()
 }
 

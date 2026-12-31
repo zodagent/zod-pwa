@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { refreshFavicon } from '../favicon.js'
+import { baseOf, greyOf, hslHex, mixHex, stopsOf, toHex, toHsl } from '../lookColours.js'
 import { MIR } from './bidi.js'
 import { G, V } from './shared.js'
 
@@ -168,74 +169,9 @@ V.THEME = 'dark'
 V.PAL = null
 V.PALKEY = ''
 
-const LIGHT = {
-  '#1f1f1e': '#f6f5f1',
-  '#1b1b1a': '#ebe9e3',
-  '#232322': '#ffffff',
-  '#222221': '#ffffff',
-  '#262625': '#ffffff',
-  '#252523': '#e4e2db',
-  '#2d2c2a': '#dcdad2',
-  '#2b2a28': '#e8e6df',
-  '#1d1c1b': '#ebe9e3',
-  '#2d2d2b': '#e2e0d9',
-  '#2a2a28': '#e4e2db',
-  '#313130': '#dcdad2',
-  '#363634': '#dcdad2',
-  '#33332f': '#e4e2db',
-}
-
-const hx = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]
-
-export const toHex = (a) =>
-  '#' +
-  a
-    .map((v) =>
-      Math.round(Math.max(0, Math.min(255, v)))
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')
-
-export const mixHex = (a, b, t) => {
-  const x = hx(a),
-    y = hx(b)
-  return toHex(x.map((v, i) => v + (y[i] - v) * t))
-}
-
-export function toHsl(c) {
-  const [r, g, b] = hx(c).map((v) => v / 255),
-    mx_ = Math.max(r, g, b),
-    mn = Math.min(r, g, b),
-    l = (mx_ + mn) / 2,
-    d = mx_ - mn
-  let h = 0,
-    s = 0
-  if (d) {
-    s = d / (1 - Math.abs(2 * l - 1))
-    h = mx_ === r ? ((g - b) / d) % 6 : mx_ === g ? (b - r) / d + 2 : (r - g) / d + 4
-    h *= 60
-    if (h < 0) h += 360
-  }
-  return [h, s, l]
-}
-
-export function hslHex(h, s, l) {
-  const k = (n) => (n + h / 30) % 12,
-    a = s * Math.min(l, 1 - l),
-    f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
-  return toHex([f(0) * 255, f(8) * 255, f(4) * 255])
-}
+export { hslHex, mixHex, toHex, toHsl }
 
 const tcache = new Map()
-
-function baseT(c) {
-  if (V.THEME === 'dark') return c
-  if (LIGHT[c]) return LIGHT[c]
-  const [h, s, l0] = toHsl(c)
-  if (s < 0.28 && l0 > 0.015 && l0 < 0.985) return hslHex(h, s, 1 - l0)
-  return c
-}
 
 const ACC = {
   '#d97757': 'primary',
@@ -257,28 +193,8 @@ let stopsKey = '',
 function palStops() {
   const k = V.PALKEY + V.THEME
   if (k === stopsKey) return stops
-  const P = V.PAL
   stopsKey = k
-  stops =
-    V.THEME === 'dark'
-      ? [
-          [0, P.b3],
-          [0.1, P.b3],
-          [0.13, P.b2],
-          [0.17, P.b1],
-          [0.5, mixHex(P.b1, P.content, 0.42)],
-          [0.85, mixHex(P.b1, P.content, 0.9)],
-          [1, P.content],
-        ]
-      : [
-          [0, P.content],
-          [0.3, mixHex(P.content, P.b1, 0.25)],
-          [0.55, mixHex(P.content, P.b1, 0.55)],
-          [0.84, P.b3],
-          [0.9, P.b2],
-          [0.96, P.b1],
-          [1, P.b1],
-        ]
+  stops = stopsOf(V.PAL, V.THEME)
   return stops
 }
 
@@ -310,10 +226,7 @@ function remap(v, c) {
   if (ACC[c]) return V.PAL[ACC[c]]
   const [, s, l] = toHsl(v)
   if (s >= 0.28 && l > 0.015 && l < 0.985) return recolor(v)
-  const S = palStops()
-  for (let i = 1; i < S.length; i++)
-    if (l <= S[i][0]) return mixHex(S[i - 1][1], S[i][1], (l - S[i - 1][0]) / (S[i][0] - S[i - 1][0] || 1))
-  return S[S.length - 1][1]
+  return greyOf(palStops(), l)
 }
 
 // '#ffffff' in the code means "the strongest ink / highlight" (hover text, a hover wash): in light mode that is near-black, so a hovered or selected
@@ -325,7 +238,7 @@ export function T(c) {
   if (c === '#ffffff' && V.THEME !== 'dark') return INK
   let v = tcache.get(c)
   if (v) return v
-  v = baseT(c)
+  v = baseOf(c, V.THEME)
   if (V.PAL) v = remap(v, c)
   tcache.set(c, v)
   return v
@@ -337,8 +250,6 @@ export function setTheme(t) {
   stopsKey = ''
   document.body.style.background = T('#1d1c1b')
   V.renderer.setClearColor(new THREE.Color(T('#1d1c1b')))
-  // the splash of the next start wears these three colours (index.html reads them before anything is drawn)
-  store.set('splash', { paper: T('#1d1c1b'), ink: T('#f4f2ec'), ac: T('#e8b84a') })
   try {
     refreshFavicon()
   } catch (_e) {
