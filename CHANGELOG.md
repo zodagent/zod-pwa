@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.2.2] — 2026-12-31
+
+- The Settings Key row now shows the key the daemon holds (it read the wrong field of the daemon's answer, so it stayed empty). There is one key, for the chat model and the decision model: the separate Decision key row is gone.
+- Hub files touched: none.
+
 ## [4.2.1] — 2026-12-31
 
 - Settings shows the keys and tokens it holds: the model Key and Decision key, this browser's Access token, and a Daemon password you can set, each as dots with an eye to show or hide it. The full Settings page's key rows have the eye too.

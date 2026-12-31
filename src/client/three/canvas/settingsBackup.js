@@ -59,7 +59,7 @@ export async function setDaemonPassword(password) {
 
 const secretOf = async (name) => {
   try {
-    return String((await (await fetch(`/api/daemon/hub/secret?name=${name}`)).json()).v || '')
+    return String((await (await fetch(`/api/daemon/hub/secret?name=${name}`)).json()).value || '')
   } catch {
     return ''
   }

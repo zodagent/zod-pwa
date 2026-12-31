@@ -125,20 +125,11 @@ export function setSchema() {
         {
           t: 'input',
           l: 'Key',
-          d: 'Your provider key, kept by the daemon. It shows as dots; the eye shows it.',
+          d: 'One key for the chat model and the decision model, kept by the daemon. It shows as dots; the eye shows it.',
           key: 'llmApiKey',
           ph: 'Paste your key',
           secret: true,
           prefill: () => secretText('llmApiKey'),
-        },
-        {
-          t: 'input',
-          l: 'Decision key',
-          d: 'Only if the decision model uses another key than the one above.',
-          key: 'decisionApiKey',
-          ph: 'Same as the key above',
-          secret: true,
-          prefill: () => secretText('decisionApiKey'),
         },
         {
           t: 'input',
