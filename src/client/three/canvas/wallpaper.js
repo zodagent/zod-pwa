@@ -583,7 +583,7 @@ void main(){
 export const THUMB_FS = `varying vec2 vUv; uniform sampler2D uT; uniform vec2 uS; uniform vec2 uSize; uniform float uRad; uniform float uA; uniform vec2 uCut; // uCut: how much of the top and of the bottom is outside a scroll area (0 0 = all of it shows)
 void main(){ vec2 p = vec2(vUv.x * uSize.x, (1.0 - vUv.y) * uSize.y); if (p.y < uCut.x || p.y > uSize.y - uCut.y) discard; vec2 q = abs(p - uSize * 0.5) - uSize * 0.5 + uRad; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRad;
   float a = 1.0 - smoothstep(-0.5, 0.75, d); if (a < 0.01) discard; float sc = max(uSize.x / uS.x, uSize.y / uS.y); vec2 uv = (p - uSize * 0.5) / (sc * uS) + 0.5;
-  gl_FragColor = vec4(texture2D(uT, clamp(uv, 0.001, 0.999)).rgb, a * uA);
+  vec4 px = texture2D(uT, clamp(uv, 0.001, 0.999)); gl_FragColor = vec4(px.rgb, px.a * a * uA); // (a logo is see-through round its shape)
   #include <colorspace_fragment>
 }`
 

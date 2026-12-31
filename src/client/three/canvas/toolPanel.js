@@ -114,8 +114,9 @@ function sumStat(rows) {
 export function toolPanel(list, X0, W0, c, idp) {
   const cardX = X0
   const cardW = W0
-  X0 += CARD_PAD // the rows sit inside a quiet card, a hairline between them (like a terminal's list of steps)
-  W0 -= CARD_PAD * 2
+  const bare = foldSteps(list, toolVerb).every((f) => f.type === 'decided') // only decisions: one quiet line, no card
+  if (!bare) X0 += CARD_PAD // the rows sit inside a quiet card, a hairline between them (like a terminal's list of steps)
+  if (!bare) W0 -= CARD_PAD * 2
   const RH = SP.step,
     anyOpen = st.settings.openDetails === true, // folded unless the person turned "show the details" on
     // the calls folded into steps: one line per call (the decisions that led to it folded under it), and the same call again and again as one line with a count
@@ -217,8 +218,8 @@ export function toolPanel(list, X0, W0, c, idp) {
     }),
     H = rows.reduce((t, q) => t + q.h, 0)
   // the card: a thin border, the page's own dark inside, a hairline between the steps
-  rect(cardX, c, cardW, H, '#5a5954', { r: 10 }) // a mid grey: the theme turns it into a line that shows on its own panel in every theme, dark or light
-  rect(cardX + 1, c + 1, cardW - 2, H - 2, '#222221', { r: 9 })
+  if (!bare) rect(cardX, c, cardW, H, '#5a5954', { r: 10 }) // a mid grey: the theme turns it into a line that shows on its own panel in every theme, dark or light
+  if (!bare) rect(cardX + 1, c + 1, cardW - 2, H - 2, '#222221', { r: 9 })
   let y = c
   rows.forEach((q, n) => {
     const { r, tv, open, bad, run } = q,
@@ -227,7 +228,7 @@ export function toolPanel(list, X0, W0, c, idp) {
       cy = y + RH / 2,
       id = q.hid,
       hv = H_(id)
-    if (n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#46453f')
+    if (!bare && n > 0 && q.indent === 0) rect(cardX + 1, y, cardW - 2, 1, '#46453f')
     // the verb is quiet ("Ran", "Read"), the subject (the command, the file) is the line; a chevron right after it says it opens
     const vw = text(tv.verb, X + 2, cy, { size: 13.5, color: hv || open ? '#cfcdc7' : '#a3a19b' })
     // how it went at the right end: a loader while it runs, "failed" in red; a finished call says nothing (its time and model show when the pointer is on it or it is open)

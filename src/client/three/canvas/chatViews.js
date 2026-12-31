@@ -14,10 +14,18 @@ import { CX } from './mainLayout.js'
 import { groupNotes } from './noteGroups.js'
 import { noteLooks, noteRows } from './noteRows.js'
 import { ago } from './pageWidgets.js'
+import { RL } from './relays.js'
 import { MONO } from './renderCore.js'
 import { runRoutine } from './routinesPage.js'
+import { sayWords } from './sayWords.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
+
+/** How many apps are connected, as a daemon with relays says it. */
+const appsUp = () => {
+  const n = (RL.list?.apps || []).filter((a) => a.kind !== 'builtin' && a.status === 'connected').length
+  return `${n} app${n === 1 ? '' : 's'}`
+}
 
 /* ---------- notifications ---------- */
 function notifications(_b, X, c, width) {
@@ -316,9 +324,9 @@ function search(_b, X, c, width) {
       chats = V.convs.filter((v) => !v.fresh && !v.parent && !v.panelKind),
       snippet = (v) => {
         const l = st.msgs[v.id] || [],
-          hit = q ? l.find((m) => String(m.t).toLowerCase().includes(q)) : l.at(-1)
+          hit = l.findLast((m) => sayWords(m.t).toLowerCase().includes(q) && sayWords(m.t))
         if (!hit) return ''
-        const t = String(hit.t).replace(/\s+/g, ' '),
+        const t = sayWords(hit.t),
           i = q ? Math.max(0, t.toLowerCase().indexOf(q) - 30) : 0
         return clip(t.slice(i), 100)
       },
@@ -326,7 +334,7 @@ function search(_b, X, c, width) {
         (v) =>
           !q ||
           v.title.toLowerCase().includes(q) ||
-          (st.msgs[v.id] || []).some((m) => String(m.t).toLowerCase().includes(q)),
+          (st.msgs[v.id] || []).some((m) => sayWords(m.t).toLowerCase().includes(q)),
       )
     let yy =
       y +
@@ -404,7 +412,7 @@ function home(_b, X, c, width) {
     ...(relaysOn()
       ? [
           {
-            sub: `${(st.routines || []).filter((r) => r.on).length} on, ${(CX.servers || []).filter((s) => s.status === 'connected').length} apps connected`,
+            sub: `${(st.routines || []).filter((r) => r.on).length} on, ${appsUp()} connected`,
             ...go('Relays', 'relays'),
           },
         ]

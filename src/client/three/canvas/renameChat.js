@@ -219,21 +219,7 @@ function quickMenu(x, y) {
       {
         label: 'Compact this chat',
         ic: 'expand',
-        fn: () => {
-          if (!msgsOf(st.sel).length) {
-            toast('Nothing to compact yet')
-            return
-          }
-          LIVE.compact(st.sel).then(
-            (j) =>
-              toast(
-                j.ok ? 'The older part of this chat was summarised' : j.reason || 'Could not compact this chat',
-                null,
-                j.ok ? 'success' : 'danger',
-              ),
-            () => toast('Zod could not reach its server', null, 'danger'),
-          )
-        },
+        fn: () => void G.compactNow(),
       },
       { label: 'Export as markdown', ic: 'download', fn: () => exportChatMd() },
     )

@@ -2,11 +2,13 @@ import { expect, test } from 'bun:test'
 import {
   byPath,
   filesOutcome,
+  pasteOutcome,
   pathsIn,
   replyTo,
   splitAttached,
   userParts,
   withAttached,
+  wordsFirst,
 } from '../../src/client/three/canvas/attached.js'
 
 const list = [byPath('/home/me/my news.md'), byPath('/home/me/Work', 'folder'), { name: 'haiku', kind: 'skill' }]
@@ -51,4 +53,16 @@ test('a reply quotes the message it is to, and comes back the same', () => {
   expect(long.text.length).toBeLessThan(1600)
   expect(long.text).toMatch(/^start [\s\S]*\[…\][\s\S]*end$/)
   expect(splitAttached(withAttached('and?', [long]))).toEqual({ text: 'and?', list: [long] })
+})
+
+test('a pasted picture is attached, unless it only came along with words', () => {
+  const shot = [{ name: 'image.png', type: 'image/png' }]
+  expect(wordsFirst(shot, '')).toBe(false)
+  expect(wordsFirst(shot, 'https://x.com/cat.png')).toBe(false)
+  expect(wordsFirst(shot, 'a\t1\nb\t2')).toBe(true)
+  expect(wordsFirst([{ name: 'cat.png', type: 'image/png' }], 'cat.png')).toBe(false)
+  expect(pasteOutcome({ ok: true, path: '/kept/a.png' })).toEqual({ path: '/kept/a.png' })
+  const old = "this route is not in the daemon's hub yet: /api/workspace/paste-picture"
+  expect(pasteOutcome({ ok: false, error: old }).error).toContain('Update your Zod daemon')
+  expect(pasteOutcome({ ok: false, error: 'disk full' }).error).toContain('disk full')
 })

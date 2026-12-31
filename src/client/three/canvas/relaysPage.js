@@ -1,4 +1,4 @@
-// The Relays page, as an answer in the chat: "My relays" (a card for each: its apps, what it does, when it runs, how it last went, a switch), one relay opened (its
+// The Relays page, as an answer in the chat: "My relays" (a row for each: its apps, what it does, when it runs, how it last went, a switch), one relay opened (its
 // steps, its runs, Run now), and "Connected apps". Shown when the daemon has relays (relayWords.js RELAYS_API); an older daemon keeps Routines and Connectors.
 import { hashCol } from './appCatalog.js'
 import { dirty, H_, st } from './appState.js'
@@ -9,7 +9,8 @@ import { clip, start } from './chatSay.js'
 import { extensionHint, installHint } from './daemonNeeded.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
-import { pTabs, srcBox, tile } from './pageWidgets.js'
+import { logoOf } from './logos.js'
+import { pTabs, srcBox } from './pageWidgets.js'
 import { appOp, openRelay, RL, removeRelay, runRelay, setRelay } from './relays.js'
 import { appStatus, fromNow, lastLine, plainResult, relayColour, stepsOf, whenLine } from './relayWords.js'
 import { confirmAct } from './settingsNetwork.js'
@@ -17,7 +18,6 @@ import { G, V } from './shared.js'
 
 const PER = 10
 const TABS = { 'My relays': 'relays', 'Connected apps': 'apps' }
-const PAD = 14
 
 /** A line that ends in "…" when it is wider than `w`. */
 function line(t, x, y, w, o) {
@@ -36,12 +36,25 @@ const twice = (key, label, fn) => {
   }
 }
 
+/** An app's own logo, plain on the page; one without a logo is its first letter in its colour. */
+function mark(a, x, y, s) {
+  const lg = logoOf(a.id)
+  if (lg?.state === 'ok') G.imgPlane(lg, x, y, s, s, 0)
+  else
+    text(String(a.name || '?')[0].toUpperCase(), x + s / 2, y + s / 2, {
+      size: Math.round(s * 0.8),
+      weight: 700,
+      color: hashCol(a.name),
+      align: 'c',
+    })
+}
+
 /** The apps a relay uses, in order, as names with an arrow between them. An app that is not connected is amber. Returns the width. */
 function flow(x, y, w, apps) {
   let cx = x
   for (const [i, a] of apps.entries()) {
     const nw = mw(a.name, 12.5, 500)
-    if (cx + nw + 44 > x + w && i) {
+    if (cx + nw + 41 > x + w && i) {
       text(`+${apps.length - i}`, cx + 4, y, { size: 12, color: '#8c8a84', nb: 1 })
       return
     }
@@ -49,40 +62,47 @@ function flow(x, y, w, apps) {
       icon('arrow', cx + 6, y, 11, '#6f6d68', 1.5)
       cx += 20
     }
-    tile(cx, y - 9, 18, a.name, hashCol(a.name), '', a.id)
+    mark(a, cx, y - 8, 16)
     const off = a.kind !== 'builtin' && a.status !== 'connected' && a.status !== 'connecting'
-    text(a.name, cx + 24, y, { size: 12.5, weight: 500, color: off ? '#d99a1f' : '#bdbbb5', nb: 1 })
-    cx += nw + 32
+    text(a.name, cx + 21, y, { size: 12.5, weight: 500, color: off ? '#d99a1f' : '#bdbbb5', nb: 1 })
+    cx += nw + 29
   }
 }
 
-/** One relay as a card. Returns its height. */
-function relayCard(r, x, y, w) {
+/** The thin line between two rows. */
+const between = (x, y, w, i) => i && rect(x, y - 5, w, 1, '#33332f')
+
+/** One relay as a row. Returns its height. */
+function relayRow(r, x, y, w, i) {
   const id = `rly:${r.id}`,
     apps = r.apps || [],
     busy = RL.busy.has(r.id),
     h = apps.length ? 108 : 86,
-    iw = w - PAD * 2
-  rect(x, y, w, h, H_(id) ? '#262524' : '#212020', { r: 12, stroke: '#2f2e2c' })
+    iw = w
+  between(x, y, w, i)
   hit(x, y, w, h, id, () => openRelay(r.id))
-  rect(x + PAD, y + 18, 7, 7, relayColour(r), { r: 3.5 })
-  line(r.title, x + PAD + 16, y + 21, iw - 70, { size: 14, weight: 600, color: r.on ? '#f1efe9' : '#a3a19b' })
-  G.toggle(x + w - PAD - 32, y + 22, !!r.on, `rlt:${r.id}`, () => setRelay(r, !r.on))
+  rect(x, y + 18, 7, 7, relayColour(r), { r: 3.5 })
+  line(r.title, x + 16, y + 21, iw - 70, {
+    size: 14,
+    weight: 600,
+    color: H_(id) ? '#ffffff' : r.on ? '#f1efe9' : '#a3a19b',
+  })
+  G.toggle(x + w - 32, y + 22, !!r.on, `rlt:${r.id}`, () => setRelay(r, !r.on))
   let ly = y + 43
-  line(r.what, x + PAD, ly, iw, { size: 13, color: '#a9a7a1' })
+  line(r.what, x, ly, iw, { size: 13, color: '#a9a7a1' })
   if (apps.length) {
     ly += 22
-    flow(x + PAD, ly, iw, apps)
+    flow(x, ly, iw, apps)
   }
   ly += 23
   // when it runs on the left, how it stands on the right: the problem when there is one, else the last run
   const when = whenLine(r)
-  line(when, x + PAD, ly, iw * 0.5, { size: 12, color: '#7d7b75' })
+  line(when, x, ly, iw * 0.5, { size: 12, color: '#7d7b75' })
   const left = Math.min(mw(when, 12), iw * 0.5) + 20,
     say = busy ? 'Running…' : r.problem || lastLine(r)
   let s = say
   while (s.length > 3 && mw(s, 12) > iw - left) s = s.slice(0, -2)
-  text(s === say ? s : `${s.trimEnd()}…`, x + w - PAD, ly, {
+  text(s === say ? s : `${s.trimEnd()}…`, x + w, ly, {
     size: 12,
     color: !busy && r.problem ? relayColour({ ...r, on: true }) : '#8c8a84',
     align: 'r',
@@ -142,7 +162,7 @@ function mine(x, y, w, L) {
       'rln',
     )
   yy += 4
-  for (const r of shown) yy += relayCard(r, x, yy, w) + 8
+  for (const [i, r] of shown.entries()) yy += relayRow(r, x, yy, w, i) + 8
   if (list.length > shown.length)
     yy += hintLine(
       x,
@@ -261,7 +281,7 @@ function detail(x, y, w, r) {
 }
 
 /** One connected app as a row: its logo, its status and tools, and what can be done with it. */
-function appRow(a, x, y, w) {
+function appRow(a, x, y, w, i) {
   const id = `rlapp:${a.id}`,
     busy = RL.busy.has(`app:${a.id}`),
     [words, colour] = appStatus(a),
@@ -270,8 +290,8 @@ function appRow(a, x, y, w) {
     small = w < 520, // a phone: what can be done with it goes under it
     base = a.error ? 74 : 54,
     h = base + (small ? 26 : 0)
-  rect(x, y, w, h, '#212020', { r: 12, stroke: '#2f2e2c' })
-  tile(x + PAD, y + 12, 30, a.name, hashCol(a.name), '', a.id)
+  between(x, y, w, i)
+  mark(a, x, y + 16, 22)
   const acts = [
     up
       ? {
@@ -287,16 +307,16 @@ function appRow(a, x, y, w) {
     twice(`rlax:${a.id}`, 'Remove', () => appOp(a, 'remove')),
   ]
   const aw = acts.reduce((s, it) => s + mw(it.label, 12.5, it.on ? 600 : 500) + 20, 0),
-    room = w - 58 - PAD - (small ? 0 : aw)
-  line(a.name, x + 56, y + 19, room, { size: 14, weight: 600, color: '#f1efe9' })
-  rect(x + 56, y + 33, 6, 6, colour, { r: 3 })
-  line(up ? `${words} · ${n} tool${n === 1 ? '' : 's'}` : words, x + 67, y + 36, room - 11, {
+    room = w - 38 - (small ? 0 : aw)
+  line(a.name, x + 36, y + 19, room, { size: 14, weight: 600, color: '#f1efe9' })
+  rect(x + 36, y + 33, 6, 6, colour, { r: 3 })
+  line(up ? `${words} · ${n} tool${n === 1 ? '' : 's'}` : words, x + 47, y + 36, room - 11, {
     size: 12,
     color: '#8c8a84',
   })
-  if (a.error) line(a.error, x + 56, y + 57, w - 56 - PAD, { size: 12, color: '#e5534b' })
-  if (small) hintLine(x + 56, y + base - 2, w - 56 - PAD, acts, id)
-  else hintLine(x + w - PAD - aw, y + 19, aw, acts, id, true)
+  if (a.error) line(a.error, x + 36, y + 57, w - 36, { size: 12, color: '#e5534b' })
+  if (small) hintLine(x + 36, y + base - 2, w - 36, acts, id)
+  else hintLine(x + w - aw, y + 19, aw, acts, id, true)
   return h
 }
 
@@ -328,7 +348,7 @@ function apps(x, y, w, L) {
       'rlp',
     )
   yy += 4
-  for (const a of list) yy += appRow(a, x, yy, w) + 8
+  for (const [i, a] of list.entries()) yy += appRow(a, x, yy, w, i) + 8
   return yy - y
 }
 

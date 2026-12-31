@@ -121,7 +121,7 @@ const HANDLERS = {
   },
   plan(_l, _v, e, _m, m) {
     if (!m || !e.plan?.steps) return false
-    m.plan = e.plan // the checklist of the reply: the window pins it while the reply works
+    m.plan = e.plan // the checklist of the reply, drawn in the reply
     return true
   },
   tool_start: (_l, _v, e, _m, m) => (m ? onTool(m, e) : false),
@@ -270,6 +270,8 @@ export function createLive({
     pickFolder: (start) => json('/api/workspace/pick', { start }),
     /** The same window for files: { ok, paths }, { cancelled } or { error }. */
     pickFiles: (start) => json('/api/workspace/pick-files', { start }),
+    /** Keeps a pasted picture (base64) as a file on the daemon's computer: { ok, path } or { error }. */
+    pastePicture: (data) => json('/api/workspace/paste-picture', { data }),
     terminalStop: (id) => json('/api/terminal/stop', { id }),
     folders: () => json('/flow/zod/routines'),
     /** switch ({ on }) | save | remove | undo | approve | describe, on one routine folder by name; safe turns every routine's powers off */
@@ -291,7 +293,8 @@ export function createLive({
     relay: (id) => json(`/api/relays/${encodeURIComponent(id)}`),
     relayOp: (body) => json('/api/relays/op', body),
     relayAppOp: (id, act) => json(`/api/relays/apps/${encodeURIComponent(id)}/${act}`, {}),
-    contextWindow: async () => (await json('/flow/llm/window')).window || 128000,
+    /** { window, prompt, tools }: the model's window, and what every message carries besides the chat, in tokens */
+    contextWindow: () => json('/flow/llm/window'),
     compact: (runId) => json('/api/compact', { runId }),
     schedules: () => readRoutines(files),
     history: (ref) => readHistory(files, ref),

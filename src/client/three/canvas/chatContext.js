@@ -17,8 +17,10 @@ import { MONO } from './renderCore.js'
 const BAR = ['#3d7de0', '#f97316', '#14b8a6', '#f59e0b', '#8c8a84']
 // what each part of the memory is, said when it is pressed
 const WHAT = {
-  Messages: 'what you and I have said in this chat. A long chat is summarised when it fills up.',
-  'Tool results': 'what the steps I ran returned (files read, command output). Long ones are cut short.',
+  Messages:
+    'what you and I have said in this chat. When it fills up, the decision model sets aside what the chat no longer needs.',
+  'Tool results':
+    'what the steps of the reply I am working on returned (files read, command output). They leave the memory when the reply ends.',
   'Connector tools':
     'the list of what each connected app lets me do, sent with every message. Fewer apps connected means more room.',
   'System tools': 'the list of my own tools, sent with every message.',
@@ -31,7 +33,7 @@ export function context(_b, X, c, width) {
   return plain(X, c, width, (x, y, w) => {
     const msgs = msgsOf(st.sel).filter((m) => !m.local),
       servers = (CX.servers || []).filter((v) => v.status === 'connected'),
-      base = contextParts(msgs, servers, CX.win, conv(st.sel)?.ctx || 0),
+      base = contextParts(msgs, servers, CX.win, conv(st.sel)?.ctx || 0, CX.fixed),
       info = WS.info || {},
       todos = WS.todos?.[st.sel] || [],
       routinesOn = CX.folders?.routines || [],

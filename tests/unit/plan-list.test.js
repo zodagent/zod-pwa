@@ -12,7 +12,6 @@ import {
   planTool,
   publishNodes,
   reduce,
-  windowRows,
 } from '../../src/shared/plan-list.js'
 
 const states = (l) => l.steps.map((s) => s.state)
@@ -75,17 +74,6 @@ test('counts, the header and the folded line say where the plan stands', () => {
       ],
     }),
   ).toBe('Plan finished 1 of 2 · 1 failed')
-})
-
-test('a long plan shows a window around the step in progress, and says how many are cut', () => {
-  let l = set(Array.from({ length: 12 }, (_, i) => `s${i + 1}`))
-  for (let n = 1; n <= 8; n++) l = reduce(l, { op: 'done', step: n }).list
-  const w = windowRows(l.steps, 7)
-  expect(w.rows).toHaveLength(7)
-  expect(w.rows.some((r) => r.state === 'doing')).toBe(true)
-  expect(w.before + w.after + 7).toBe(12)
-  expect(w.rows[0].n).toBe(w.before + 1)
-  expect(windowRows(set(['a', 'b']).steps)).toMatchObject({ before: 0, after: 0 })
 })
 
 test('the decision model sees the plan in one short line', () => {

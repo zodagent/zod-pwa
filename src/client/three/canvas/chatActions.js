@@ -9,7 +9,7 @@ import {
   serverSettings,
 } from '../zodLive.js'
 import { conv, dirty, folderNow, folderProject, msgsOf, NO_FOLDER, projOfConv, select, st } from './appState.js'
-import { withAttached } from './attached.js'
+import { withAttached, wordsFirst } from './attached.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { relaysOn } from './daemonNeeded.js'
@@ -218,6 +218,7 @@ if (LIVE) {
       void G.liveTodos(e.runId)
     }
     if (e.kind === 'usage' && e.runId && conv(e.runId)) conv(e.runId).ctx = e.used
+    if (e.kind === 'compact') G.compactEvent?.(e)
     if (e.kind === 'error' && e.runId)
       LIVE.noteOp('add', {
         item: {
@@ -245,7 +246,6 @@ if (LIVE) {
       if (st.stick) st.chatSc = Infinity
       dirty()
     }
-    if (r.ended && e.runId === st.sel) G.maybeAutoCompact?.()
     if (r.ended && e.runId === st.sel) liveNext()
     else if (r.ended) {
       V.persist()
@@ -319,6 +319,7 @@ export async function liveHydrate() {
   try {
     const r = await LIVE.state()
     takeServerSettings({ settings: r?.data?.settings })
+    G.carryCompactAt?.()
     G.syncWall?.()
     G.applyLook()
     liveModel()
@@ -404,16 +405,17 @@ if (LIVE)
     if (!document.hidden && (st.view === 'Routines' || st.view === 'Home' || st.bgRuns)) liveRoutines()
   }, 6000)
 
-// files can also be dropped or pasted anywhere in the window while a chat or the home screen is open: they are attached by path (attachMenu.js)
+// files can also be dropped or pasted anywhere in the window while a chat or the home screen is open: they are attached by path (attachMenu.js), a pasted picture by the path the daemon keeps it at
 {
   const ac = new AbortController(),
     usable = () => LIVE && (st.view === 'chat' || st.view === 'Home') && !st.modal
   window.addEventListener(
     'paste',
     (e) => {
-      if (!e.clipboardData?.files?.length || !usable()) return
+      const files = Array.from(e.clipboardData?.files || [])
+      if (!files.length || !usable() || wordsFirst(files, e.clipboardData.getData('text/plain'))) return
       e.preventDefault()
-      G.takeFiles(e.clipboardData)
+      G.takeFiles(e.clipboardData, true)
     },
     { signal: ac.signal },
   )

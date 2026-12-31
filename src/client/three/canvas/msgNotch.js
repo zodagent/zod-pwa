@@ -28,7 +28,7 @@ const TONE = {
   list: '#4f86e8',
   pencil: '#e8b84a',
 }
-const slotW = (ic) => 15 + 6 + mw(LABEL[ic] || '', 12, 500) + 18
+const slotW = (ic, gap = 18) => 15 + 6 + mw(LABEL[ic] || '', 12, 500) + gap
 
 /** How wide the actions are with their words (so a bubble can be made wide enough for them). */
 export const actionsWidth = (ics) => ics.reduce((n, ic) => n + slotW(ic), 0) + 4
@@ -37,11 +37,15 @@ export const actionsWidth = (ics) => ics.reduce((n, ic) => n + slotW(ic), 0) + 4
  * @param {number} x left edge of the actions (their right edge with align 'r')
  * @param {number} y the lower edge of the message they sit under (or the top of their row when they are inside it)
  * @param {{ ic: string, id: string, fn: (x: number, y: number) => void, on?: boolean }[]} items
- * @param {{ near?: boolean, align?: 'l' | 'r', color?: string, inside?: boolean }} [o] inside: the message's own ground carries them
+ * @param {{ near?: boolean, align?: 'l' | 'r', color?: string, inside?: boolean, room?: number }} [o] inside: the message's own ground carries them; room: the width they have (they move closer, then lose their words, to fit it)
  * @returns {number} their width
  */
-export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1c1b', inside = false } = {}) {
-  const w = actionsWidth(items.map((i) => i.ic))
+export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1c1b', inside = false, room = 0 } = {}) {
+  const full = actionsWidth(items.map((i) => i.ic)),
+    over = room ? Math.max(0, full - 22 - room) : 0, // (the last one needs no gap after it)
+    gap = 18 - Math.ceil(over / Math.max(1, items.length - 1)),
+    bare = gap < 8, // too narrow for the words: the icons alone
+    w = bare ? items.length * 34 : full - (18 - gap) * items.length
   const nx = align === 'r' ? x - w : x
   const live = near || items.some((i) => H_(i.id))
   // plain icons with a word each, on the message's own ground: faint until the pointer is near, in its own colour under the pointer and when on
@@ -50,8 +54,8 @@ export function msgNotch(x, y, items, { near = false, align = 'l', color = '#1d1
   let cx = nx // the first icon's left edge is the message text's left edge
   items.forEach((it) => {
     const hv = H_(it.id),
-      lab = LABEL[it.ic] || '',
-      sw = slotW(it.ic),
+      lab = bare ? '' : LABEL[it.ic] || '',
+      sw = bare ? 34 : slotW(it.ic, gap),
       tone = TONE[it.ic] || '#e8b84a',
       col = it.on || hv ? tone : live ? '#c9c7c1' : '#a3a19b'
     icon(it.ic, cx + 7.5, cy, 15, col, 1.5, !!it.on)

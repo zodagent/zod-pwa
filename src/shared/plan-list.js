@@ -44,21 +44,6 @@ export function foldedLine(plan) {
     : `Plan done ${c.done} of ${c.of}`
 }
 
-/** Which steps to show when there are more than fit: a window around the one being worked on, and how many are cut above and below. */
-export function windowRows(steps, cap = 7) {
-  if (steps.length <= cap) return { rows: steps.map((s, i) => ({ ...s, n: i + 1 })), before: 0, after: 0 }
-  const at = Math.max(
-      0,
-      steps.findIndex((s) => s.state === 'doing'),
-    ),
-    from = Math.max(0, Math.min(steps.length - cap, at - 2))
-  return {
-    rows: steps.slice(from, from + cap).map((s, i) => ({ ...s, n: from + i + 1 })),
-    before: from,
-    after: steps.length - from - cap,
-  }
-}
-
 /** The plan as the decision model sees it, one short line: "1 done: Map the repo · doing: Launch parallel audit · to do: Verify; Synthesize". '' when there is none. */
 export function planNote(plan) {
   const s = plan?.steps || []

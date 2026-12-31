@@ -41,12 +41,11 @@ export function drawReplyBand(x, foot, w) {
     top = foot - REPLY_H + 2,
     mid = top + 16,
     who = 'Replying to Zod',
-    tx = x + 38 + mw(who, 12.5, 600) + 10,
+    tx = x + 36 + mw(who, 12.5, 600) + 10,
     over = H_('rpgo')
-  rect(x, top, w, 32, '#2d2c2a', { r: 8 })
-  rect(x + 8, top + 8, 3, 16, INK, { r: 1.5 })
-  icon('reply', x + 25, mid, 14, INK, 1.6)
-  text(who, x + 38, mid, { size: 12.5, weight: 600, color: '#efede7', nb: 1 })
+  rect(x, top, w, 32, '#2d2c2a', { r: 16 })
+  icon('reply', x + 21, mid, 14, INK, 1.6)
+  text(who, x + 36, mid, { size: 12.5, weight: 600, color: '#efede7', nb: 1 })
   text(
     fit((t) => mw(t, 12.5), q.name, x + w - 40 - tx),
     tx,
@@ -59,17 +58,16 @@ export function drawReplyBand(x, foot, w) {
 }
 
 /** How wide a sent message has to be for its quote. */
-export const quoteWidth = (q, max) => Math.min(max, Math.ceil(mw(q.name, 13)) + 32)
+export const quoteWidth = (q, max) => Math.min(max, Math.ceil(mw(q.name, 13)) + 24)
 
 /** The quote at the top of a sent message. */
 export function drawQuote(q, x, top, w, id) {
   const mid = top + 11,
     col = H_(id) ? '#efede7' : '#a3a19b'
-  rect(x, top + 2, 3, 18, INK, { r: 1.5 })
-  icon('reply', x + 16, mid, 13, col, 1.5)
+  icon('reply', x + 7, mid, 13, col, 1.5)
   text(
-    fit((t) => mw(t, 13), q.name, w - 28),
-    x + 28,
+    fit((t) => mw(t, 13), q.name, w - 20),
+    x + 20,
     mid,
     { size: 13, color: col, nb: 1 },
   )

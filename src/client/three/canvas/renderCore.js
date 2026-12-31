@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { refreshFavicon } from '../favicon.js'
-import { baseOf, greyOf, hslHex, mixHex, stopsOf, toHex, toHsl } from '../lookColours.js'
+import { baseOf, greyOf, hslHex, lightInk, mixHex, stopsOf, toHex, toHsl } from '../lookColours.js'
 import { MIR } from './bidi.js'
 import { G, V } from './shared.js'
 
@@ -171,7 +171,8 @@ V.PALKEY = ''
 
 export { hslHex, mixHex, toHex, toHsl }
 
-const tcache = new Map()
+const tcache = new Map(),
+  icache = new Map()
 
 const ACC = {
   '#d97757': 'primary',
@@ -244,9 +245,22 @@ export function T(c) {
   return v
 }
 
+/** T() for letters and icons: on a light page a colour (the gold, a link, a green) is darkened until it reads. Fills keep T(). */
+export function TI(c) {
+  const v = T(c)
+  if (V.THEME === 'dark' || typeof v !== 'string' || v[0] !== '#' || v.length !== 7) return v
+  let k = icache.get(v)
+  if (!k) {
+    k = lightInk(v, T('#1d1c1b'))
+    icache.set(v, k)
+  }
+  return k
+}
+
 export function setTheme(t) {
   V.THEME = t
   tcache.clear()
+  icache.clear()
   stopsKey = ''
   document.body.style.background = T('#1d1c1b')
   V.renderer.setClearColor(new THREE.Color(T('#1d1c1b')))

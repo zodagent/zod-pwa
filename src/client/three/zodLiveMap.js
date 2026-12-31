@@ -14,6 +14,7 @@ const fromStored = (m, at, model) => {
       r: 'u',
       ...userParts(m.text, m.files),
       ts: at,
+      ...(m.aside ? { aside: true } : {}),
     }
   const t = String(m.text || '')
   const msg = {
@@ -28,6 +29,8 @@ const fromStored = (m, at, model) => {
     tools: tools.map((x) => ({ ...x })),
   }
   if (m.error) msg.error = friendlyError(m.error.message || m.error)
+  if (m.aside) msg.aside = true // a compaction set it aside: read here, no longer given to the model
+  if (m.compact) Object.assign(msg, { compact: m.compact, carried: String(m.kept || '').length })
   if (Array.isArray(m.plan?.steps)) msg.plan = m.plan // the checklist the reply kept
   return msg
 }
@@ -190,8 +193,11 @@ export function contextParts(msgs, servers, win, real = 0, fixed = {}) {
   let msg = 0
   let tool = 0
   for (const m of msgs || []) {
-    msg += String(m.t || '').length
-    for (const r of m.tools || []) tool += JSON.stringify(r.args || {}).length + String(r.result || '').length
+    if (m.compact)
+      msg += m.carried || 0 // the note of a compaction: the model is given what it carries on, not its words
+    else if (!m.aside) msg += String(m.t || '').length // set aside: still here to read, no longer sent
+    if (m.streaming)
+      for (const r of m.tools || []) tool += JSON.stringify(r.args || {}).length + String(r.result || '').length
   }
   const mcp = (servers || []).reduce(
     (t, sv) => t + (sv.tools || []).reduce((n, x) => n + String(x.description || x.name || '').length, 0),
@@ -200,7 +206,7 @@ export function contextParts(msgs, servers, win, real = 0, fixed = {}) {
   const counts = [
     msg * TOKENS_PER_CHAR,
     tool * TOKENS_PER_CHAR,
-    mcp * TOKENS_PER_CHAR,
+    fixed.tools === undefined ? mcp * TOKENS_PER_CHAR : 0, // the measured tool list has the connectors' tools in it
     fixed.tools ?? TOOLS_TOKENS,
     fixed.prompt ?? PROMPT_TOKENS,
   ].map(Math.round)

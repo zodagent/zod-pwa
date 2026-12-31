@@ -1,7 +1,7 @@
 // Themes in the chat, made entirely by the decision model, the way the Jev colour demo does it. You type a phrase (or take the wallpaper) and the model
 // answers "which of these colours does this phrase (or picture) evoke?" as a probability for each named colour, drawn as stripes as wide as their
 // probability; in the same request it says whether the interface is dark or light and which colours are its main, second and accent. Press stripes to
-// choose those yourself. The built-in themes are sentences the model makes the colours of, once. With no decision model there is nothing to make
+// choose those yourself. The answer is offered twice, as a dark theme and as a light one (the same colours, one question): press the one you want. The built-in themes are sentences the model makes the colours of, once. With no decision model there is nothing to make
 // a theme from, and this says so.
 
 import { THEME_SENTENCES } from '../../../shared/theme-sentences.js'
@@ -42,10 +42,11 @@ const T = {
   answer() {
     return this.res && this.res.q === this.q.trim() ? this.res : null
   },
-  make() {
+  /** `mode`: the one of the two that was pressed; Enter takes the one the model said. */
+  make(mode) {
     const a = this.answer()
     if (!a) return
-    const p = G.themeFromColors?.(a.q, a, this.picks.map((i) => a.stripes[i]).filter(Boolean))
+    const p = G.themeFromColors?.(a.q, inMode(a, mode), this.picks.map((i) => a.stripes[i]).filter(Boolean))
     note(
       p ? 'success' : 'danger',
       p
@@ -67,6 +68,43 @@ const T = {
     this.res = null
     note('info', `Reading the colours of the wallpaper (${pic}) and asking the decision model what they evoke.`)
   },
+}
+
+const inMode = (a, mode) => (mode ? { ...a, mode } : a)
+
+// a colour drawn as it is: a hex one would be turned into the theme in use, and the dark strip would look light in a light window
+const exact = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+
+/** The model's answer as a dark theme and as a light one: a word and a strip of the theme's own colours on each line, the one the model said lit. Returns the height used. */
+function twoModes(a, x, y, w) {
+  const picks = T.picks.map((i) => a.stripes[i]).filter(Boolean),
+    left = 58,
+    row = 34
+  ;['dark', 'light'].forEach((mode, i) => {
+    const p = G.colourPalette(inMode(a, mode), picks),
+      id = `thm${mode}`,
+      label = mode === 'dark' ? 'Dark' : 'Light',
+      on = a.mode === mode,
+      my = y + i * row + 12
+    text(label, x, my, { size: 13.5, weight: 600, color: H_(id) ? '#ffffff' : on ? '#e8b84a' : '#8c8a84', nb: 1 })
+    if (H_(id)) rect(x, my + 9, mw(label, 13.5, 600), 1, '#ffffff', { opacity: 0.6 })
+    let sx = x + left
+    ;[
+      [p.b1, 34],
+      [p.b2, 14],
+      [p.b3, 10],
+      [p.content, 12],
+      [p.primary, 14],
+      [p.secondary, 9],
+      [p.accent, 7],
+    ].forEach(([hex, share], k, all) => {
+      const bw = k === all.length - 1 ? x + w - sx : Math.round(((w - left) * share) / 100)
+      rect(sx, my - 12, bw, 24, exact(hex))
+      sx += bw
+    })
+    hit(x - 4, my - 16, w + 8, row - 2, id, () => T.make(mode))
+  })
+  return row * 2 - 10
 }
 
 function themes(_b, X, c, width) {
@@ -137,7 +175,7 @@ function themes(_b, X, c, width) {
       const bw = i === list.length - 1 ? x + w - sx : Math.max(3, Math.round((s.p / total) * w)),
         id = `ths${i}`,
         pick = T.picks.indexOf(i)
-      rect(sx, y + 50, bw, 56, s.hex)
+      rect(sx, y + 50, bw, 56, a ? exact(s.hex) : s.hex)
       if (pick >= 0) {
         rect(sx, y + 102, bw, 4, '#ffffff')
         text(ROLES[pick], sx + bw / 2, y + 120, { size: 10.5, weight: 700, color: '#e8b84a', align: 'c', nb: 1 })
@@ -153,14 +191,13 @@ function themes(_b, X, c, width) {
     })
     // what the model said, and the six colours the theme will have
     let used = 132
-    const mk = a ? G.colourPalette?.(a, T.picks.map((i) => a.stripes[i]).filter(Boolean)) : pal
     if (T.q.trim())
       text(
         a
           ? `${a.model}: ${a.stripes
               .slice(0, 3)
               .map((q) => `${q.name} ${Math.round(q.p * 100)}%`)
-              .join('  ·  ')}  ·  ${mk.mode}`
+              .join('  ·  ')}`
           : T.err
             ? `needs a decision model: ${T.err.slice(0, 90)}`
             : 'asking the decision model…',
@@ -169,12 +206,9 @@ function themes(_b, X, c, width) {
         { size: 11.5, color: T.err ? '#d99a1f' : '#8c8a84', nb: 1 },
       )
     used = 156
-    ;[mk.b1, mk.b2, mk.content, mk.primary, mk.secondary, mk.accent].forEach((hex, i) => {
-      rect(x + i * 26, y + used, 20, 20, hex, { r: 5, stroke: '#4a4945' })
-    })
-    used += 34
+    // (with no answer yet the strip above is already the look in use: no second row of colours)
+    if (a) used += twoModes(a, x, y + used, w) + 14
     const chips = [
-      ...(a ? [{ label: 'Apply', on: true, fn: () => T.make() }] : []),
       { label: 'From wallpaper', fn: () => T.fromWallpaper() },
       {
         label: 'Zod’s own',
@@ -187,15 +221,15 @@ function themes(_b, X, c, width) {
         },
       },
     ]
-    // the actions are hints, not buttons: small plain words in a line, each one pressable (Apply in gold)
+    // the actions are hints, not buttons: small plain words in a line, each one pressable
     let hx = x
     chips.forEach((c, i) => {
       const id = `thc${i}`,
-        tw = mw(c.label, 12.5, c.on ? 600 : 500)
+        tw = mw(c.label, 12.5, 500)
       text(c.label, hx, y + used + 8, {
         size: 12.5,
-        weight: c.on ? 600 : 500,
-        color: c.on ? '#e8b84a' : H_(id) ? '#ffffff' : '#8c8a84',
+        weight: 500,
+        color: H_(id) ? '#ffffff' : '#8c8a84',
         nb: 1,
       })
       if (H_(id)) rect(hx, y + used + 17, tw, 1, '#ffffff', { opacity: 0.6 })

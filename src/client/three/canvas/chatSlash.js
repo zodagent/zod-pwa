@@ -87,8 +87,7 @@ G.slash = (cmd, arg, said) => {
   }
   if (cmd === '/compact') {
     msgsOf(st.sel).push({ r: 'u', t: said, ts: Date.now(), local: true })
-    note('info', 'Compacting this chat…')
-    compactNow()
+    void compactNow()
     return true
   }
   return false

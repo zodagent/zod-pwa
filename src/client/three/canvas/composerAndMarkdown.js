@@ -12,7 +12,7 @@ import { codeSegs, mdBlocks } from './markdownParser.js'
 import { listLayout } from './mdList.js'
 import { composerHint } from './msgNotch.js'
 import { pickBackdrop, takeSugg } from './pickEngine.js'
-import { AN, anim, MONO, store, T } from './renderCore.js'
+import { AN, anim, MONO, store, TI } from './renderCore.js'
 import { send } from './sendAndReply.js'
 import { settingsBlock } from './settingsBlock.js'
 import { G, V } from './shared.js'
@@ -38,7 +38,7 @@ export function codeLine(line, x, y) {
       g.textBaseline = 'middle'
       let cx_ = 1
       codeSegs(line).forEach(([t, col]) => {
-        g.fillStyle = T(col)
+        g.fillStyle = TI(col)
         g.fillText(t, cx_, midY(h))
         cx_ += g.measureText(t).width
       })
@@ -62,7 +62,7 @@ function drawCode(b, X, c, width) {
     h = 38 + lines.length * 19 + 10,
     id = `cc${Math.round(top)}`
   rect(X, top, width, h, '#1b1b1a', { r: 10, stroke: '#33332f' })
-  rect(X + 1, top + 1, width - 2, 30, '#222221', { r: 9 })
+  rect(X + 1, top + 1, width - 2, 30, '#2a2a28', { r: 9 })
   text(b.lang || 'text', X + 14, top + 16, { size: 11.5, fam: MONO, color: '#8c8a84' })
   const cw_ = 64
   if (H_(id)) rect(X + width - cw_ - 8, top + 5, cw_, 22, '#33332f', { r: 6 })

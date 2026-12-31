@@ -263,7 +263,7 @@ export async function bootWall() {
       st.wp = { cat: 'all', type: 'desktop', color: 'all' } // first run: a random picture from the service
       const l = await apiList(1)
       st.wp = f
-      if (l[0]) await setWall(l[0], true)
+      if (l[0] && !wall.t[1] && !wall.loading) await setWall(l[0], true) // (one chosen on the splash meanwhile stays)
     } catch (_e) {
       /* offline: solid background */
     }

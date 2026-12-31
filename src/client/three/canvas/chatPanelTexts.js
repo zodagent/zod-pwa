@@ -58,7 +58,7 @@ export const PANELS = {
     ask: 'What can I do here?',
     follow: [],
     md: () =>
-      `Everything in Zod is here in the chat. Press a tile, or type its name (for example *${relayWord('relays', 'routines')}* or *settings*). Anything else you say, I will do.\n\n${fence('zod-home')}`,
+      `Everything in Zod is here in the chat. Press a line, or type its name (for example *${relayWord('relays', 'routines')}* or *settings*). Anything else you say, I will do.\n\n${fence('zod-home')}`,
   },
   wallpaper: {
     ask: 'Change my wallpaper',

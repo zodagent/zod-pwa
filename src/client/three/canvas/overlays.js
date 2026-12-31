@@ -123,6 +123,7 @@ function drawRightRail() {
     CX.servers.filter((v) => v.status === 'connected'),
     CX.win,
     conv(st.sel)?.ctx || 0,
+    CX.fixed,
   )
   b2('qc', 168, 'box', `Context  ${ctx.pct}% used`, () => {
     st.rpMini = false

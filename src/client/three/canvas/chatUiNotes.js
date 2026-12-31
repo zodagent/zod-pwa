@@ -93,6 +93,7 @@ function contextData() {
     (CX.servers || []).filter((v) => v.status === 'connected'),
     CX.win,
     conv(st.sel)?.ctx || 0,
+    CX.fixed,
   )
   return `${b.pct}% of the model's memory is used (${b.used} of ${b.win} tokens). What takes it: ${list(b.rows, (r) => `${r.name} ${r.tokens}`, 8)}`
 }

@@ -1,6 +1,6 @@
 import { ICONS } from '../icons.js'
 import { occAdd, plane } from './drawPrimitives.js'
-import { SH, SHL, T } from './renderCore.js'
+import { SH, SHL, TI } from './renderCore.js'
 import { V } from './shared.js'
 
 export const I = {
@@ -413,8 +413,8 @@ export function icon(name, x, y, size = 18, color = '#b9b7b1', lw = 1.5, fill = 
     size,
     (g) => {
       const lp = LUCIDE(name)
-      g.strokeStyle = T(color)
-      g.fillStyle = T(color)
+      g.strokeStyle = TI(color)
+      g.fillStyle = TI(color)
       g.lineCap = 'round'
       g.lineJoin = 'round'
       if (lp) {

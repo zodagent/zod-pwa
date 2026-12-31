@@ -87,6 +87,30 @@ export function pathsIn(text, names) {
   return out
 }
 
+/** Is this clipboard words that brought a picture of themselves along (cells of a spreadsheet, a piece of a document)? Then the words are what is pasted. */
+export function wordsFirst(files, text) {
+  const t = String(text || '').trim(),
+    drawn = files.every((f) => /^image\//.test(f.type) && /^image\.\w+$/.test(f.name))
+  return (
+    !!t &&
+    drawn &&
+    !/^\S+:\/\/\S+$/.test(t) &&
+    !pathsIn(
+      t,
+      files.map((f) => f.name),
+    ).length
+  )
+}
+
+/** What came of giving the daemon a pasted picture to keep: { path } or { error }. */
+export function pasteOutcome(answer) {
+  if (answer?.ok && answer.path) return { path: answer.path }
+  const why = String(answer?.error || '')
+  if (/not in the daemon's hub yet|not available in the browser/i.test(why))
+    return { error: 'Update your Zod daemon to paste pictures' }
+  return { error: `The picture was not attached${why ? `: ${why}` : ''}` }
+}
+
 /** What came of asking the daemon for its file or folder window: { paths }, { error }, or {} when the person closed it. */
 export function filesOutcome(status, answer) {
   if (!status?.paired) return { error: 'Attaching a file needs the Zod daemon: install and pair it first' }

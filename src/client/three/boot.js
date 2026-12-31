@@ -10,6 +10,17 @@ import { installHubFetch } from '../runtime/hub.js'
 import { installRemoteLogger } from '../runtime/remote-logger.js'
 import { startSplashGate } from './splashGate.js'
 
+// The code is here (three.js too: this module imports it), so the "Could not load Zod" notice in index.html is not for this page: from now on a wait is a wait for the
+// daemon, and the splash says so. If the files came late and the notice is already up, the splash is put back.
+window.__zodCode = 1
+if (window.__zbootFail) {
+  const z = document.getElementById('zboot')
+  if (z) {
+    z.innerHTML = window.__zbootHTML || ''
+    window.__zboot?.(z)
+  }
+}
+
 // An installable app: a page served over http(s) (the desktop window is views:// and has no service worker) registers the worker that lets it
 // open its shell with no server. A failed registration changes nothing.
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))

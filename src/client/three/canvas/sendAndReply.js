@@ -177,27 +177,6 @@ export function send(t, attOverride) {
   reply(id, t)
 }
 
-export function compactChat() {
-  const l = msgsOf(st.sel)
-  if (l.length < 4) {
-    toast('Nothing to compact yet')
-    return
-  }
-  const keep = l.slice(-2)
-  st.msgs[st.sel] = [
-    {
-      r: 'a',
-      t: 'Earlier messages were compacted into a short summary to free up room.',
-      shown: 999,
-      ts: Date.now(),
-      model: st.model,
-    },
-  ].concat(keep)
-  V.persist()
-  toast('Chat { compacted')
-  dirty()
-}
-
 function zodSay(md) {
   const id = st.sel
   msgsOf(id).push({
@@ -253,7 +232,7 @@ export function paletteItems(qq, lim) {
         openFolderPicker()
       },
     },
-    { label: 'Compact the chat', hint: 'Ctrl Shift K', ic: 'diff', fn: () => compactChat() },
+    { label: 'Compact the chat', hint: 'Ctrl Shift K', ic: 'diff', fn: () => G.compactNow() },
     {
       label: 'Switch Ask / Auto',
       hint: 'Ctrl Shift A',

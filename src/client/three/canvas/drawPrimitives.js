@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { flip, isRtl } from './bidi.js'
 import { tr, trKnown } from './i18n.js'
-import { AN, add, anim, COL, DPR, MONO, SANS, SPS, snap, T } from './renderCore.js'
+import { AN, add, anim, COL, DPR, MONO, SANS, SPS, snap, T, TI } from './renderCore.js'
 import { G, V } from './shared.js'
 
 export function slidePill(grp, x, y, w, h, r, fill, stroke) {
@@ -456,7 +456,7 @@ export function text(str, x, y, o = {}) {
     h,
     (g) => {
       g.font = font(size, weight, fam)
-      g.fillStyle = T(color)
+      g.fillStyle = TI(color)
       g.textBaseline = 'middle'
       g.textAlign = 'left'
       g.direction = rtl ? 'rtl' : 'ltr'
@@ -531,7 +531,7 @@ export function runs(list, x, y, size = 15, fam = SANS, rtl = false) {
           g.fillStyle = T(COL.codeFg)
           g.fillText(p.t, c + 6, midY(h))
         } else {
-          g.fillStyle = T(p.k === 'b' ? COL.bold : p.k === 'link' ? COL.link : COL.body)
+          g.fillStyle = TI(p.k === 'b' ? COL.bold : p.k === 'link' ? COL.link : COL.body)
           g.fillText(p.t, c, midY(h))
           if (p.k === 'link') g.fillRect(c, h / 2 + size * 0.62, p.w, 1)
         }

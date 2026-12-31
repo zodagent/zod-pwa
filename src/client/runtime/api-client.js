@@ -54,8 +54,11 @@ export async function initApiClient() {
     // failed boot used to install nothing and never try again.
     for (let attempt = 1; attempt <= 8; attempt++) {
       try {
-        const res = await fetch('/api/bootstrap')
-        info = await res.json()
+        // a daemon that takes the call and never answers must not hold the page for ever
+        info = await Promise.race([
+          fetch('/api/bootstrap').then((res) => res.json()),
+          new Promise((_, no) => setTimeout(() => no(new Error('no answer in 5 s')), 5000)),
+        ])
       } catch (e) {
         log.error(`initApiClient: /api/bootstrap failed (attempt ${attempt})`, e)
         info = null

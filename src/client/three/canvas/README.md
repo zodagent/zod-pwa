@@ -30,7 +30,7 @@ Every file is named for what it holds. The first ones were once numbered `p01`..
 | `uiControls.js` | layout, switches, pills, sliders | p30 |
 | `chatView.js` | the chat column and the sidebar's chat list | p31 |
 | `sidebarRows.js`, `sidebar.js` | the sidebar | p32, p33 |
-| `composerSwitch.js`, `compactControl.js`, `compactAt.js` | the switches of the bar under the message box (the folder one is in the sidebar too), and the compact slider on the context message's memory bar | new |
+| `composerSwitch.js`, `compactControl.js`, `compactAt.js`, `autoCompact.js` | the switches of the bar under the message box (the folder one is in the sidebar too), and the compact slider on the context message's memory bar, with the progress and result of a compaction (the daemon does it) | new |
 | `settingsNetwork.js`, `settingsSections.js`, `settingsSchema.js`, `settingsPage.js` | Settings | p34, p35, p36, p37 |
 | `sidePanels.js` | panels that slide in over the app, search results | p38 |
 | `modals.js` | pop-ups, the search page, the logo | p39 |
@@ -56,6 +56,7 @@ The chat's quiet style and the components in it (added since):
 | `chatUi.js`, `chatUiData.js`, `chatUiPick.js` | components a decision model composes (`shared/ui-spec.js`): forms, views of the person's data, dashboards, the Jev playground, a calendar and a time grid |
 | `chatDemo.js` | `/demo` (every block), `/demo jev`, `/demo splash` |
 | `msgNotch.js`, `toolPanel.js`, `toolsGroup.js`, `toolRunLine.js`, `approvalCard.js` | the actions inside a message, the tool calls of a reply (grouped, with a headline), and approvals |
+| `splashPill.js` | the notch on the splash's picture: use this wallpaper with a dark or light theme made from it |
 | `chatPanels.js`, `chatPanelTexts.js`, `wallTile.js`, `wallWarm.js`, `chatThemes.js`, `themeChat.js` | wallpaper and theme blocks in the chat |
 | `relaysPage.js`, `relays.js`, `relayWords.js` | Relays: the page (My relays, one relay, Connected apps), what the daemon has and the actions, the words. An older daemon keeps routines and connectors |
 | `chatContext.js`, `chatUsage.js`, `chatSteps.js`, `chatConnectors.js` | context, usage, the step account and connectors, each as a quiet block |

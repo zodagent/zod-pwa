@@ -4,10 +4,11 @@
 // Each card is drawn flat like everything else, then lifted into its own 3D group (turned about its middle and pushed back along z).
 import * as THREE from 'three'
 import { MODALS } from './appCatalog.js'
-import { dirty, msgsOf, select, st } from './appState.js'
+import { dirty, H_, msgsOf, select, st } from './appState.js'
 import { rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { anim, DS, LAYERS } from './renderCore.js'
+import { sayWords } from './sayWords.js'
 import { G, V } from './shared.js'
 import { wrap } from './uiControls.js'
 
@@ -27,8 +28,8 @@ function chats() {
 
 const preview = (id) => {
   const list = msgsOf(id) || [],
-    last = [...list].reverse().find((m) => m?.t)
-  return { n: list.length, text: last ? String(last.t).replace(/\s+/g, ' ').slice(0, 220) : 'Nothing said yet.' }
+    last = [...list].reverse().find((m) => sayWords(m?.t))
+  return { n: list.length, text: last ? sayWords(last.t).slice(0, 220) : 'Nothing said yet.' }
 }
 
 function openDeck() {
@@ -64,8 +65,8 @@ function card(c, x, y, o, t) {
   const layer = LAYERS[1],
     from = layer.children.length,
     pv = preview(c.id)
-  rect(x, y, CW, CH, '#2a2a28', { r: 18, stroke: t === 0 ? DS.accent : '#454543', sw: t === 0 ? 1.6 : 1 })
-  rect(x, y, CW, 6, t === 0 ? DS.accent : '#454543', { r: 3, opacity: 0.8 })
+  rect(x, y, CW, CH, '#2a2a28', { r: 0 }) // flat: no border, the front one has a gold strip
+  rect(x, y, CW, 4, t === 0 ? DS.accent : '#454543')
   let title = String(c.title || 'Chat')
   if (title.length > 30) title = `${title.slice(0, 29)}…`
   text(title, x + 22, y + 38, { size: 17, weight: 600, color: '#f1efe9' })
@@ -93,7 +94,8 @@ MODALS.deck = () => {
   deck.ids = list.map((c) => c.id)
   deck.to = clamp(deck.to, 0, Math.max(0, list.length - 1))
   deck.pos = anim('deckpos', deck.to, 9)
-  G.scrim(G.closeModal, 0.62)
+  G.scrim(G.closeModal, 0)
+  rect(0, 0, V.W, V.H, '#1d1c1b', { opacity: 0.97 }) // the page's own colour: the chat behind does not show through the words
   const cx = V.W / 2,
     cy = V.H / 2 - 10
   if (!list.length) {
@@ -140,16 +142,15 @@ MODALS.deck = () => {
   const n = list.length,
     at = Math.round(deck.pos) + 1
   text(`${at} of ${n}`, cx, cy + CH / 2 + 56, { size: 13, color: '#bdbbb5', align: 'c' })
-  text('← → or scroll to flip   ↵ to open   esc to close', cx, cy + CH / 2 + 80, {
-    size: 12,
-    color: '#8c8a84',
-    align: 'c',
-  })
+  text('← → or scroll to flip   ↵ to open', cx, cy + CH / 2 + 80, { size: 12, color: '#8c8a84', align: 'c' })
+  // closing is a plain word here, under the cards (an x in the corner sat on the bell)
+  text('Close', cx, cy + CH / 2 + 108, { size: 12.5, weight: 600, color: H_('mx') ? '#ffffff' : DS.accent, align: 'c' })
+  hit(cx - 34, cy + CH / 2 + 95, 68, 26, 'mx', G.closeModal)
   for (const [d, ic, bx] of /** @type {[number, string, number][]} */ ([
-    [-1, 'chevL', cx - CW / 2 - 90],
-    [1, 'chevR', cx + CW / 2 + 90],
+    [-1, 'chevL', cx - 64],
+    [1, 'chevR', cx + 64],
   ])) {
-    icon(ic, bx, cy, 22, '#f1efe9', 1.8)
-    hit(bx - 24, cy - 30, 48, 60, `deckf${d}`, () => flip(d))
+    icon(ic, bx, cy + CH / 2 + 56, 16, H_(`deckf${d}`) ? '#ffffff' : '#a3a19b', 1.8)
+    hit(bx - 18, cy + CH / 2 + 42, 36, 28, `deckf${d}`, () => flip(d))
   }
 }

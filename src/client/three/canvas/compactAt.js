@@ -12,5 +12,17 @@ export function compactPercent(saved, oldChoice) {
   return Object.hasOwn(OLD, String(oldChoice)) ? OLD[String(oldChoice)] : OLD.Auto
 }
 
-/** Is a chat that fills `share` (0 to 1) of the memory due? Never when the slider is at Off. */
-export const compactDue = (percent, share) => percent < AT_OFF && share * 100 >= percent
+/** What a compaction set aside is marked in the window's own list: every message the server has, but the last `tail`. */
+export function setAside(msgs, tail) {
+  const kept = msgs.filter((m) => !m.local && !m.aside)
+  for (const m of kept.slice(0, Math.max(0, kept.length - tail))) m.aside = true
+}
+
+/** What a compaction came to, in words. `k` writes a number of tokens. */
+export function freedLine(j, k) {
+  const how =
+    j.by === 'decision model'
+      ? `The decision model kept ${j.kept} of ${j.pieces} earlier pieces`
+      : 'The decision model could not be asked, so the older part was summarised'
+  return `Freed ${k(j.freed)} tokens: ${k(j.before)} is now ${k(j.after)}. ${how}`
+}

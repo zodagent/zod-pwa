@@ -68,6 +68,29 @@ export function baseOf(c, mode) {
   return c
 }
 
+const lum = (c) => {
+  const [r, g, b] = hx(c).map((v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** How far apart two colours are for reading: 1 (the same) to 21 (black on white). */
+export const contrast = (a, b) => {
+  const [x, y] = [lum(a), lum(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** A colour as ink on a light page: its own hue, darkened until it reads (4.5 to 1). Greys are left alone: they are the quiet tones, picked by hand. */
+export function lightInk(c, page) {
+  const [h, s, l0] = toHsl(c)
+  if (s < 0.28) return c
+  let l = l0,
+    v = c
+  while (l > 0.05 && contrast(v, page) < 4.5) {
+    l -= 0.01
+    v = hslHex(h, s, l)
+  }
+  return v
+}
+
 /** A palette's greys, by lightness: [lightness, colour] from dark to light. */
 export const stopsOf = (P, mode) =>
   mode === 'dark'

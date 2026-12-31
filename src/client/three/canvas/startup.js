@@ -29,7 +29,7 @@ import { AN, every, ui } from './renderCore.js'
 import { dropReply } from './replyQuote.js'
 import { rtPlan } from './routinePlan.js'
 import { clearSelect, hasSelection, selectEverything, selectedPlain } from './selectText.js'
-import { compactChat, paletteItems, reply, send } from './sendAndReply.js'
+import { paletteItems, reply, send } from './sendAndReply.js'
 import { isFull, openSearch } from './settingsPage.js'
 import { G, V } from './shared.js'
 import { ADD_SHORTCUT_TEXT } from './shortcuts.js'
@@ -76,7 +76,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
     navBack()
     return
   }
-  if (ctrl && lk === 'k') {
+  if (ctrl && !e.shiftKey && lk === 'k') {
     e.preventDefault()
     openSearch()
     return
@@ -129,7 +129,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
   }
   if (ctrl && e.shiftKey && lk === 'k') {
     e.preventDefault()
-    compactChat()
+    void G.compactNow()
     return
   }
   if (ctrl && e.shiftKey && lk === 'a') {

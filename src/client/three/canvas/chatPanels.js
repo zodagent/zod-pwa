@@ -206,7 +206,7 @@ function settingsCard(b, X, c, width) {
   const sec = setSchema().find((s) => s.id === j.section)
   if (!sec) return null
   // the theme panel is the decision model's: no Appearance row and no colour list in it
-  return rowsCard(
+  const r = rowsCard(
     X,
     c,
     width,
@@ -214,6 +214,7 @@ function settingsCard(b, X, c, width) {
     j.section,
     undefined, // no title or description over a group: its rows are the page
   )
+  return { c: r.c + 14, bottom: r.bottom } // room under the last row's hint, so what follows does not touch it
 }
 
 function menuCard(b, X, c, width) {

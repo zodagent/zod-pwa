@@ -1,6 +1,6 @@
 // The + in the message box: files and folders from the computer's own window (the daemon opens it and answers with the paths), skills and agents, and the @ list.
 import { dirty, folderNow, st } from './appState.js'
-import { byPath, filesOutcome, pathsIn } from './attached.js'
+import { byPath, filesOutcome, pasteOutcome, pathsIn } from './attached.js'
 import { LIVE } from './chatActions.js'
 import { note } from './chatSay.js'
 import { closePick } from './pickEngine.js'
@@ -34,11 +34,41 @@ async function choose(kind) {
   }
 }
 
-/** Files dropped or pasted: by path when it came along, else the file window, because a browser does not say where a file is. */
-function takeFiles(data) {
-  const names = Array.from(data?.files || []).map((f) => f.name),
+const MAX_PICTURE = 12 << 20 // what the daemon takes and can show again
+
+/** A file's bytes as base64. */
+const base64Of = (file) =>
+  new Promise((ok, no) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result).split(',')[1] || '')
+    r.onerror = () => no(r.error)
+    r.readAsDataURL(file)
+  })
+
+/** Pasted pictures (a screenshot has no file): the daemon keeps each as a file, and that file is attached by its path. */
+async function keepPictures(files) {
+  for (const f of files) {
+    if (f.size > MAX_PICTURE) {
+      note('danger', 'That picture is too big to paste (12 MB at most). Save it as a file and attach that.')
+      continue
+    }
+    try {
+      const got = pasteOutcome(await LIVE.pastePicture(await base64Of(f)))
+      if (got.path) attach([byPath(got.path)])
+      else note('danger', got.error)
+    } catch {
+      note('danger', 'I could not reach the Zod daemon to keep the picture. Is it running?')
+    }
+  }
+}
+
+/** Files dropped or pasted: by path when it came along. A pasted picture is kept by the daemon; for the rest the file window, because a browser does not say where a file is. */
+function takeFiles(data, pasted = false) {
+  const files = Array.from(data?.files || []),
+    names = files.map((f) => f.name),
     paths = pathsIn(`${data.getData('text/uri-list')}\n${data.getData('text/plain')}`, names)
   if (paths.length) return attach(paths.map((p) => byPath(p)))
+  if (pasted && files.every((f) => f.type.startsWith('image/'))) return void keepPictures(files)
   note('info', `The browser does not tell me where ${names[0] || 'that file'} is. Choose it in the window that opens.`)
   void choose('file')
 }

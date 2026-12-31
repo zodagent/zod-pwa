@@ -2,7 +2,7 @@ import { paceStep, STREAM_CPS } from '../../../shared/reading-pace.js'
 import { settled } from '../../../shared/stream-md.js'
 import { AGENT_T, BLK } from './agentBlocks.js'
 import { approvalCard } from './approvalCard.js'
-import { dirty, H_, RUNNING, st } from './appState.js'
+import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
 import { attIcon, replyOf } from './attached.js'
 import { rtlX } from './bidi.js'
 import { changesCard } from './changesCard.js'
@@ -24,11 +24,20 @@ import { G, V } from './shared.js'
 import { shortModel, stampOf } from './stamp.js'
 import { liveLine } from './statusLive.js'
 import { thoughtLine, thoughtTail } from './thoughtBlock.js'
-import { liveMark, manyToolsLine, toolPanel, toolsLive } from './toolPanel.js'
+import { liveMark, manyToolsLine, toolFailed, toolPanel, toolsLive } from './toolPanel.js'
 import { headline, replyStatus } from './toolRunLine.js'
 import { toolsGroupBlock } from './toolsGroup.js'
 import { toolSummary } from './toolWords.js'
 import { mx, paraLine, reflow, wrap } from './uiControls.js'
+
+/** Whether the time fits beside the actions at a reply's foot; where it does not (a phone) it stands in the reply's header. */
+const footFits = (n) => V.TW >= 400 && actionsWidth(n.items.map((i) => i.ic)) + mw(stampOf(n.ts), 11.5) + 8 <= V.TW
+
+/** A reply that got no further than its failed first step, followed by the words saying why: the two are one answer, under one header. */
+const saysWhy = (b) => {
+  const p = b.idx > 0 ? msgsOf(st.sel)[b.idx - 1] : null
+  return !!p && p.r === 'a' && !String(p.t || '').trim() && !!p.tools?.length && p.tools.every(toolFailed)
+}
 
 function flow(blocks, c) {
   const X = mx(640),
@@ -45,8 +54,10 @@ function flow(blocks, c) {
         gh2 = notch ? gh + 28 : gh // the card carries its actions inside, at its foot
       const bm = rect(X - 16, g0, V.TW + 32, gh2, '#1d1c1b', { r: 10 })
       if (bm) bm.renderOrder = gOrd - 0.5
-      if (notch) msgNotch(X, g0 + gh - 2, notch.items, { near: !!st.hover?.startsWith(notch.gid), inside: true })
-      if (notch?.ts) text(stampOf(notch.ts), X + V.TW - 4, g0 + gh + 12, { size: 11.5, color: '#8c8a84', align: 'r' }) // when it was written, at the right of the foot
+      if (notch)
+        msgNotch(X, g0 + gh - 2, notch.items, { near: !!st.hover?.startsWith(notch.gid), inside: true, room: V.TW })
+      if (notch?.ts && footFits(notch))
+        text(stampOf(notch.ts), X + V.TW - 4, g0 + gh + 12, { size: 11.5, color: '#8c8a84', align: 'r' }) // when it was written, at the right of the foot
     }
     if (g0 !== null && notch) tail = 66 // the card's lower edge (14) and the notch that hangs from it (26), with a little air (counted in the measuring pass too)
     notch = null
@@ -205,12 +216,17 @@ function flow(blocks, c) {
       const m = b.m,
         fam = st.settings.serif ? G.SERIF : SANS,
         gid = `a:${b.idx == null ? `s${Math.round(c)}` : b.idx}:`
-      G.logoMark(X + 9, c, 17)
-      text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
-      const sw = m ? replyStatus(m, X + V.TW, c) : 0 // how it stands (a red word when it failed), at the far right
-      text(shortModel(m?.model || st.model), X + V.TW - sw, c, { size: 12, color: '#8c8a84', align: 'r' }) // the model, top right, without its provider
-      c += 30
-      if (m?.plan) c = G.planInline(m, X, c) // the checklist of the reply (pinned over the chat while it works: planCard.js)
+      if (saysWhy(b)) c = bottom + 16
+      else {
+        G.logoMark(X + 9, c, 17)
+        text('Zod', X + 27, c, { size: 13, weight: 600, color: '#e3e1db' })
+        const sw = m ? replyStatus(m, X + V.TW, c) : 0, // how it stands (a red word when it failed), at the far right
+          by = shortModel(m?.model || st.model), // the model, top right, without its provider
+          at = V.TW < 400 && m?.ts ? stampOf(m.ts) : '' // a phone: the time is here, the foot has no room for it
+        text(at ? `${by} · ${at}` : by, X + V.TW - sw, c, { size: 12, color: '#8c8a84', align: 'r' })
+        c += 30
+      }
+      if (m?.plan) c = G.planInline(m, X, c) // the checklist of the reply (planCard.js), in the flow of the message
       if (m?.thinking && !m.tools?.length) {
         const lh = liveLine(m, X, c, V.TW) // the status teller: the loader, what it is doing, how long, and a chevron for the details
         const used = lh + thoughtTail(m, X, c + 24 + lh, fam)

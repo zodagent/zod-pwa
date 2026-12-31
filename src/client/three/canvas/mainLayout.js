@@ -9,7 +9,7 @@ import { disc, mw, rect, text } from './drawPrimitives.js'
 import { DATA, hit, icon } from './hitRegions.js'
 import { drawNavPanel, drawRuler, openWall } from './homePage.js'
 import { btn, logoWord, rightLayout } from './modals.js'
-import { drawPlanSticky } from './planCard.js'
+import './planCard.js'
 import { recentStep } from './recentChats.js'
 import { AN, anim, every, setClip } from './renderCore.js'
 import { confirmAct } from './settingsNetwork.js'
@@ -105,7 +105,6 @@ export function drawMain() {
     setClip(CT, V.VB, 14)
     drawChat(CT + 29 - st.chatSc)
     setClip(0, V.H)
-    drawPlanSticky(CT) // the plan of the reply being worked on, pinned at the top of the chat
     // no message navigator on a phone (the same V.W < 700 the layout calls phone): the chat needs the width
     const navOn = V.W >= 700 && st.navItems.length >= 2 && st.chatMax > 40,
       showNav = navOn && st.gut > 0
@@ -116,10 +115,12 @@ export function drawMain() {
       const lab = st.busy ? 'New reply' : 'Latest',
         w = mw(lab, 12.5, 500) + 46,
         id = 'jump'
-      rect(V.cx - w / 2, V.VB - 44, w, 32, H_(id) ? '#3a3a38' : '#2d2d2b', { r: 16, stroke: '#454543' })
-      text(lab, V.cx - 8, V.VB - 28, { size: 12.5, weight: 500, color: '#e3e1db', align: 'c' })
-      icon('chevD', V.cx + w / 2 - 20, V.VB - 27, 13, '#d3d1cb', 1.8)
-      hit(V.cx - w / 2, V.VB - 44, w, 32, id, () => {
+      // a plain word in a tab that rises from the message box, in the box's own colour: it stands in the gap over the box, never on the words
+      const by = (st.notches[2]?.[1] ?? V.VB + 20) - 6
+      rect(V.cx - w / 2, by - 22, w, 36, '#1d1c1b', { r: 8 })
+      text(lab, V.cx - 8, by - 10, { size: 12.5, weight: 600, color: H_(id) ? '#ffffff' : '#e8b84a', align: 'c' })
+      icon('chevD', V.cx + w / 2 - 20, by - 9, 12, H_(id) ? '#ffffff' : '#e8b84a', 1.8)
+      hit(V.cx - w / 2, by - 24, w, 24, id, () => {
         st.stick = true
         st.chatSc = Infinity
         dirty()
@@ -349,7 +350,18 @@ async function refreshFolders() {
 if (LIVE) every(() => (document.hidden ? null : refreshFolders()), 2500)
 
 /* the Context tab with real data: what the agent may reach, how full the context is, and which connectors are linked */
-export const CX = { servers: [], cat: [], win: 128000, t: 0, busy: false, term: null, br: null, openKinds: {} }
+export const CX = {
+  servers: [],
+  cat: [],
+  win: 128000,
+  fixed: {},
+  t: 0,
+  busy: null,
+  freed: null,
+  term: null,
+  br: null,
+  openKinds: {},
+}
 
 // while the Context panel is open the background tasks are looked at every few seconds: a job that ends or prints a link shows at once
 if (LIVE)
@@ -371,7 +383,9 @@ export async function liveContext() {
   CX.t = performance.now() || 1
   try {
     CX.servers = await LIVE.connectors()
-    CX.win = await LIVE.contextWindow()
+    const m = await LIVE.contextWindow()
+    CX.win = m.window || 128000
+    CX.fixed = { prompt: m.prompt, tools: m.tools }
     try {
       CX.term = await LIVE.terminal()
     } catch (_e) {
