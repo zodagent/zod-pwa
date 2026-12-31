@@ -406,35 +406,6 @@ export function drawModal() {
       while (mw(s, 12.5, 400, MONO) > w - 90 && s.length > 3) s = s.slice(0, -2)
       text(s, x + 54, y + 78 + i * 20, { size: 12.5, color: '#d2d0ca', fam: MONO })
     })
-  } else if (m.type === 'attach') {
-    const w = Math.min(480, V.W - 32),
-      rows = DATA.attachSamples,
-      h = 120 + rows.length * 44,
-      y = modalY(h, Math.max(16, (V.H - h) / 2 - 20)),
-      x = modalBox(w, h, y)
-    text('Attach files', x + 24, y + 32, { size: 17, weight: 600, color: '#f1efe9' })
-    icon('x', x + w - 28, y + 32, 16, '#a3a19b', 1.5)
-    hit(x + w - 42, y + 18, 28, 28, 'mx', closeModal)
-    rows.forEach(([n, s], i) => {
-      const ry = y + 64 + i * 44,
-        on = st.att.some((a) => a[0] === n),
-        id = `at${i}`
-      if (H_(id)) rect(x + 8, ry - 4, w - 16, 42, '#2d2d2b', { r: 9 })
-      icon('file', x + 32, ry + 17, 16, '#a3a19b', 1.4)
-      text(n, x + 52, ry + 17, { size: 14.5, color: '#e3e1db' })
-      text(s, x + w - 64, ry + 17, { size: 12.5, color: '#8c8a84', align: 'r' })
-      rect(x + w - 46, ry + 7, 20, 20, on ? '#e8b84a' : '#262625', { r: 6, stroke: on ? '#e8b84a' : '#454543' })
-      if (on) icon('check', x + w - 36, ry + 17, 12, '#fefefe', 2)
-      hit(x + 8, ry - 4, w - 16, 42, id, () => {
-        st.att = on ? st.att.filter((a) => a[0] !== n) : st.att.concat([[n, s]])
-        dirty()
-      })
-    })
-    pill(x + w - 124, y + h - 36, 100, st.att.length ? `Attach ${st.att.length}` : 'Done', true, 'atd', () => {
-      closeModal()
-      st.kb = 'input'
-      G.focusSink()
-    })
   }
 }
 

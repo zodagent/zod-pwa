@@ -1,32 +1,32 @@
-// Pictures in the chat: a small texture cache for files the app holds (/api/attachments/<id>) or any image address, a thumbnail drawer, and the
+// Pictures in the chat: a small texture cache for picture files of this computer (the daemon reads them) or any image address, a thumbnail drawer, and the
 // full-size viewer (a lightbox with a download button). Nothing here touches the network except GET of the picture itself.
 
 import { dirty, H_, st } from './appState.js'
+import { attIcon } from './attached.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { hit, icon } from './hitRegions.js'
 import { G, V } from './shared.js'
+import { fit } from './suggestModel.js'
 
-const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|svg)(\?.*)?$/i
+const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|avif)(\?.*)?$/i
 const cache = new Map()
 
-/** A picture the chat can show: a file ref ({ name, id, type }), an attachment entry ([name, size, id, type]) or just a name or address. */
+/** A picture the chat can show: something attached ({ name, kind, path }) or just a name or address. One the daemon cannot give is a name, not an empty frame. */
 export function isImg(f) {
   if (!f) return false
-  if (Array.isArray(f)) return String(f[3] || '').startsWith('image/') || IMG_EXT.test(String(f[0] || ''))
   if (typeof f === 'string') return IMG_EXT.test(f)
-  return String(f.type || '').startsWith('image/') || IMG_EXT.test(String(f.name || ''))
+  return f.kind === 'file' && !!f.path && IMG_EXT.test(f.path) && cache.get(`${fileUrl(f.path)}|360`)?.state !== 'err'
 }
 
 /** How much room the composer's attachment row needs above it: none, a slim row of names, or a row of pictures. */
 export const attRowH = () => (st.att.some(isImg) ? 62 : st.att.length ? 38 : 0)
 
-const fileUrl = (id) => `/api/attachments/${id}`
+const fileUrl = (path) => `/api/workspace/picture?path=${encodeURIComponent(path)}`
 
-/** { url, name } for a ref / attachment entry. */
+/** { url, name } of a picture. */
 function refOf(f) {
-  if (Array.isArray(f)) return { url: f[2] ? fileUrl(f[2]) : '', name: f[0] || 'image', id: f[2] || '' }
-  if (typeof f === 'string') return { url: f, name: f.split('/').pop() || 'image', id: '' }
-  return { url: f.url || (f.id ? fileUrl(f.id) : ''), name: f.name || 'image', id: f.id || '' }
+  if (typeof f === 'string') return { url: f, name: f.split('/').pop() || 'image' }
+  return { url: f.url || (f.path ? fileUrl(f.path) : ''), name: f.name || 'image' }
 }
 
 /** The texture of a picture, loaded once (resized to `maxW`); `state` is 'l' while loading, 'ok' when ready, 'err' when it cannot be shown. */
@@ -105,15 +105,19 @@ export function drawThumb(f, x, y, w, h, id, r = 10) {
   return t?.state === 'ok'
 }
 
-/** Save the picture through the browser (the server sends it as a download). */
-function downloadImg(ref) {
-  const a = document.createElement('a')
-  a.href = ref.id ? `${fileUrl(ref.id)}?download=1` : ref.url
+/** Save the picture through the browser. One of the daemon's is fetched first: only the page itself can ask for it, a link cannot. */
+async function downloadImg(ref) {
+  const a = document.createElement('a'),
+    own = ref.url.startsWith('/api/'),
+    blob = own ? await fetch(ref.url).then((r) => (r.ok ? r.blob() : null)) : null
+  if (own && !blob) return
+  a.href = blob ? URL.createObjectURL(blob) : ref.url
   a.download = ref.name || 'image'
   a.rel = 'noopener'
   document.body.appendChild(a)
   a.click()
   a.remove()
+  if (blob) setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
 
 /** The full-size viewer (registered as a modal by the app's modal layer). */
@@ -170,18 +174,22 @@ function drawAttThumb(a, i, ax, ay) {
   return 62
 }
 
+/** A long name keeps its start and its extension. */
+const clip = (s) => fit((t) => mw(t, 12.5), s, 220, 'middle')
+
 /** The attachment row above a composer: a photo as a thumbnail, any other file as a chip with its name; each has a cross to take it off.
     `ax` is the left edge, `ay` the bottom of the row (the top of the composer's box). Returns the height it took. */
 export function drawAttRow(ax, ay) {
   const gap = 8
   st.att.forEach((a, i) => {
+    const label = clip(a.name)
     if (isImg(a)) {
       ax += drawAttThumb(a, i, ax, ay)
       return
     }
-    const w = mw(a[0], 12.5) + 50
-    icon('clip', ax + 8, ay - 16, 13, '#8c8a84', 1.4)
-    text(a[0], ax + 22, ay - 16, { size: 12.5, color: '#bdbbb5', nb: 1 })
+    const w = mw(label, 12.5) + 50
+    icon(attIcon(a), ax + 8, ay - 16, 13, '#8c8a84', 1.4)
+    text(label, ax + 22, ay - 16, { size: 12.5, color: '#bdbbb5', nb: 1 })
     icon('x', ax + w - 14, ay - 16, 11, H_(`rm${i}`) ? '#f1efe9' : '#8c8a84', 1.6)
     hit(ax + w - 24, ay - 28, 22, 24, `rm${i}`, () => {
       st.att.splice(i, 1)

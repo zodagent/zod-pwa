@@ -9,6 +9,7 @@ import {
   serverSettings,
 } from '../zodLive.js'
 import { conv, dirty, folderNow, folderProject, msgsOf, NO_FOLDER, projOfConv, select, st } from './appState.js'
+import { withAttached } from './attached.js'
 import { chimeForNew } from './chime.js'
 import { noteCopied } from './copyFeedback.js'
 import { relaysOn } from './daemonNeeded.js'
@@ -403,56 +404,16 @@ if (LIVE)
     if (!document.hidden && (st.view === 'Routines' || st.view === 'Home' || st.bgRuns)) liveRoutines()
   }, 6000)
 
-V.LIVE_FILES = []
-
-/* attachments: the picked files are uploaded to the app (/api/attachments), then go with the next message by id, as in the old composer */
-/** Upload picked, dropped or pasted files and put them on the next message. */
-async function uploadFiles(list) {
-  for (const f of Array.from(list || [])) {
-    if (f.size > 50 * 1024 * 1024) {
-      toast(`${f.name} is larger than 50 MB`, null, 'danger')
-      continue
-    }
-    try {
-      const r = await fetch('/api/attachments', {
-          method: 'POST',
-          headers: {
-            'x-file-name': encodeURIComponent(f.name || 'file'),
-            'content-type': f.type || 'application/octet-stream',
-          },
-          body: f,
-        }),
-        j = await r.json()
-      if (!j.ok) throw new Error(j.error || 'upload failed')
-      st.att.push([j.file.name, j.file.sizeText || '', j.file.id, j.file.type || ''])
-      dirty()
-    } catch (e) {
-      toast(`Could not attach ${f.name}: ${e.message || 'upload failed'}`, null, 'danger')
-    }
-  }
-  G.focusSink()
-  dirty()
-}
-
-export function pickRealFiles() {
-  const inp = document.createElement('input')
-  inp.type = 'file'
-  inp.multiple = true
-  inp.onchange = () => uploadFiles(inp.files)
-  inp.click()
-}
-
-// pictures (and files) can also be pasted or dropped anywhere in the window while a chat or the home screen is open
+// files can also be dropped or pasted anywhere in the window while a chat or the home screen is open: they are attached by path (attachMenu.js)
 {
   const ac = new AbortController(),
     usable = () => LIVE && (st.view === 'chat' || st.view === 'Home') && !st.modal
   window.addEventListener(
     'paste',
     (e) => {
-      const fs = Array.from(e.clipboardData?.files || [])
-      if (!fs.length || !usable()) return
+      if (!e.clipboardData?.files?.length || !usable()) return
       e.preventDefault()
-      uploadFiles(fs)
+      G.takeFiles(e.clipboardData)
     },
     { signal: ac.signal },
   )
@@ -461,8 +422,7 @@ export function pickRealFiles() {
     'drop',
     (e) => {
       e.preventDefault()
-      const fs = Array.from(e.dataTransfer?.files || [])
-      if (fs.length && usable()) uploadFiles(fs)
+      if (e.dataTransfer?.files?.length && usable()) G.takeFiles(e.dataTransfer)
     },
     { signal: ac.signal },
   )
@@ -480,14 +440,13 @@ export async function liveSend(id, text, replaceMsg) {
   dirty()
   let res
   try {
-    const fl = V.LIVE_FILES
-    V.LIVE_FILES = []
+    const said = msgsOf(id).findLast((m) => m.r === 'u' && m.t === text) // what was attached goes again on a retry
     // a chat sent from keeps its folder for good, and so does one sent from with no folder
     if (!st.projOf[id]) {
       const at = projOfConv(conv(id)) || (folderNow(id) ? '' : NO_FOLDER)
       if (at) st.projOf[id] = at
     }
-    res = await LIVE.send(id, text, { ...(fl.length ? { files: fl } : {}), folder: folderNow(id), ...G.panelExtra?.() })
+    res = await LIVE.send(id, withAttached(text, said?.fileRefs), { folder: folderNow(id), ...G.panelExtra?.() })
   } catch (_e) {
     res = { ok: false, error: 'Zod could not reach its server.' }
   }

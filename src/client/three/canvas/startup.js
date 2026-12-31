@@ -184,6 +184,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
   if (k === 'Escape' && st.edit != null && !st.modal && !st.menu) {
     st.edit = null
     st.input = ''
+    st.att = []
     dirty()
     return
   }

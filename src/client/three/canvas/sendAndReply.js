@@ -170,11 +170,8 @@ export function send(t, attOverride) {
     l.length = Math.min(l.length, st.edit)
     st.edit = null
   }
-  const files = att.map((a) => a[0]),
-    fileRefs = att.map((a) => ({ name: a[0], id: a[2] || '', type: a[3] || '' }))
-  V.LIVE_FILES = att.filter((a) => a[2]).map((a) => ({ id: a[2], name: a[0], type: a[3] || '', sizeText: a[1] || '' }))
   st.att = []
-  msgsOf(id).push({ r: 'u', t, files, fileRefs, ts: Date.now() })
+  msgsOf(id).push({ r: 'u', t, files: att.map((a) => a.name), fileRefs: att, ts: Date.now() })
   st.hist2.push(t)
   if (c && c.title === 'New chat' && t) c.title = t.length > 34 ? `${t.slice(0, 34)}…` : t
   st.input = ''

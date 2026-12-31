@@ -39,6 +39,7 @@ export function chatBlocks() {
     )
   })
   // messages sent while a reply is running wait in this chat's queue: they show at the end, marked Waiting, until their turn
-  for (const q of queueOf(st)) out.push({ t: 'user', text: q.t, files: q.att?.map((a) => a.name || a), waiting: q })
+  for (const q of queueOf(st))
+    out.push({ t: 'user', text: q.t, files: q.att?.map((a) => a.name || a), refs: q.att, waiting: q })
   return out
 }

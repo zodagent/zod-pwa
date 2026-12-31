@@ -3,6 +3,7 @@ import { settled } from '../../../shared/stream-md.js'
 import { AGENT_T, BLK } from './agentBlocks.js'
 import { approvalCard } from './approvalCard.js'
 import { dirty, H_, msgsOf, RUNNING, st } from './appState.js'
+import { attIcon } from './attached.js'
 import { rtlX } from './bidi.js'
 import { changesCard } from './changesCard.js'
 import { copyText, setTab, toast } from './chatActions.js'
@@ -166,7 +167,7 @@ function flow(blocks, c) {
       }
       files.forEach((f, i) => {
         const fy = top + 11 + imgH + textH + moreH + 13 + i * 26
-        icon('clip', R_ - bw + 26, fy, 14, '#a3a19b', 1.4)
+        icon(attIcon((b.refs || []).find((r) => r.name === f)), R_ - bw + 26, fy, 14, '#a3a19b', 1.4)
         text(f, R_ - bw + 40, fy, { size: 13, color: '#c9c7c1', raw: 1 })
       })
       if (stamp)

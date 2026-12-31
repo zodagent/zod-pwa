@@ -1,6 +1,7 @@
 // zodLiveMap: pure shapes between the server's answers and what the canvas draws (no network)
 
 import { friendlyError } from '../../shared/friendly-error.js'
+import { userParts } from './canvas/attached.js'
 
 export const toolLabel = (run) => String(run?.doing || run?.name || 'Working').replace(/_/g, ' ')
 export const now = () => Date.now()
@@ -11,10 +12,8 @@ const fromStored = (m, at, model) => {
   if (m.role === 'user')
     return {
       r: 'u',
-      t: String(m.text || ''),
+      ...userParts(m.text, m.files),
       ts: at,
-      files: (m.files || []).map((f) => f.name),
-      fileRefs: (m.files || []).map((f) => ({ name: f.name, id: f.id || '', type: f.type || '' })),
     }
   const t = String(m.text || '')
   const msg = {

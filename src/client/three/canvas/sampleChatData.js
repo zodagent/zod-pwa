@@ -188,14 +188,6 @@ DATA.slash = [
   ['/tour', 'Take the tour'],
 ]
 
-DATA.attachSamples = [
-  ['zodPlay.js', '8 KB'],
-  ['zodPlayWorld.js', '5 KB'],
-  ['screenshot.png', '412 KB'],
-  ['notes.md', '2 KB'],
-  ['vault-export.json', '96 KB'],
-]
-
 DATA.artifacts = [
   {
     id: 'a1',

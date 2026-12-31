@@ -6,6 +6,7 @@
 import { searchIn } from '../../shared/chat-markdown.js'
 import { friendlyError } from '../../shared/friendly-error.js'
 import { joinThought } from '../../shared/thought-join.js'
+import { userParts } from './canvas/attached.js'
 import { attachPayload, notePayload, noteUsage } from './canvas/payloads.js'
 import { G } from './canvas/shared.js'
 import {
@@ -59,7 +60,8 @@ function onTool(msg, e) {
 const HANDLERS = {
   user_msg(list, _live, e) {
     const last = list[list.length - 1]
-    if (e.msg && !(last && last.r === 'u' && last.t === e.msg.text)) list.push({ r: 'u', t: e.msg.text, ts: now() })
+    const said = e.msg && userParts(e.msg.text)
+    if (said && !(last && last.r === 'u' && last.t === said.t)) list.push({ r: 'u', ...said, ts: now() })
     return true
   },
   msg_start(list, live, e, model) {
@@ -264,6 +266,8 @@ export function createLive({
     workspace: () => json('/api/workspace'),
     /** The computer's own folder window, opened by the daemon: { ok, path }, { cancelled } or { error }, once the person is done with it. */
     pickFolder: (start) => json('/api/workspace/pick', { start }),
+    /** The same window for files: { ok, paths }, { cancelled } or { error }. */
+    pickFiles: (start) => json('/api/workspace/pick-files', { start }),
     terminalStop: (id) => json('/api/terminal/stop', { id }),
     folders: () => json('/flow/zod/routines'),
     /** switch ({ on }) | save | remove | undo | approve | describe, on one routine folder by name; safe turns every routine's powers off */

@@ -1,7 +1,8 @@
 import { conv, dirty, H_, msgsOf, st } from './appState.js'
+import { attachMenu } from './attachMenu.js'
 import { flip, runsRtl } from './bidi.js'
 import { caretSlot, drawInputLines, shapeshifter } from './caret.js'
-import { copyText, LIVE, pickRealFiles, stopStream } from './chatActions.js'
+import { copyText, LIVE, stopStream } from './chatActions.js'
 import { attRowH, drawAttRow, drawMdImage } from './chatImages.js'
 import { COPIED_GREEN, justCopied } from './copyFeedback.js'
 import { disc, font, midY, mw, noteText, plane, rect, text } from './drawPrimitives.js'
@@ -251,6 +252,7 @@ export function startEdit(idx) {
   if (m?.r !== 'u') return
   st.edit = idx
   st.input = m.t
+  st.att = (m.fileRefs || []).filter((f) => f.kind).slice()
   st.kb = 'input'
   G.focusSink()
   dirty()
@@ -319,6 +321,7 @@ export function drawComposer() {
     hit(cl + cw2 - 30, ay - 26, 26, 24, 'ecan', () => {
       st.edit = null
       st.input = ''
+      st.att = []
       dirty()
     })
     ay -= 34
@@ -375,13 +378,9 @@ export function drawComposer() {
     V.GA = ga0 * G.clamp((sk - 0.45) * 2.2, 0, 1)
     dirty()
   }
-  // the paperclip opens the browser's own file chooser straight away (no menu first)
-  const attachMenu = () => {
-    if (LIVE) pickRealFiles()
-    else st.modal = { type: 'attach' }
-  }
-  icon('clip', R - 66, bottom - 24, 17, H_('plus') ? '#ffffff' : '#c9c7c1', 1.4)
-  hit(R - 82, bottom - 38, 28, 28, 'plus', attachMenu)
+  // + : files and folders by path, skills, agents, the @ list (attachMenu.js)
+  icon('plus', R - 66, bottom - 24, 17, H_('plus') ? '#ffffff' : '#c9c7c1', 1.4)
+  hit(R - 82, bottom - 38, 28, 28, 'plus', attachMenu, { tip: 'Attach a file, folder, skill or agent' })
   hit(cl + 48, top, cw2 - 140, h, 'comp', () => {}, { kb: 'input', cur: 'text' })
   V.compSpot = [cl + 60, top - 4] // where Morph works when the AI is busy but not writing yet
   const hasT = !!st.input
