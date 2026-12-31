@@ -262,7 +262,8 @@ export function createLive({
     applyUpdate: () => json('/api/updater/apply', {}),
     todos: async (_id) => [], // the model keeps no to-do list any more
     workspace: () => json('/api/workspace'),
-    browseFolders: (path) => json(`/api/workspace/browse?path=${encodeURIComponent(path || '')}`),
+    /** The computer's own folder window, opened by the daemon: { ok, path }, { cancelled } or { error }, once the person is done with it. */
+    pickFolder: (start) => json('/api/workspace/pick', { start }),
     terminalStop: (id) => json('/api/terminal/stop', { id }),
     folders: () => json('/flow/zod/routines'),
     /** switch ({ on }) | save | remove | undo | approve | describe, on one routine folder by name; safe turns every routine's powers off */

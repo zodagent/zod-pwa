@@ -1,6 +1,6 @@
 {
   "name": "zod",
-  "version": "4.2.4",
+  "version": "4.3.0",
   "private": true,
   "description": "Zod: a local-first agent workspace that runs in your browser, with no server. A static PWA on GitHub Pages.",
   "homepage": "https://zodagent.github.io/zod-pwa/",
@@ -24,6 +24,8 @@
     "serve": "bun run buildScripts/serve.mjs",
     "dev": "bun run build && bun run serve",
     "clean": "rm -rf dist",
+    "release": "bun run buildScripts/release.mjs",
+    "release:all": "bun run buildScripts/release.mjs --with-daemon",
     "test": "bun test tests/unit",
     "lint": "biome lint --diagnostic-level=error",
     "format": "biome format --write",

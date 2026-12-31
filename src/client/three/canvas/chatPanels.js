@@ -1,15 +1,13 @@
 import { conv, dirty, msgsOf, select, st } from './appState.js'
-import { LIVE, liveMode, liveRoutines, startChat } from './chatActions.js'
+import { LIVE, liveRoutines, startChat } from './chatActions.js'
 import { ask, plain } from './chatAsk.js'
 import { headline, hintLine } from './chatMin.js'
 import { PANELS, TITLES } from './chatPanelTexts.js'
 import { rowsCard } from './chatRows.js'
 import { note } from './chatSay.js'
 import './chatUiNotes.js'
-import { folderLabel } from './composerPicks.js'
 import { mw, rect, text } from './drawPrimitives.js'
 import { openFolderPicker } from './folderInline.js'
-import { shortModel } from './hitRegions.js'
 import { inlineField } from './inlineField.js'
 import { liveContext, liveWorkspace } from './mainLayout.js'
 import { menuIntro } from './menuAbout.js'
@@ -54,6 +52,7 @@ const TAB_KIND = ['context', 'notifications', 'settings', 'wallpaper', 'shortcut
 /** Open a panel as an answer in the chat: in the chat that is open, or in a new one when none is. */
 function chatPanel(kind, only, said) {
   kind = typeof kind === 'number' ? TAB_KIND[kind] : kind
+  if (kind === 'folder') return openFolderPicker() // the computer's own folder window, never a chat card
   if (kind === 'update') return updateAct() // updates live in the footer row, never in a chat card
   const p = PANELS[kind]
   if (!p) return
@@ -77,7 +76,6 @@ function chatPanel(kind, only, said) {
   if (kind === 'routines') liveRoutines()
   if (kind === 'connectors' || kind === 'context') liveContext()
   if (kind === 'context') liveWorkspace(true)
-  if (kind === 'folder') G.refreshFolder?.()
   const msgs = msgsOf(id)
   const key = `${kind}:${only || '*'}`
   if (msgs.at(-1)?.panelKey === key) return showLast() // the same screen is already the last message: pressing again does not stack another
@@ -204,46 +202,6 @@ function settingsCard(b, X, c, width) {
     j.section,
     undefined, // no title or description over a group: its rows are the page
   )
-}
-
-function sessionCard(_b, X, c, width) {
-  const rows = [
-    {
-      t: 'button',
-      l: 'Folder',
-      d: folderLabel(),
-      label: 'Choose',
-      fn: () => {
-        note('info', 'The folder list is open. Pick the folder I should work in and I will tell you when it is set.')
-        openFolderPicker()
-      },
-    },
-    {
-      t: 'button',
-      l: 'Model',
-      d: shortModel(st.model),
-      label: 'Change',
-      fn: () => {
-        note('info', 'Here are the model and provider settings.')
-        chatPanel('settings', 'provider')
-      },
-    },
-    {
-      t: 'seg',
-      l: 'Mode',
-      d: 'Ask first, or run on its own.',
-      opts: [
-        ['Ask', 'Ask'],
-        ['Auto', 'Auto'],
-      ],
-      get: () => st.mode,
-      set: (v) => {
-        liveMode(v)
-        V.persist()
-      },
-    },
-  ]
-  return rowsCard(X, c, width, rows, 'session')
 }
 
 function menuCard(b, X, c, width) {
@@ -401,7 +359,6 @@ function wallCard(_b, X, c, width) {
 const BLOCKS = {
   'zod-wallpapers': wallCard,
   'zod-settings': settingsCard,
-  'zod-session': sessionCard,
   'zod-menu': menuCard,
 }
 

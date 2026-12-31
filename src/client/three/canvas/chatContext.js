@@ -158,17 +158,14 @@ export function context(_b, X, c, width) {
         })),
         {
           label: `Folder: ${info.folder || S.workFolder ? info.name || folderLabel() : 'none'}${info.branch ? ` (${info.branch})` : ''}`,
-          fn: () => {
-            note('info', 'The folder list is open. Pick the folder I should work in.')
-            openFolderPicker()
-          },
+          fn: openFolderPicker,
         },
         {
           label: `Writes: ${LIVE && !st.linked ? 'no model linked' : shortModel(writerName() || st.model)}`,
           color: LIVE && !st.linked ? '#e5534b' : undefined,
-          fn: () => G.chatPanel('settings', 'provider'),
+          dim: true,
         },
-        { label: `Decides: ${decide || 'the model above'}`, fn: () => G.chatPanel('settings', 'provider') },
+        { label: `Decides: ${decide || 'the model above'}`, dim: true },
         ...(info.branch && (info.added || info.removed || info.files)
           ? [
               {

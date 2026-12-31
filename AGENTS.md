@@ -4,7 +4,7 @@ Zod is a static web app (a PWA) that runs in the browser with **no server**. Do 
 
 ## Shipping
 
-Push to `main`. The `pages` workflow builds `dist/` and publishes it to GitHub Pages; the `ci` workflow runs the checks. There is no version bump, no installer and no release step. Users get a new version the next time they open the page (the page offers "Update now" when a newer one is out).
+Push to `main`. The `pages` workflow builds `dist/` and publishes it to GitHub Pages; the `ci` workflow runs the checks. `bun run release` (or `release minor`, `release major`) does the whole release: version, changelog, checks, commit, tag, push and GitHub release, with the `gh` CLI's login; `bun run release:all` releases the daemon in `../zod-daemon` first. Commit first. The changelog lists the commits' first lines, unless you wrote a `## [Unreleased]` section. There is no installer. Users get a new version the next time they open the page (the page offers "Update now" when a newer one is out).
 
 ## Checks (run them while working)
 

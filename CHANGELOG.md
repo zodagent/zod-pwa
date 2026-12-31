@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.3.0] — 2026-12-31
+
+- Choosing a folder opens your computer's own folder window. The folder browser in the chat is gone. This needs a Zod daemon with `POST /api/workspace/pick`; an older one is told to update. `/folder ~/path` still sets a folder by name, and `/folder none` (or the folder's menu in the sidebar) stops working in one.
+- Ask and Auto are a switch in the bar under the message box, with the folder next to it. The "What will you use for my next message?" card is gone.
+- The model is changed in Settings only: its name is no longer under the message box, and the model picker card and the shortcuts that opened just the Model settings are gone. The bar still says when no model is linked. `/model name` still works.
+- Ctrl Shift A and "Switch Ask / Auto" now change the real setting. Before, they only changed the label.
+- Hub files touched: none. The daemon's hub has a new route (HUB_HOST_CONTRACT.md, section 8).
+
 ## [4.2.4] — 2026-12-31
 
 - A reply that ran no tool says "Decided how to answer" (or "Wrote the reply") once: its card, which opens to the decisions. The folded heading that repeated it above the card is gone.

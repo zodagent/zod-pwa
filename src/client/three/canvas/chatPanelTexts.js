@@ -47,18 +47,6 @@ export const PANELS = {
     md: () =>
       `${did('Checking which apps I am connected to')}\n\nConnectors let me use other apps. Ask me to add, fix or remove one and I will, and say how it went.\n\n${fence('zod-connectors')}`,
   },
-  folder: {
-    ask: 'Choose a folder',
-    follow: [],
-    md: () =>
-      `${did('Looking at the folders on this computer')}\n\nPick the folder I should work in: one you used before, or browse this computer a folder at a time. I only touch files inside it.\n\n${fence('zod-folder')}`,
-  },
-  model: {
-    ask: 'Choose a model',
-    follow: [],
-    md: () =>
-      `${did('Asking your provider which models it offers')}\n\nPick the model that thinks for me. Free ones come first; search to find one by name.\n\n${fence('zod-model')}`,
-  },
   home: {
     ask: 'What can I do here?',
     follow: [],
@@ -103,12 +91,6 @@ export const PANELS = {
     md: () =>
       `${did('Listing your chats, newest first')}\n\nPress a chat to open it. To look for something inside your chats, tell me what to look for and I will search them for you.\n\n${fence('zod-search')}`,
   },
-  session: {
-    ask: 'What will you use for my next message?',
-    follow: ['Switch to Auto', 'Use a different model'],
-    md: () =>
-      `${did('Reading the folder, model and mode in use')}\n\nThree things decide how I work on your next message: **the folder** I can read and change, **the model** that thinks, and **the mode**. In *Ask* I check with you before I change anything; in *Auto* I just do it. Change any of them here, or tell me; each time I say what I did.\n\n${fence('zod-session')}`,
-  },
   settings: {
     ask: 'Open my settings',
     follow: ['Switch to dark mode', 'Change my wallpaper', 'Turn off sound effects'],
@@ -133,14 +115,11 @@ export const TITLES = {
   routines: 'Routines',
   connectors: 'Connectors',
   home: 'Everything',
-  folder: 'Choose a folder',
-  model: 'Choose a model',
   wallpaper: 'Wallpaper',
   shortcuts: 'Keyboard shortcuts',
   update: 'Updates',
   daemon: 'Computer and Chrome',
   usage: 'Usage',
   search: 'Search',
-  session: 'Folder, model and mode',
   settings: 'Settings',
 }

@@ -5,6 +5,7 @@ import { msgsOf, projAdd, st } from './appState.js'
 import { compactNow } from './autoCompact.js'
 import { liveMode, toggleTheme } from './chatActions.js'
 import { note } from './chatSay.js'
+import { useNoFolder } from './folderInline.js'
 import { modelChoices } from './modelList.js'
 import { G, V } from './shared.js'
 
@@ -54,10 +55,14 @@ G.slash = (cmd, arg, said) => {
       note('success', `I will think with ${String(hit).replace(/^~/, '')}.`)
       return true
     }
-    return open('model')
+    return open('settings') // the model is changed in Settings
   }
   if (cmd === '/folder' && arg) {
     msgsOf(st.sel).push({ r: 'u', t: said, ts: Date.now(), local: true })
+    if (/^(none|no folder|off)$/i.test(arg)) {
+      useNoFolder()
+      return true
+    }
     projAdd(arg)
     note('success', `I will work in ${arg}.`)
     return true

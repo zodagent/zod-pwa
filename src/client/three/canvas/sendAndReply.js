@@ -1,7 +1,17 @@
 import { yesNo } from '../../../shared/yes-no.js'
 import { answerApproval } from './approvalCard.js'
 import { conv, dirty, msgsOf, select, st } from './appState.js'
-import { LIVE, liveSend, pickReply, setRight, setSidebar, stopStream, toast, toggleTheme } from './chatActions.js'
+import {
+  LIVE,
+  liveMode,
+  liveSend,
+  pickReply,
+  setRight,
+  setSidebar,
+  stopStream,
+  toast,
+  toggleTheme,
+} from './chatActions.js'
 import { openFolderPicker } from './folderInline.js'
 import { DATA, I } from './hitRegions.js'
 import { newChat } from './newChat.js'
@@ -239,7 +249,7 @@ export function paletteItems(qq, lim) {
       label: 'Choose the model…',
       ic: 'cpu',
       fn: () => {
-        st.modal = { type: 'models' }
+        G.openSettings()
       },
     },
     {
@@ -256,7 +266,7 @@ export function paletteItems(qq, lim) {
       hint: 'Ctrl Shift A',
       ic: 'shield',
       fn: () => {
-        st.mode = st.mode === 'Ask' ? 'Auto' : 'Ask'
+        liveMode(st.mode === 'Auto' ? 'Ask' : 'Auto')
         toast(`Mode: ${st.mode}`)
       },
     },

@@ -85,6 +85,8 @@ The owner's direction is that the PWA stores nothing and the daemon is the sourc
 
 **Who may use it** (`auth.go`): the admin token (the CLI and MCP clients on this computer), plus one token per paired browser (named, listed with `zod-daemon pairings`, revocable one by one; pairing no longer hands out the admin token). A browser pairs with a one-time code or with the daemon's password (`zod-daemon password set`, PBKDF2-HMAC-SHA256, 600,000 rounds). Wrong pairings are counted per address and held off (5 free, then 30 s doubling to 15 min). A daemon on another computer must be reached over https (a reverse proxy or tunnel in front of it, `host` set in `config.json`): the daemon itself does not do TLS, and the PWA refuses a plain-http remote address.
 
+**Choosing a folder** (daemon hub, Go only; the frozen JS hub does not have it): `POST /api/workspace/pick` `{ title?, start? }` opens the computer's own folder window and answers when the person is done: `{ ok: true, path }`, `{ ok: false, cancelled: true }` (closed without choosing) or `{ ok: false, error }` (no desktop session, a window already open). One window at a time; it closes when the caller goes away or after 10 minutes. It only answers with the path: the caller decides what takes the folder. The page does not call it for a daemon on another computer.
+
 ## 9. What the hub host implements now (30 Dec 2026, second pass)
 
 The loop now runs in the daemon (items 1 to 4 of section 5; 5 is not done). See `DELEGATION_MEASURED.md` for what that saves an MCP client (little, with stand-ins).

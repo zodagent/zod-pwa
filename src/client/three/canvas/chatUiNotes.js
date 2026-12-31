@@ -34,11 +34,6 @@ const CARDS = {
     'Connectors: the apps Zod is linked to',
     'zod_status lists them; connector tools are named name__tool',
   ],
-  'zod-folder': ['Folder picker: where Zod may read and write', 'zod_settings key workFolder'],
-  'zod-model': [
-    "Model picker: the provider's models, free first",
-    'models_list to search them; zod_settings to choose one',
-  ],
   'zod-wallpapers': [
     'Wallpapers: pictures to pick from',
     'wallpaper_manage (list, set); zod_settings for show or hide',
@@ -50,7 +45,6 @@ const CARDS = {
   ],
   'zod-search': ['Chat list and search', 'chats_search, chat_manage'],
   'zod-context': ["Context: how full the model's memory is", 'chat_manage op compact'],
-  'zod-session': ['Folder, model and mode in use', 'zod_settings (workFolder, mode, models)'],
   'zod-settings': [
     'Settings group (look, sound, models, agent...)',
     'zod_settings op get / set / reset (set confirms what it was); theme_make for a colour',
@@ -123,9 +117,6 @@ const DATA = {
       (c) => c.title,
       12,
     )}`,
-  'zod-session': () => `folder ${folderLabel()}, model ${st.model}, mode ${st.mode}`,
-  'zod-model': () => `model now ${st.model}`,
-  'zod-folder': () => `folder now ${folderLabel()}`,
   'zod-wallpapers': () => `wallpaper ${st.settings?.wallOn === false ? 'hidden' : 'showing'}`,
 }
 

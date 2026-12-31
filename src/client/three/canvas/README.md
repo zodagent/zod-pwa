@@ -51,7 +51,7 @@ The chat's quiet style and the components in it (added since):
 |---|---|
 | `chatMin.js` | the quiet pieces: `headline`, `hintLine` (plain words as actions; `right` puts them justify-between), `listLines`, `lineSlider`, `dayDivider` |
 | `inlineField.js` | a line to type on right where it is asked (forms, settings rows, searches); never the message box |
-| `chatAsk.js`, `chatRows.js`, `chatPickers.js`, `chatSay.js`, `chatSlash.js`, `chatViews.js` | Zod asking and answering in the chat: settings as questions, the folder and model pickers, what Zod reports, slash commands, the places as answers |
+| `chatAsk.js`, `chatRows.js`, `chatSay.js`, `chatSlash.js`, `chatViews.js` | Zod asking and answering in the chat: settings as questions, what Zod reports, slash commands, the places as answers |
 | `chatUi.js`, `chatUiData.js`, `chatUiPick.js` | components a decision model composes (`shared/ui-spec.js`): forms, views of the person's data, dashboards, the Jev playground, a calendar and a time grid |
 | `chatDemo.js` | `/demo` (every block), `/demo jev`, `/demo splash` |
 | `msgNotch.js`, `toolPanel.js`, `toolsGroup.js`, `toolRunLine.js`, `approvalCard.js` | the actions inside a message, the tool calls of a reply (grouped, with a headline), and approvals |

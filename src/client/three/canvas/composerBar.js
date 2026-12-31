@@ -1,10 +1,12 @@
-// The Home composer's bar, now under every chat's message box: the folder, the model and the mode on the left (each opens a talk in the chat),
-// and the places on the right. Nothing here is a menu: a press asks Zod, in the chat.
+// The Home composer's bar, now under every chat's message box: the mode (Ask or Auto, switched right here) and the folder on the left,
+// and the places on the right. Nothing here is a menu.
 
 import { conv, H_, st } from './appState.js'
-import { LIVE } from './chatActions.js'
-import { disc, mw, rect, text } from './drawPrimitives.js'
-import { hit, icon, shortModel } from './hitRegions.js'
+import { LIVE, liveMode } from './chatActions.js'
+import { folderLabel } from './composerPicks.js'
+import { mw, rect, text } from './drawPrimitives.js'
+import { hit, icon } from './hitRegions.js'
+import { DS } from './renderCore.js'
 import { G, V } from './shared.js'
 
 const BAR_H = 30
@@ -20,20 +22,21 @@ function drawComposerBar(g, k) {
     fill = used > 0 && used <= win ? Math.round((used / win) * 100) : 0,
     routinesOn = (st.routines || []).filter((r) => r.on).length,
     servers = (G.CX?.servers || []).filter((v) => v.status === 'connected').length,
-    // one status line of plain words: what thinks, how it works, what is on; each part opens its talk in the chat
+    auto = st.mode === 'Auto',
+    folder = folderLabel(),
+    // one status line of plain words: how it works, where, what is on. `joined` parts are the two sides of one switch.
     /** @type {any[][]} */
     items = [
-      [
-        'cbm',
-        st.listener?.active
-          ? `${st.listener.client || 'A client'} · answering`
-          : LIVE && !st.linked
-            ? 'No model linked'
-            : shortModel(st.model),
-        () => (LIVE ? G.chatPanel('settings', 'provider') : G.chatPanel('session')),
-        st.listener?.active ? '#3fb97a' : LIVE && !st.linked ? '#e5534b' : null,
-      ],
-      ['cbo', st.mode === 'Auto' ? 'runs on its own' : 'asks first', () => G.chatPanel('session'), null],
+      // the model is changed in Settings, so its name is not here: only that there is none, or that another client answers
+      ...(st.listener?.active
+        ? [['cbm', `${st.listener.client || 'A client'} · answering`, () => G.openSettings(), '#3fb97a']]
+        : LIVE && !st.linked
+          ? [['cbm', 'No model linked', () => G.openSettings(), '#e5534b']]
+          : []),
+      // the mode is a switch: both words are here, the one in use is lit
+      ['cbask', 'Ask', () => liveMode('Ask'), auto ? null : DS.accent, true],
+      ['cbauto', 'Auto', () => liveMode('Auto'), auto ? DS.accent : null, true],
+      ['cbf', folder.length > 18 ? `${folder.slice(0, 17)}…` : folder, () => G.openFolderPicker(), null],
       ...(routinesOn
         ? [['cbr', `${routinesOn} routine${routinesOn === 1 ? '' : 's'} on`, () => G.goPage('Routines'), null]]
         : []),
@@ -45,22 +48,22 @@ function drawComposerBar(g, k) {
         : []),
     ]
   let x = g.cl + 12
-  if (LIVE && st.linked) disc(x - 4, y, 3, '#3fb97a')
-  if (LIVE && st.linked) x += 6
-  items.forEach(([id, label, fn, col], i) => {
+  items.forEach(([id, label, fn, col, joined], i) => {
     const w = mw(label, 12.5),
       hv = H_(id)
     if (x + w > g.R - (g.cw2 < 620 ? 8 : 250)) return
+    if (joined && col) rect(x - 7, y - 10, w + 14, 20, '#34332f', { r: 10 }) // the side in use
     text(label, x, y, {
       size: 12.5,
       weight: col ? 600 : 400,
-      color: hv ? '#ffffff' : col || (i === 0 ? '#c3c1bb' : '#8c8a84'),
+      color: hv ? '#ffffff' : col || '#8c8a84',
       nb: 1,
     })
-    if (hv) rect(x, y + 9, w, 1, '#ffffff', { opacity: 0.6 })
+    if (hv && !joined) rect(x, y + 9, w, 1, '#ffffff', { opacity: 0.6 })
     hit(x - 4, y - 12, w + 8, 24, id, fn)
     x += w
-    if (i < items.length - 1) {
+    if (joined) x += items[i + 1]?.[4] ? 16 : 22
+    else if (i < items.length - 1) {
       text('·', x + 9, y, { size: 12.5, color: '#55534e', align: 'c', nb: 1 })
       x += 18
     }

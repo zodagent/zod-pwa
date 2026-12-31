@@ -4,6 +4,7 @@ import { arrow, cutSelection, del, put, selectAll, selectedText, targetText } fr
 import {
   copyText,
   LIVE,
+  liveMode,
   openMenu,
   setRight,
   setSidebar,
@@ -131,7 +132,7 @@ addEventListener('keydown', (/** @type {KeyboardEvent & { target: any }} */ e) =
   }
   if (ctrl && e.shiftKey && lk === 'a') {
     e.preventDefault()
-    st.mode = st.mode === 'Ask' ? 'Auto' : 'Ask'
+    liveMode(st.mode === 'Auto' ? 'Ask' : 'Auto')
     toast(`Mode: ${st.mode}`)
     return
   }
