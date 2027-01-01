@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.12] — 2027-01-01
+
+- Wallpaper: the Blur slider row now has its set handler, and its wording matches the 0 to 1 range
+
 ## [4.3.11] — 2027-01-01
 
 - Document ultrafast browser loop contract
