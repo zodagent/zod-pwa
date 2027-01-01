@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.14] — 2027-01-02
+
+- Remove the system notifications; the in-app bell stays
+
 ## [4.3.13] — 2027-01-01
 
 - Doc: ultrafast loop is default (no option)
