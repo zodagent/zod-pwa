@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.9] — 2027-01-01
+
+- Wallpaper: a Blur slider in Settings
+
 ## [4.3.8] — 2026-12-31
 
 - Deck: the flip cards sit over the wallpaper, dimmed, instead of a flat fill
