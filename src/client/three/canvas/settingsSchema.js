@@ -79,7 +79,20 @@ export function setSchema() {
       title: 'Wallpaper',
       tag: 'wallpaper',
       desc: 'Pictures come from WallWidgy. Your choice is kept in this browser.',
-      rows: [{ t: 'preview' }],
+      rows: [
+        { t: 'preview' },
+        {
+          t: 'slider',
+          l: 'Blur',
+          d: 'How soft the picture behind Zod is. 0% is the picture as it is; 100% is fully blurred.',
+          min: 0,
+          max: 1,
+          step: 0.05,
+          obj: S,
+          key: 'bgBlur',
+          get: () => S.bgBlur || 0,
+        },
+      ],
     },
     {
       id: 'language',
