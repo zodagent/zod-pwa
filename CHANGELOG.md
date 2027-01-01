@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.10] — 2027-01-01
+
+- Context memory: report usage after every reply and fix the agent's stalling
+
 ## [4.3.9] — 2027-01-01
 
 - Wallpaper: a Blur slider in Settings
