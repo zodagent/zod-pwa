@@ -74,7 +74,7 @@ export const SETTING_KEYS = {
   backupFolder: { def: '', type: 'text', about: 'The folder the backup goes to.' },
   contextWindow: {
     type: 'number',
-    min: 4000,
+    min: 0,
     max: 2000000,
     about: "How many tokens of chat the model is given (0 for the model's own).",
   },

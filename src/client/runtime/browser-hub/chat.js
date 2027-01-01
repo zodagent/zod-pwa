@@ -10,7 +10,7 @@ import { parseArgs } from './arg-gaps.js'
 import { budgetOf } from './budget.js'
 import { callerNote, callerTitle, ownedOf } from './caller-tools.js'
 import { createWords, SUMMARISE } from './chat-words.js'
-import { compressMessages, selectContext, windowFor } from './compress.js'
+import { compressMessages, estimateTokens, selectContext, windowFor } from './compress.js'
 import { createDecider } from './decide.js'
 import { createGate } from './gate.js'
 import { createHarness, secs } from './harness.js'
@@ -332,6 +332,11 @@ export function createChatRunner({
       decider,
     )
     await respond(st, run, st.provider, messages, tools, decider)
+    // what the model actually received: the window's memory line needs this after every reply, not just after a compaction
+    const used = estimateTokens(messages, tools),
+      window = st.window || 128000
+    run.context = used
+    emit(runId, { kind: 'usage', runId, used, window })
     totalRow(st, began)
     if (caller)
       run.messages.push({
@@ -353,6 +358,7 @@ export function createChatRunner({
    */
   async function contextFor(st, all, decider) {
     const window = Number(st.settings.contextWindow) || (st.writer ? 32000 : await windowFor(st.provider, fetchImpl))
+    st.window = window
     const summarize = (text) => wordsFor(st, 'summarise', SUMMARISE, text)
     let messages = all
     if (decider) {
@@ -566,6 +572,12 @@ export function createChatRunner({
     start: startRun,
     /** The background agents: [{ id, task, state }]. */
     agents: () => agents.list(),
+    /** The measured size of the prompt and the tool list, for GET /flow/llm/window: what every message carries besides the chat. */
+    async fixedSize(settings = {}) {
+      const prompt = estimateTokens([{ role: 'system', content: systemFor(settings, deciderFor(settings)) }])
+      const tools = estimateTokens([], await toolsFor(settings))
+      return { prompt, tools }
+    },
   }
 
   /** Starts the run and returns at once; the events say how it goes. */

@@ -16,6 +16,23 @@ const tokensOf = (messages) =>
     ) / 4,
   )
 
+/** An estimate of what one request carries, in tokens: the messages and the tool definitions together. Matches the panel's 0.27 tokens per character. */
+export const estimateTokens = (messages = [], tools = []) =>
+  Math.max(
+    1,
+    Math.round(
+      (messages.reduce(
+        (n, m) =>
+          n +
+          String(typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? m.text ?? '')).length +
+          JSON.stringify(m.tool_calls || '').length,
+        0,
+      ) +
+        JSON.stringify(tools || []).length) *
+        0.27,
+    ),
+  )
+
 /** Where the tail begins: at least KEEP messages from the end, moved back to a message that is not a tool result. */
 function tailStart(messages) {
   let i = Math.max(1, messages.length - KEEP)

@@ -1,11 +1,12 @@
 // The chats as the agent and the window both handle them: a chat is chats/<id>.md (its journal is journal/<id>.md). Every change is told to the open window
 // (the list as a state_patch; what only a window can do, such as moving a chat into a folder, as a ui_command).
 import { fromMarkdown, toMarkdown } from '../../../shared/chat-markdown.js'
+import { estimateTokens } from './compress.js'
 import { folderMeta } from './scope.js'
 
 const ID = /^[\w.-]{1,80}$/
 
-export function createChats({ files, emit, complete, stop = async (_id) => {} }) {
+export function createChats({ files, emit, complete, stop = async (_id) => {}, fixedSize = async () => ({}) }) {
   const path = (id) => `chats/${id}.md`
   const read = async (id) => {
     const t = await files.read(path(id))
@@ -101,15 +102,26 @@ export function createChats({ files, emit, complete, stop = async (_id) => {} })
       return { ok: false, reason: `Could not summarise: ${String(e?.message || e).slice(0, 120)}` }
     }
     if (!summary) return { ok: false, reason: 'The model gave no summary' }
-    await save({
-      ...run,
-      messages: [
-        { role: 'assistant', text: `Summary of the earlier part of this chat:\n\n${summary}`, time: '' },
-        ...run.messages.slice(-keep),
-      ],
-    })
+    const fixed = await fixedSize()
+    const base = Number(fixed.prompt || 0) + Number(fixed.tools || 0)
+    const tokens = (ms) => base + estimateTokens((ms || []).map((m) => ({ role: m.role, content: m.text })))
+    const before = tokens(run.messages)
+    const kept = [
+      { role: 'assistant', text: `Summary of the earlier part of this chat:\n\n${summary}`, time: '' },
+      ...run.messages.slice(-keep),
+    ]
+    const after = tokens(kept)
+    await save({ ...run, messages: kept, context: after })
     emit('', { kind: 'ui_command', action: 'refresh_chats' })
-    return { ok: true }
+    return {
+      ok: true,
+      before,
+      after,
+      freed: Math.max(0, before - after),
+      window: Number(fixed.window) || 128000,
+      by: 'plain summary',
+      tail: keep,
+    }
   }
   /** POST /flow/zod/chats: the window's own delete, rename and clear. */
   async function op(body = {}) {

@@ -155,6 +155,12 @@ export function createBrowserHub({
     files,
     emit,
     complete,
+    fixedSize: async () => ({
+      ...(await runner.fixedSize(settingsCache)),
+      window:
+        Number(settingsCache.contextWindow) ||
+        (await windowFor(providerOf(settingsCache, secretStore.get('llmApiKey')), fetchImpl)),
+    }),
     stop: async (id) => {
       runner.stop(id)
       for (let n = 0; n < 30 && runner.running().includes(id); n++) await new Promise((r) => setTimeout(r, 100))
@@ -437,7 +443,10 @@ export function createBrowserHub({
       case '/flow/zod/routines':
         return json({ ok: true, routines: [], safe: false, ui: {} }) // routines are the Routines page's (/api/schedules); this old folder list is empty
       case '/flow/llm/window':
-        return json({ window: await windowFor(providerOf(settingsCache, secretStore.get('llmApiKey')), fetchImpl) })
+        return json({
+          window: await windowFor(providerOf(settingsCache, secretStore.get('llmApiKey')), fetchImpl),
+          ...(await runner.fixedSize(settingsCache)),
+        })
       case '/api/compact':
         return json(await chats.compact(String(body.runId || '')))
       case '/api/notifications/op':
