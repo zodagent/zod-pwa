@@ -56,7 +56,6 @@ export function createBrowserHub({
   versionUrl = 'version.json',
   libraryUrl = 'wallpapers/library.json',
   retryMs = 1200,
-  raise = undefined,
   listener = null,
 } = {}) {
   const sockets = new Set()
@@ -117,7 +116,7 @@ export function createBrowserHub({
       emit('', { kind: 'state_patch', patch: { settings: settingsCache } })
     },
   })
-  const notes = createNotifications({ files, emit, getSettings: () => settingsCache, raise })
+  const notes = createNotifications({ files, emit })
   const skills = createSkills({ files, link, getSettings: () => settingsCache })
   const connectors = createConnectors({ link })
   const status = createStatus({

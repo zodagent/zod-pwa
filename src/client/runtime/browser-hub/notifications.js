@@ -1,6 +1,6 @@
 // The bell: one small JSON file per notification in workspace/notifications/<id>.json, { id, kind, tone, title, body, at, read, sessionId, runId, link, ephemeral },
 // written here (the page's own answer to /api/notifications/op) and pushed to the window as a state_patch. A result or a problem stays in the bell; a "now doing this…"
-// (ephemeral) goes a minute later. What stays is also shown by the browser itself when the page is not in front and the person allowed it.
+// (ephemeral) goes a minute later.
 const DIR = 'workspace/notifications'
 const CAP = 500
 const SAME_UNREAD_MS = 10 * 60 * 1000
@@ -26,7 +26,7 @@ export function repeats(o, n) {
 
 const pathOf = (id) => `${DIR}/${String(id).replace(/[^\w.-]/g, '_')}.json`
 
-export function createNotifications({ files, emit, getSettings, raise = defaultRaise }) {
+export function createNotifications({ files, emit }) {
   async function read() {
     const out = []
     for (const e of await files.list(DIR)) {
@@ -73,8 +73,6 @@ export function createNotifications({ files, emit, getSettings, raise = defaultR
     if (twin) return bump(twin, n)
     await save(n)
     for (const old of items.slice(CAP - 1)) await drop(old.id)
-    if (!n.ephemeral && getSettings().notify !== false)
-      raise(n.kind === 'approval' ? 'Zod needs your OK' : 'Zod', n.body ? `${n.title} — ${n.body}` : n.title)
     return { ok: true, item: n }
   }
 
@@ -91,15 +89,6 @@ export function createNotifications({ files, emit, getSettings, raise = defaultR
     return out
   }
   return { op, add, read }
-}
-
-/** The browser's own notification, only when the person allowed it and the page is not in front. */
-function defaultRaise(title, body) {
-  try {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    if (typeof document !== 'undefined' && document.visibilityState === 'visible') return
-    new Notification(title, { body: body.slice(0, 240), icon: './icon-192.png', tag: 'zod' })
-  } catch {}
 }
 
 /** The line of a question that the bell shows: its first real line, without the numbering. */

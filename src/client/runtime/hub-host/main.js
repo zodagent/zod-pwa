@@ -21,7 +21,6 @@ const host = createHubHost({
   daemon: { url: env.ZOD_DAEMON_URL || '', token: env.ZOD_DAEMON_TOKEN || '' },
   version: env.ZOD_HUB_VERSION || '0.0.0',
   waitMs: Number(env.ZOD_HUB_WAIT_MS) || undefined, // how long a poll waits for the next ask (tests shorten it)
-  notify: (title, body) => process.stdout.write(`ZOD_HUB_NOTIFY ${JSON.stringify({ title, body })}\n`), // the daemon shows it on the desktop
 })
 await host.ready()
 const server = serveHub({ host, token })

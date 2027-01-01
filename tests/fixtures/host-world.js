@@ -39,7 +39,7 @@ export const TOOLS = [
 ]
 
 /** `decide(body, n)` answers the decision model (null: none is set); `daemon` records the tool calls it got. */
-export function hostWorld({ decide = null, window = false, settings = {}, waitMs = 400, notify = undefined } = {}) {
+export function hostWorld({ decide = null, window = false, settings = {}, waitMs = 400 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'zod-hub-'))
   const dir = join(root, 'hub')
   mkdirSync(join(dir, 'files', 'workspace'), { recursive: true })
@@ -79,7 +79,6 @@ export function hostWorld({ decide = null, window = false, settings = {}, waitMs
     daemon: { url: 'http://127.0.0.1:8785', token: 'daemon-token-daemon-token-daemon' },
     fetchImpl,
     waitMs,
-    notify,
   })
   const events = []
   const stop = window ? host.listen((t) => events.push(JSON.parse(t))) : () => {}

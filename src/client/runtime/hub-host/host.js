@@ -8,11 +8,10 @@ import { createListener } from './listener.js'
 import { createSteps } from './steps.js'
 
 /**
- * @param {{ dir: string, secretsFile: string, daemon?: { url: string, token: string }, fetchImpl?: any, version?: string, waitMs?: number, notify?: (title: string, body: string) => void }} o
+ * @param {{ dir: string, secretsFile: string, daemon?: { url: string, token: string }, fetchImpl?: any, version?: string, waitMs?: number }} o
  * `dir` is the daemon's hub/files folder; `daemon` is how the hub's tool calls reach the daemon (its MCP endpoint).
  */
-export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '0.0.0', waitMs, notify = () => {} }) {
-  void notify
+export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '0.0.0', waitMs }) {
   const fixed = daemon?.url && daemon?.token ? { daemon: JSON.stringify({ url: daemon.url, token: daemon.token }) } : {}
   const secrets = fileSecrets(secretsFile, fixed)
   // the site the page was loaded from (the page says so in each call): the hub's relative addresses (the wallpaper list) are read from there
@@ -34,7 +33,6 @@ export function createHubHost({ dir, secretsFile, daemon, fetchImpl, version = '
     fetchImpl: siteFetch,
     version,
     applyUpdate: async () => {}, // the daemon updates itself and the page updates from the site
-    raise: notify,
   })
   hubRef = hub
   const listeners = new Set() // the owner's windows (server-sent streams)

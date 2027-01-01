@@ -181,7 +181,7 @@ test('a chat that is still answering is stopped before it is deleted', async () 
 test('the bell: the model can list, mark, dismiss and clear notifications (clearing is asked first)', async () => {
   const files = createFileStore(memoryAdapter())
   const events = []
-  const notes = createNotifications({ files, emit: (_r, e) => events.push(e), getSettings: () => ({ notify: false }) })
+  const notes = createNotifications({ files, emit: (_r, e) => events.push(e) })
   const a = (await notes.add({ title: 'Build finished', tone: 'success' })).item
   await notes.add({ title: 'Routine failed', body: 'timeout', tone: 'error' })
   const w = world({}, { notes })

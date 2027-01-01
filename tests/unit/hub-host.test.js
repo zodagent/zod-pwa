@@ -245,18 +245,15 @@ describe('what the owner can see of a third party', () => {
     )
   })
 
-  test('a call refused for want of a window is left as a notification for the owner, and the desktop is told', async () => {
-    const told = []
+  test('a call refused for want of a window is left as a notification for the owner', async () => {
     const w = make({
       decide: steps([{ tool: 'shell_run', args: { command: 'rm -rf /tmp/x' } }]),
       window: false,
-      notify: (t, b) => told.push([t, b]),
     })
     await play(w, w.mcp(), 'delete it', (a) => ({ text: a.kind === 'reply' ? 'refused' : '' }))
     const dir = join(w.dir, 'files', 'workspace', 'notifications')
     const list = readdirSync(dir).map((n) => readFileSync(join(dir, n), 'utf8'))
     expect(JSON.stringify(list)).toContain('test-client was refused')
-    expect(told.some(([t]) => t === 'Zod needs your OK')).toBe(true)
   })
 })
 

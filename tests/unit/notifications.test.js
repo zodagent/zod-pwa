@@ -4,28 +4,23 @@ import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser
 
 function make() {
   const events = []
-  const raised = []
   const n = createNotifications({
     files: createFileStore(memoryAdapter()),
     emit: (_r, e) => events.push(e),
-    getSettings: () => ({}),
-    raise: (t, b) => raised.push([t, b]),
   })
-  return { n, events, raised }
+  return { n, events }
 }
 
-test('add keeps a note, pushes the list to the window and raises a browser notification', async () => {
-  const { n, events, raised } = make()
+test('add keeps a note and pushes the list to the window, without raising a browser notification', async () => {
+  const { n, events } = make()
   await n.op({ op: 'add', item: { title: 'Work finished', body: 'all done', tone: 'success' } })
   const items = events.at(-1).patch.notifications.items
   expect(items.map((i) => i.title)).toEqual(['Work finished'])
-  expect(raised).toEqual([['Zod', 'Work finished — all done']])
 })
 
-test('ephemeral notes are not raised; the same line twice in 2 s is one; read, dismiss and clear work', async () => {
-  const { n, raised } = make()
+test('ephemeral notes go a minute; the same line twice in 2 s is one; read, dismiss and clear work', async () => {
+  const { n } = make()
   await n.op({ op: 'add', item: { title: 'Now doing this…', ephemeral: true } })
-  expect(raised).toEqual([])
   await n.op({ op: 'add', item: { title: 'A' } })
   expect((await n.op({ op: 'add', item: { title: 'A' } })).same).toBe(true)
   const [a] = (await n.read()).filter((i) => i.title === 'A')
@@ -38,8 +33,8 @@ test('ephemeral notes are not raised; the same line twice in 2 s is one; read, d
   expect((await n.op({ op: 'nope' })).ok).toBe(false)
 })
 
-test('the same notification again is one with a count, not another line (and not raised again)', async () => {
-  const { n, events, raised } = make()
+test('the same notification again is one with a count, not another line', async () => {
+  const { n, events } = make()
   const T = 1_700_000_000_000
   await n.op({ op: 'add', item: { title: 'Work finished', body: 'x', at: T } })
   const r = await n.op({ op: 'add', item: { title: 'Work finished', body: 'x', at: T + 30_000 } })
@@ -48,7 +43,6 @@ test('the same notification again is one with a count, not another line (and not
   const items = events.at(-1).patch.notifications.items
   expect(items).toHaveLength(1)
   expect(items[0]).toMatchObject({ count: 3, at: T + 60_000, read: false })
-  expect(raised).toHaveLength(1) // the browser was told once
   // after ten minutes it is a new one; a different body is a different one
   await n.op({ op: 'add', item: { title: 'Work finished', body: 'x', at: T + 20 * 60_000 } })
   await n.op({ op: 'add', item: { title: 'Work finished', body: 'y', at: T + 20 * 60_000 + 5000 } })
