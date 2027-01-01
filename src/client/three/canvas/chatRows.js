@@ -88,7 +88,9 @@ function toItem(r, key, idx) {
   if (r.t === 'button') return { ...base, chips: [{ label: r.label, fn: r.fn }] }
   if (r.t === 'input') {
     const v = String(st.settings[r.key] || ''),
-      secret = r.secret || SECRET.test(r.key || '')
+      secret = r.secret || SECRET.test(r.key || ''),
+      // a row may show an effective value even when the stored key is empty (the API address defaults to the provider's)
+      shown = r.get ? String(r.get() ?? '') : v
     // a row with its own `apply` takes what is typed and does something with it (a pairing code): nothing is stored as a setting
     const apply = r.apply
       ? (t) => r.apply(t)
@@ -99,6 +101,11 @@ function toItem(r, key, idx) {
         }
     const d = draft(r, apply)
     d.keep = !!r.prefill
+    // a plain text field opens with what it currently holds (or its row's effective default), so the box is visibly a field with a value
+    if (!d.inited && !r.prefill && !r.apply && !secret) {
+      d.inited = true
+      d.v = v || (r.initial ? String(r.initial() ?? '') : '')
+    }
     // a row that can show what it holds (a key, a token): the stored text is put on its line once, as dots, and the eye shows it (`prefill` returns it, or a promise of it)
     if (r.prefill && !d.loaded) {
       d.loaded = true
@@ -113,8 +120,8 @@ function toItem(r, key, idx) {
     }
     return {
       ...base,
-      value: r.apply && !r.prefill ? '' : secret ? (v || st.keySaved || d.v ? 'Saved' : 'Not set') : v || 'Not set',
-      valueColor: v || (secret && st.keySaved) ? '#4ec27a' : '#d99a1f',
+      value: r.apply && !r.prefill ? '' : secret ? (v || st.keySaved || d.v ? 'Saved' : 'Not set') : shown || 'Not set',
+      valueColor: (secret ? v || st.keySaved : shown) ? '#4ec27a' : '#d99a1f',
       // typed on the row itself (a key as dots); Enter saves it
       field: {
         obj: d,

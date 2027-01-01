@@ -5,7 +5,8 @@ import { splashOf } from '../lookColours.js'
 import { dirty, st } from './appState.js'
 import { mirX } from './bidi.js'
 import { autoTheme } from './chatActions.js'
-import { hslHex, scene, setTheme, store, T, toHex, toHsl } from './renderCore.js'
+import { paletteFromCanvas, paletteFromHues } from './colourExtract.js'
+import { scene, setTheme, store, T, toHsl } from './renderCore.js'
 import { G, V } from './shared.js'
 import { WALL_FS, WALL_VS, wall, wallOn } from './wallpaper.js'
 
@@ -116,6 +117,7 @@ G.themeFromChat = (text) => {
   if (!setCustomTheme(t)) return
   st.settings.customTheme = DAISY.custom
   st.settings.cTheme = 'custom'
+  st.settings.wallAuto = false // a theme Zod designed is a choice of its own: picking up wallpaper colours later must not overwrite it
   V.persist()
   applyLook()
   dirty()
@@ -132,49 +134,6 @@ G.askColours = (words, picture = '') =>
   fetch(`/api/colors?words=${encodeURIComponent(words)}${picture ? `&picture=${encodeURIComponent(picture)}` : ''}`)
     .then((r) => r.json())
     .catch(() => ({ ok: false, error: 'I could not reach my server' }))
-
-/** Turn h2 and h3 away from h1 (and each other) so the three colours are plainly three. */
-function spread(h1, h2, h3) {
-  const away = (h, from, min) => {
-    const d = ((h - from + 540) % 360) - 180
-    return Math.abs(d) >= min ? h : (from + (d < 0 ? -min : min) + 360) % 360
-  }
-  const b = away(h2, h1, 40)
-  return [h1, b, away(away(h3, h1, 40), b, 40)]
-}
-
-function paletteFromHues(h1, h2_, h3_, light, vivid, tint) {
-  const [, h2, h3] = spread(h1, h2_, h3_)
-  // the problem, warning, done and information colours are the usual hues turned a fifth toward the main colour
-  const turn = (h, t) => (h + (((((t - h) % 360) + 540) % 360) - 180) * 0.2 + 360) % 360
-  const sem = (h, l) => hslHex(turn(h, h1), Math.min(0.9, vivid * 0.95), l)
-  const extras = light
-    ? { danger: sem(4, 0.46), warning: sem(38, 0.44), success: sem(145, 0.36), info: sem(212, 0.46) }
-    : { danger: sem(4, 0.64), warning: sem(40, 0.62), success: sem(145, 0.58), info: sem(212, 0.66) }
-  return light
-    ? {
-        mode: 'light',
-        b1: hslHex(h1, tint * 0.8, 0.965),
-        b2: hslHex(h1, tint * 0.85, 0.925),
-        b3: hslHex(h1, tint * 0.9, 0.87),
-        content: hslHex(h1, tint, 0.14),
-        primary: hslHex(h1, vivid, 0.46),
-        secondary: hslHex(h2, vivid * 0.9, 0.46),
-        accent: hslHex(h3, vivid * 0.9, 0.44),
-        ...extras,
-      }
-    : {
-        mode: 'dark',
-        b1: hslHex(h1, tint * 1.15, 0.085),
-        b2: hslHex(h1, tint * 1.15, 0.12),
-        b3: hslHex(h1, tint * 1.15, 0.16),
-        content: hslHex(h1, tint * 0.6, 0.9),
-        primary: hslHex(h1, vivid, 0.62),
-        secondary: hslHex(h2, vivid * 0.9, 0.64),
-        accent: hslHex(h3, vivid * 0.9, 0.62),
-        ...extras,
-      }
-}
 
 /** The theme the model's answer makes: its main, second and accent colours (the stripes the person picked win), and its dark or light (always the model's). */
 G.colourPalette = (answer, picks = []) => {
@@ -204,6 +163,7 @@ function useCustom(pal) {
   if (!setCustomTheme(pal)) return false
   st.settings.customTheme = DAISY.custom
   st.settings.cTheme = 'custom'
+  st.settings.wallAuto = false // a model-made theme is explicit; the wallpaper's own auto matching stays off until a picture is picked
   V.persist()
   applyLook()
   dirty()
@@ -215,6 +175,84 @@ G.themeFromColors = (words, answer, picks = []) => {
 }
 // the colours found in the wallpaper, in words for the decision model: "teal 40%, black 30%…"
 G.pictureColours = () => (wall.pal?.shares || []).map((s) => `${s.name} ${Math.round(s.p * 100)}%`).join(', ')
+
+/* ---------- a theme that comes from the wallpaper itself ----------
+   Picking a picture matches the app to it by default. The extraction (colourExtract.js) makes a dark and a light palette from the same picture, so
+   the Appearance choice (Dark / Light / Auto) keeps working: the variant for the mode in use is the Custom theme. `wallAuto === false` is the one
+   opt-out, set when the person chooses Zod's own or a colour theme by hand. */
+const wallMode = () =>
+  st.settings.theme === 'light' || (st.settings.theme === 'auto' && autoTheme() === 'light') ? 'light' : 'dark'
+
+/** The variant of the stored wallpaper pair for the mode asked for (or the mode in use). */
+G.wallThemeVariant = (mode) => st.settings.wallPair?.[mode || wallMode()] || null
+
+/**
+ * Called by wallpaper.js once a picture's colours are read. Stores the pair and, unless matching was switched off or a background restore would
+ * take over a theme the person chose, switches the Custom theme to the variant for the current mode. `quiet` is the setWall restore flag.
+ */
+G.wallThemeAuto = (pal, quiet) => {
+  try {
+    if (!pal?.dark || !pal?.light) return
+    const S = st.settings
+    S.wallPair = { dark: pal.dark, light: pal.light }
+    if (S.wallAuto === false) return
+    // a background restore (startup, a queued load) only re-applies when the wallpaper theme was already the one in use
+    if (quiet && S.cTheme !== 'custom') return
+    S.wallAuto = true
+    applyLook()
+    V.persist()
+    dirty()
+  } catch {
+    /* a theme is decoration: never let it break setting the wallpaper */
+  }
+}
+
+/** The wallpaper panel's Dark / Light rows: apply that variant and make Appearance follow it. */
+G.wallThemePick = (mode) => {
+  const S = st.settings
+  if (!S.wallPair?.[mode]) return
+  S.wallAuto = true
+  S.theme = mode
+  applyLook()
+  V.persist()
+  dirty()
+}
+
+/** The wallpaper panel's reset: Zod's own look, and no automatic matching until a picture is picked again. */
+G.wallThemeReset = () => {
+  const S = st.settings
+  S.wallAuto = false
+  S.cTheme = 'zod'
+  applyLook()
+  V.persist()
+  dirty()
+}
+
+/** The wallpaper panel's on/off pill. */
+G.wallThemeToggle = () => {
+  const S = st.settings
+  S.wallAuto = S.wallAuto === false
+  if (S.wallAuto) {
+    if (!S.wallPair && wall.pal?.dark) S.wallPair = { dark: wall.pal.dark, light: wall.pal.light }
+    applyLook()
+  } else {
+    S.cTheme = 'zod'
+    applyLook()
+  }
+  V.persist()
+  dirty()
+}
+
+/** The Appearance segmented control: with a wallpaper theme on, switching mode swaps its variant instead of dropping the theme. Returns true when it did. */
+G.wallAppearance = (v) => {
+  const S = st.settings
+  if (S.wallAuto === false || !S.wallPair?.dark) return false
+  S.theme = v
+  applyLook()
+  V.persist()
+  dirty()
+  return true
+}
 
 // The built-in themes (sentences): a palette is made by the model the first time it is wanted and kept in the settings, so it is asked once.
 const asking = new Map()
@@ -274,84 +312,6 @@ export function themeSwatch(name) {
   return d ? { bg: d.b1, fg: d.content, dots: [d.primary, d.secondary, d.accent], mode: d.mode, side: d.b2 } : null
 }
 
-function paletteFrom(cv_) {
-  const g = cv_.getContext('2d'),
-    d = g.getImageData(0, 0, cv_.width, cv_.height).data,
-    bins = Array.from({ length: 12 }, () => ({ w: 0, h: 0 }))
-  let R = 0,
-    G = 0,
-    B = 0,
-    n = 0
-  /** @type {[string, number, number, number][]} */
-  const near = COLOURS.map(([name, hex]) => [
-      name,
-      parseInt(hex.slice(1, 3), 16),
-      parseInt(hex.slice(3, 5), 16),
-      parseInt(hex.slice(5, 7), 16),
-    ]),
-    share = {}
-  for (let i = 0; i < d.length; i += 4) {
-    let best = 0,
-      bd = 1e9
-    for (let k = 0; k < near.length; k++) {
-      const dd = (near[k][1] - d[i]) ** 2 + (near[k][2] - d[i + 1]) ** 2 + (near[k][3] - d[i + 2]) ** 2
-      if (dd < bd) {
-        bd = dd
-        best = k
-      }
-    }
-    share[near[best][0]] = (share[near[best][0]] || 0) + 1
-    const c = toHex([d[i], d[i + 1], d[i + 2]]),
-      [h, s, l] = toHsl(c)
-    R += d[i]
-    G += d[i + 1]
-    B += d[i + 2]
-    n++
-    const w = s * (1 - Math.abs(2 * l - 1))
-    if (w > 0.04) {
-      const b = bins[Math.floor(h / 30) % 12]
-      b.w += w
-      b.h += h * w
-    }
-  }
-  const [nh, ns0] = toHsl(toHex([R / n, G / n, B / n])),
-    ns = Math.min(ns0, 0.2),
-    top = bins
-      .filter((b) => b.w > 0)
-      .sort((a, b) => b.w - a.w)
-      .map((b) => b.h / b.w)
-  const ph = top[0] != null ? top[0] : nh,
-    sh = top[1] != null ? top[1] : (ph + 150) % 360,
-    ah = top[2] != null ? top[2] : (ph + 60) % 360
-  const shares = Object.entries(share)
-    .map(([name, c]) => ({ name, p: c / Math.max(1, d.length / 4) }))
-    .sort((x, y) => y.p - x.p)
-    .slice(0, 8)
-  return {
-    shares,
-    dark: {
-      mode: 'dark',
-      b1: hslHex(nh, ns, 0.165),
-      b2: hslHex(nh, ns, 0.125),
-      b3: hslHex(nh, ns, 0.09),
-      content: hslHex(nh, ns * 0.5, 0.9),
-      primary: hslHex(ph, 0.7, 0.62),
-      secondary: hslHex(sh, 0.6, 0.62),
-      accent: hslHex(ah, 0.6, 0.65),
-    },
-    light: {
-      mode: 'light',
-      b1: hslHex(nh, ns * 0.6, 0.985),
-      b2: hslHex(nh, ns * 0.6, 0.95),
-      b3: hslHex(nh, ns * 0.6, 0.9),
-      content: hslHex(nh, ns, 0.16),
-      primary: hslHex(ph, 0.7, 0.45),
-      secondary: hslHex(sh, 0.6, 0.45),
-      accent: hslHex(ah, 0.6, 0.42),
-    },
-  }
-}
-
 /** A short fingerprint of a palette's colours: it changes whenever any of them does. */
 function fingerprint(pal) {
   const t = JSON.stringify(pal)
@@ -364,9 +324,19 @@ function fingerprint(pal) {
 const keepSplash = (S) =>
   store.set('splash', splashOf(S.theme, (S.cTheme !== 'zod' && DAISY[S.cTheme]) || null, autoTheme()))
 
+/** A wallpaper theme carries both modes: make the stored Custom palette the variant for the Appearance in use before the look reads it. */
+function syncWallVariant(S) {
+  if (S.wallAuto === false || !S.wallPair?.dark || !S.wallPair?.light) return
+  const want = S.wallPair[wallMode()]
+  if (!want) return
+  if (JSON.stringify(S.customTheme || null) !== JSON.stringify(want)) S.customTheme = want
+  if (S.cTheme !== 'custom') S.cTheme = 'custom'
+}
+
 let customKey = ''
 export function applyLook() {
   const S = st.settings
+  syncWallVariant(S)
   const custom = JSON.stringify(S.customTheme || null) // a folder has its own: switching folders switches it
   if (custom !== customKey) {
     customKey = custom
@@ -541,4 +511,4 @@ export const WM = [0, 0],
   ATS = {},
   LCUR = Array.from({ length: 6 }, () => ({ cx: 0, cy: 0, rx: 0, ry: 0 }))
 
-Object.assign(G, { applyLook, paletteFrom, wallMat })
+Object.assign(G, { applyLook, paletteFrom: paletteFromCanvas, wallMat })

@@ -18,6 +18,7 @@ import { G, V } from './shared.js'
 import { updateAct } from './sidebarRows.js'
 import { favs, showFavsOnly } from './wallFavs.js'
 import { loadList, uploadWall, wall } from './wallpaper.js'
+import { wallThemeCard } from './wallThemeCard.js'
 import { tile } from './wallTile.js'
 
 const WALL_PAGE = 18 // pictures on one page of the wallpaper picker (3 across, 6 down)
@@ -205,15 +206,8 @@ function settingsCard(b, X, c, width) {
   if (!j?.section) return null
   const sec = setSchema().find((s) => s.id === j.section)
   if (!sec) return null
-  // the theme panel is the decision model's: no Appearance row and no colour list in it
-  const r = rowsCard(
-    X,
-    c,
-    width,
-    sec.rows.filter((r) => !(j.section === 'theme' && ['Color theme', 'Appearance'].includes(r.l))),
-    j.section,
-    undefined, // no title or description over a group: its rows are the page
-  )
+  // the theme section keeps its Appearance (Dark / Light / Auto) and colour-theme rows; the wallpaper colour card lives in the Wallpaper panel
+  const r = rowsCard(X, c, width, sec.rows, j.section, undefined)
   return { c: r.c + 14, bottom: r.bottom } // room under the last row's hint, so what follows does not touch it
 }
 
@@ -285,6 +279,8 @@ function wallCard(_b, X, c, width) {
       ],
       'pwa',
     )
+    // the current picture's own colours, as the theme it makes (dark and light), moved here from Settings
+    head += 12 + wallThemeCard(x, y + head + 12, w) + 8
     if (wall.note) head += hintLine(x, y + head, w, [{ label: String(wall.note), dim: true }], 'pwi')
     const cols = 3,
       gap = 8,

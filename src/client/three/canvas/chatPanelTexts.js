@@ -61,10 +61,15 @@ export const PANELS = {
       `Everything in Zod is here in the chat. Press a line, or type its name (for example *${relayWord('relays', 'routines')}* or *settings*). Anything else you say, I will do.\n\n${fence('zod-home')}`,
   },
   wallpaper: {
-    ask: 'Change my wallpaper',
+    ask: 'Appearance',
     follow: ['Find me a dark forest at night', 'Hide the wallpaper'],
+    // Appearance is one place for how Zod looks: the theme (Dark / Light / Auto and the colour theme), the wallpaper with its own colour card and
+    // blur, and the language. The wallpaper block carries the colour card and the picture grid; the two settings fences carry the rest.
     md: () =>
-      `${did('Loading your pictures and asking the wallpaper service for more')}\n\nPick any picture and it becomes your wallpaper straight away, and I will tint the app to match if you like. Your own pictures come first; **Add your own** takes one from your computer, and **Show more** loads more from the service.\n\n${fence('zod-wallpapers')}\n\nOr just describe what you want, for example *a calm blue ocean*, and I will find one for you.`,
+      `${did('Opening Appearance: theme colours, the wallpaper and language')}\n\n` +
+      `**Theme**\n\n${fence('zod-settings', { section: 'theme' })}\n\n` +
+      `${fence('zod-wallpapers')}\n\n` +
+      `${fence('zod-settings', { section: 'language' })}`,
   },
   shortcuts: {
     ask: 'Show my keyboard shortcuts',
@@ -102,16 +107,20 @@ export const PANELS = {
     ask: 'Open my settings',
     follow: ['Switch to dark mode', 'Change my wallpaper', 'Turn off sound effects'],
     md: (only) => {
-      const secs = setSchema().filter((s) => s.rows?.length && (!only || only === '*' || s.id === only))
+      // Theme and Language live in the Appearance panel (the sidebar's Appearance entry) with the wallpaper; the full Settings list keeps the rest.
+      // A deep link to one section still opens it, and '*' asks for everything.
+      const APPEARANCE = new Set(['theme', 'wallpaper', 'language'])
+      const secs = setSchema().filter((s) => {
+        if (!s.rows?.length) return false
+        if (only && only !== '*') return s.id === only
+        if (only === '*') return true
+        return !APPEARANCE.has(s.id)
+      })
       const intro =
         only && only !== '*'
           ? `${did('Reading those settings')}\n\nHere they are. Change anything with the controls, or tell me what you want, and I will confirm each change in this chat.`
           : `${did('Reading your settings and grouping them by what they do')}\n\nThere are ${secs.length} groups, each with what it is for. Every change you make, here or by telling me, is done at once, and I say in this chat what I did: done, a problem, or something to know.`
-      const body = secs
-        .map(
-          (s) => `${fence('zod-settings', { section: s.id })}${s.id === 'theme' ? `\n\n${fence('zod-themes')}` : ''}`,
-        )
-        .join('\n\n')
+      const body = secs.map((s) => fence('zod-settings', { section: s.id })).join('\n\n')
       return `${intro}\n\n${body}\n\nThat is everything. Anything you change takes effect right away and is saved. Want me to change something?`
     },
   },
@@ -123,7 +132,7 @@ export const TITLES = {
   routines: 'Routines',
   connectors: 'Connectors',
   home: 'Everything',
-  wallpaper: 'Wallpaper',
+  wallpaper: 'Appearance',
   shortcuts: 'Keyboard shortcuts',
   update: 'Updates',
   daemon: 'Computer and Chrome',

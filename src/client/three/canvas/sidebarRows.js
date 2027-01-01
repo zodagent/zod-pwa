@@ -229,7 +229,7 @@ export function sideLayout() {
 /** the sidebar rows under Search: the wallpaper, the shortcuts and the theme (Settings has its own row at the foot of the sidebar) */
 function settingsItems() {
   return [
-    { label: 'Wallpaper', ic: 'image', fn: () => G.openWall() },
+    { label: 'Appearance', ic: 'image', fn: () => G.openWall() },
     { label: 'Keyboard shortcuts', ic: 'keyboard', hint: 'Ctrl /', fn: () => G.openShortcuts() },
   ]
 }

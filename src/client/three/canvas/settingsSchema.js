@@ -5,7 +5,7 @@ import { ZD } from './demoData.js'
 import { modelChoices } from './modelList.js'
 import { accessToken, downloadBackup, restoreBackup, secretText, setDaemonPassword } from './settingsBackup.js'
 import { liveSetSecs } from './settingsSections.js'
-import { V } from './shared.js'
+import { G, V } from './shared.js'
 import { cap } from './sidebar.js'
 import { askThemeChat } from './themeChat.js'
 import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
@@ -43,12 +43,14 @@ export function setSchema() {
             ['light', 'Light'],
             ['auto', 'Auto'],
           ],
-          get: () => (S.cTheme && S.cTheme !== 'zod' ? '' : S.theme || 'auto'),
+          get: () => S.theme || 'auto',
           set: (v) => {
-            S.cTheme = 'zod'
-            toggleTheme(v)
+            // with a wallpaper theme on, switching Dark / Light / Auto swaps its variant; otherwise the mode choice returns to Zod's own look
+            if (!G.wallAppearance?.(v)) {
+              S.cTheme = 'zod'
+              toggleTheme(v)
+            }
             V.persist()
-            applyLook()
           },
         },
         {
@@ -65,7 +67,15 @@ export function setSchema() {
           get: () => (S.cTheme && S.cTheme !== 'zod' ? cap(S.cTheme) : 'Default'),
           set: (v) => {
             if (v.startsWith('Ask Zod')) return askThemeChat()
-            S.cTheme = v === 'Default' ? 'zod' : v.toLowerCase()
+            const key = v === 'Default' ? 'zod' : v.toLowerCase()
+            // choosing a colour theme by hand turns wallpaper auto-matching off; Custom is the wallpaper's own pair
+            if (key === 'custom') {
+              S.wallAuto = true
+              S.cTheme = 'custom'
+            } else {
+              S.wallAuto = false
+              S.cTheme = key
+            }
             V.persist()
             applyLook()
           },
@@ -139,6 +149,9 @@ export function setSchema() {
           d: 'The OpenAI-compatible address (ends in /v1).',
           key: 'llmBaseUrl',
           ph: OPENROUTER,
+          // picking OpenRouter (or the built-in default) means the address is its URL even before the field is typed in
+          get: () => S.llmBaseUrl || OPENROUTER,
+          initial: () => S.llmBaseUrl || OPENROUTER,
         },
         {
           t: 'input',

@@ -72,7 +72,8 @@ export function updateWall(dt) {
     [V.INS.x, st.wallTop || 8, V.INS.w, V.INS.y + V.INS.h - (st.wallTop || 8)],
     0, // the picture is shown as it is: it is not darkened
     0,
-    st.settings.bgBlur,
+    // the blur belongs to the open-chat backdrop: the Home showcase picture stays sharp until a conversation (or a split page) is open
+    st.view === 'chat' || V.SPLIT ? st.settings.bgBlur || 0 : 0,
   )
   {
     const u = wallMat.uniforms

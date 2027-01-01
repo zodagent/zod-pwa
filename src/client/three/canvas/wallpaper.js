@@ -156,6 +156,7 @@ export async function setWall(url, quiet) {
     } catch (_e) {
       wall.pal = null
     }
+    G.wallThemeAuto?.(wall.pal, quiet) // picking a picture matches the app to its colours (the mode-aware Custom theme)
     wall.s[1] = [bmp.width, bmp.height]
     if (old && old !== wall.t[0]) old.dispose()
     wall.mix = 0
@@ -287,6 +288,7 @@ export async function setVideoWall(url, name) {
     } catch (_e) {
       wall.pal = null
     }
+    G.wallThemeAuto?.(wall.pal, false) // a picked video is an explicit pick
     if (old && old !== wall.t[0] && old.dispose) old.dispose()
     wall.mix = 0
     wall.url = url

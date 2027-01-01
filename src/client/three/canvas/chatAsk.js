@@ -198,8 +198,11 @@ function question(x, y, w, it, key, i) {
       text(l, x, yy + 5, { size: 12.5, color: '#7d7b75' })
       yy += 17
     })
-  if (it.field)
-    yy += 4 + inlineField(x, yy, w, it.field.obj, it.field.key, it.field.id || `${it.id || `${key}${i}`}f`, it.field)
+  if (it.field) {
+    yy += 8 // a clear gap between the hint and the box
+    yy += inlineField(x, yy, w, it.field.obj, it.field.key, it.field.id || `${it.id || `${key}${i}`}f`, it.field)
+    yy += 6 // and between the box and whatever follows
+  }
   if (list.length && !inline) yy += 8 + chips(x, yy + 2, w, list, it.id || `${key}${i}`)
   yy += 14
   return yy - y
