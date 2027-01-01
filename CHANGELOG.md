@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.16] — 2027-01-02
+
+- Doc: ultrafast contract notes NAVIGATE and focused index
+- Appearance: a wallpaper makes its own theme by default, in one Appearance panel
+
 ## [4.3.14] — 2027-01-02
 
 - Remove the system notifications; the in-app bell stays
