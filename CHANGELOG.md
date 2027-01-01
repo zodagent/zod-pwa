@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.17] — 2027-01-02
+
+- chore: bump to 4.3.17 preparation
+
 ## [4.3.16] — 2027-01-02
 
 - Doc: ultrafast contract notes NAVIGATE and focused index
