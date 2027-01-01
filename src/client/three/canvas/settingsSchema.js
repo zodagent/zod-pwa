@@ -6,9 +6,6 @@ import { modelChoices } from './modelList.js'
 import { accessToken, downloadBackup, restoreBackup, secretText, setDaemonPassword } from './settingsBackup.js'
 import { liveSetSecs } from './settingsSections.js'
 import { G, V } from './shared.js'
-import { cap } from './sidebar.js'
-import { askThemeChat } from './themeChat.js'
-import { applyLook, THEME_NAMES, themeSwatch } from './themes.js'
 
 const OPENROUTER = 'https://openrouter.ai/api/v1'
 // ready-made providers: each is an OpenAI-compatible address; picking one fills the address in below
@@ -53,33 +50,8 @@ export function setSchema() {
             V.persist()
           },
         },
-        {
-          t: 'select',
-          l: 'Color theme',
-          d: 'Keep Zod’s own look or pick a color theme.',
-          get opts() {
-            return ['Default', ...(S.customTheme ? ['Custom'] : [])]
-              .concat(THEME_NAMES.filter((n) => !['light', 'dark', 'custom'].includes(n)).map(cap))
-              .concat(['Ask Zod to make one…'])
-          },
-          swatch: themeSwatch,
-          wide: true,
-          get: () => (S.cTheme && S.cTheme !== 'zod' ? cap(S.cTheme) : 'Default'),
-          set: (v) => {
-            if (v.startsWith('Ask Zod')) return askThemeChat()
-            const key = v === 'Default' ? 'zod' : v.toLowerCase()
-            // choosing a colour theme by hand turns wallpaper auto-matching off; Custom is the wallpaper's own pair
-            if (key === 'custom') {
-              S.wallAuto = true
-              S.cTheme = 'custom'
-            } else {
-              S.wallAuto = false
-              S.cTheme = key
-            }
-            V.persist()
-            applyLook()
-          },
-        },
+        // the colour theme picker (Default / Custom / the model's sentence themes) is gone: the wallpaper colour card in the Wallpaper panel
+        // makes and switches the theme from the picture, and "Use Zod's own colours" resets it. The themes themselves still exist for chat/routines.
       ],
     },
 

@@ -31,33 +31,40 @@ export function inlineField(x, y, w, obj, key, id, o = {}) {
     })
   const foc = isFocused(obj, key),
     val = String(obj[key] ?? ''),
-    my = y + 13
+    // `mx` insets the box horizontally (the Settings fields ask for 10 px); the text keeps a fixed inner padding
+    mx = o.mx || 0,
+    bx = x + mx,
+    bw = Math.max(44, w - mx * 2),
+    H = 28,
+    top = y - 6,
+    // vertically center text in the 28px-tall box: baseline at top + 14
+    my = top + 14
   // a key or password shows as dots; the eye at the right end shows it or hides it again (hidden every time the page opens)
   st.reveal ||= {}
   const shown = !!st.reveal[id],
-    eye = o.secret ? 28 : 0
-  // a quiet box, not a heavy one: a faint inset fill and a hairline border, gold only while it has the keyboard
-  rect(x - 10, y - 7, w + 20, 34, foc ? '#26231b' : '#1e1d1b', {
-    r: 10,
+    eye = o.secret ? 30 : 0
+  // a slim, quiet box: a faint inset fill and a hairline border, gold only while it has the keyboard
+  rect(bx, top, bw, H, foc ? '#26231b' : '#1e1d1b', {
+    r: 9,
     stroke: foc ? '#e8b84a' : H_(id) ? '#56544d' : '#3d3c38',
     sw: foc ? 1.4 : 1,
   })
   if (foc || val)
-    editText(val, x + 4, my, {
+    editText(val, bx + 12, my, {
       size: 13,
       color: '#f1efe9',
       active: foc,
-      maxW: w - 18 - eye,
+      maxW: bw - 24 - eye,
       secret: !!o.secret && !shown,
     })
-  else text(o.placeholder || 'Type here…', x + 4, my, { size: 13, color: '#77756f', nb: 1 })
-  hit(x - 10, y - 7, w + 20 - eye, 34, id, () => focusField(obj, key), { kb: 'field', cur: 'text' })
+  else text(o.placeholder || 'Type here…', bx + 12, my, { size: 13, color: '#77756f', nb: 1 })
+  hit(bx, top, bw - eye, H, id, () => focusField(obj, key), { kb: 'field', cur: 'text' })
   if (o.secret) {
-    icon(shown ? 'eyeOff' : 'eye', x + w - 12, my - 1, 15, H_(`${id}e`) ? '#f1efe9' : '#8c8a84', 1.5)
-    hit(x + w - 28, y - 7, 36, 34, `${id}e`, () => {
+    icon(shown ? 'eyeOff' : 'eye', bx + bw - 14, my - 1, 15, H_(`${id}e`) ? '#f1efe9' : '#8c8a84', 1.5)
+    hit(bx + bw - 32, top, 32, H, `${id}e`, () => {
       st.reveal[id] = !shown
       dirty()
     })
   }
-  return 34
+  return H
 }

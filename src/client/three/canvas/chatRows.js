@@ -127,6 +127,7 @@ function toItem(r, key, idx) {
         obj: d,
         key: 'v',
         secret,
+        mx: 10, // settings fields sit 10 px in from the label column
         placeholder: r.ph || (secret ? 'Paste the new key, then Enter' : `New ${r.l.toLowerCase()}, then Enter`),
       },
     }
@@ -148,6 +149,7 @@ function toItem(r, key, idx) {
         field: {
           obj: draft(r, (q) => found(r, opts, now, q)),
           key: 'v',
+          mx: 10,
           placeholder: `${now ? `${now} · ` : ''}type to search ${opts.length} ${r.noun || 'models'}`,
         },
         chips: typed
