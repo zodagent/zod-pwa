@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.41] — 2027-01-02
+
+- fix: restore original appearance content in sidebar (wallpaper grid, theme card, actions, language) and use grouped notifications model
+
+
 ## [4.3.40] — 2027-01-02
 
 - fix: show original wallpaper/appearance theme card in the left sidebar panel

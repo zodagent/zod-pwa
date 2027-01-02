@@ -12,7 +12,12 @@ import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
 import { wallThemeCard } from './wallThemeCard.js'
 import { loadList, uploadWall, wall } from './wallpaper.js'
+import { headline, hintLine } from './chatMin.js'
+import { tile } from './wallTile.js'
+import { favs, showFavsOnly } from './wallFavs.js'
 import { note } from './chatSay.js'
+import { groupNotes } from './noteGroups.js'
+import { noteRows } from './noteRows.js'
 import { drawRecent } from './sidebarRecent.js'
 import { CHAT_CAP, drawUpdateRow, FOLDER_CAP, sideLayout } from './sidebarRows.js'
 import { newInChat, newLabel, openItem, toggleList } from './sideLists.js'
@@ -78,44 +83,99 @@ export function drawSide() {
       }
       if (apMode) {
         if (!wall.list.length && !wall.listLoading) loadList(false)
+        const only = !!st.wallFavOnly
+        const all = only ? favs() : [...new Set([...(st.uploads || []), ...wall.list])]
+        const page = Math.max(1, Math.floor(st.wallPage || 1))
+        const want = (page + 1) * 9
+        st.wallN = want
+        if (!V.dry && !only && all.length < want && !wall.listLoading && !wall.noMore) loadList(true)
         let yy = startY + 30
-        const cardH = wallThemeCard(20, yy, RWd - 24)
-        yy += cardH + 18
-        const actions = [
+        let head = headline(
+          20,
+          yy,
+          RWd - 24,
+          set.wallOn === false ? 'Wallpaper hidden' : `Wallpaper on, ${all.length}${wall.noMore ? '' : '+'} pictures`,
+          set.wallOn === false ? '#55534e' : '#3fb97a',
+        )
+        head += hintLine(
+          20,
+          yy + head,
+          RWd - 24,
           [
-            'Add your own',
-            () => {
-              note('info', 'Choose a picture or video on your computer.')
-              uploadWall()
+            { label: 'Show:', dim: true },
+            { label: 'All', on: !only, fn: () => showFavsOnly(false) },
+            { label: `♥ Favourites (${favs().length})`, on: only, fn: () => showFavsOnly(true) },
+            {
+              label: 'Add your own',
+              fn: () => {
+                note('info', 'Choose a picture or video on your computer.')
+                uploadWall()
+              },
             },
           ],
-          [set.wallOn === false ? 'Show wallpaper' : 'Hide wallpaper', () => toggle('wallOn')],
-          [
-            st.wallFavOnly ? 'Show all wallpapers' : 'Show favourites',
-            () => {
-              st.wallFavOnly = !st.wallFavOnly
-              dirty()
+          'pwa',
+        )
+        head += 12 + wallThemeCard(20, yy + head + 12, RWd - 24) + 8
+        yy += head + 4
+        const cols = 2,
+          gap = 8,
+          tw = Math.floor((RWd - 24 - gap * (cols - 1)) / cols),
+          th = Math.round(tw * 0.62)
+        const shown = all.slice((page - 1) * 9, page * 9)
+        if (!shown.length) {
+          text(wall.listLoading ? 'Loading wallpapers…' : 'No wallpapers found.', 20, yy + 12, {
+            size: 13,
+            color: '#8c8a84',
+          })
+          yy += 30
+        } else {
+          shown.forEach((u, i) => {
+            tile(
+              u,
+              `pws${i}`,
+              20 + (i % cols) * (tw + gap),
+              yy + Math.floor(i / cols) * (th + gap),
+              tw,
+              th,
+              (st.uploads || []).includes(u),
+              true,
+            )
+          })
+          yy += Math.ceil(shown.length / cols) * (th + gap) + 8
+        }
+        const known = Math.max(1, Math.ceil(all.length / 9))
+        const hasNext = page < known || (!only && !wall.noMore)
+        const nav = [
+          {
+            label: '‹ Prev',
+            dim: page <= 1,
+            fn: () => {
+              if (page > 1) {
+                st.wallPage = page - 1
+                dirty()
+              }
             },
-          ],
+          },
+          { label: `Page ${page}`, dim: true },
+          {
+            label: 'Next ›',
+            dim: !hasNext,
+            fn: () => {
+              if (hasNext) {
+                st.wallPage = page + 1
+                dirty()
+              }
+            },
+          },
         ]
-        actions.forEach(([label, fn], i) => {
-          const y2 = yy + i * 36
-          if (y2 > 20 && y2 < SB + 40) {
-            const id = 'wa' + i
-            const hv = H_(id)
-            rect(12, y2 - 10, RWd - 8, 32, hv ? '#2a2a28' : '#232322', { r: 10, stroke: '#2f2f2d' })
-            text(label, 24, y2 + 6, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
-            hit(12, y2 - 10, RWd - 8, 32, id, () => {
-              if (typeof fn === 'function') fn()
-            })
-          }
-        })
-        yy += actions.length * 36 + 8
-        const info = wall.listLoading
-          ? 'Loading wallpapers…'
-          : `Wallpapers loaded: ${wall.list.length}${wall.noMore ? '' : '+'}`
-        if (yy > 20 && yy < SB + 40) text(info, 20, yy + 8, { size: 12, color: '#8c8a84', nb: 1 })
-        st.sideMax = Math.max(st.sideMax, startY + st.sideSc + (yy - startY) + 40 - (SB - 16))
+        hintLine(20, yy, RWd - 24, nav, 'pwpn')
+        yy += 32
+        const lang = String(set.lang || set.pfLang || 'English')
+        rect(12, yy - 10, RWd - 8, 40, '#232322', { r: 10, stroke: '#2f2f2d' })
+        text('Language', 24, yy + 8, { size: 13.5, color: '#d3d1cb', nb: 1 })
+        text(lang, 401 + Rr - 8, yy + 8, { size: 12, color: '#8c8a84', align: 'r', nb: 1 })
+        yy += 48
+        st.sideMax = Math.max(st.sideMax, startY + st.sideSc + (yy - startY) + 30 - (SB - 16))
         return
       }
       const items = [
@@ -143,27 +203,37 @@ export function drawSide() {
       return
     }
     const notes = st.notes || []
-    if (!notes.length) {
+    const groups = groupNotes(notes, { folderOf: () => '', titleOf: (id) => String(conv(id)?.title || '') })
+    const lines = noteRows(groups)
+    if (!lines.length) {
       const yy = startY + 44
       if (yy > 20 && yy < SB + 20) text('No notifications', 20, yy, { size: 13.5, color: '#8c8a84', nb: 1 })
       st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 70 - (SB - 16))
       return
     }
     let yy = startY + 38
-    notes.slice(0, 60).forEach((n) => {
-      const msg = String(n.title || n.text || n.message || 'Notification')
-      const sub = String(n.body || n.detail || n.kind || '')
-      const h = sub ? 58 : 42
-      if (yy > 20 && yy < SB + 40) {
-        rect(12, yy - 10, RWd - 8, h, '#232322', { r: 10, stroke: n.unread ? '#3a3a36' : '#2f2f2d' })
-        disc(24, yy + 8, 3, n.unread ? '#e8b84a' : '#5a5956')
-        text(msg.length > 46 ? msg.slice(0, 45) + '…' : msg, 36, yy + 8, {
-          size: 13,
-          color: n.unread ? '#efede7' : '#b9b7b1',
-          nb: 1,
+    lines.slice(0, 40).forEach((ln, i) => {
+      const ind = ln.indent || 0
+      const h = ln.actions?.length ? 62 : 42
+      if (yy > 20 && yy < SB + 60) {
+        rect(12 + ind, yy - 10, RWd - 8 - ind, h, '#232322', { r: 10, stroke: '#2f2f2d' })
+        disc(24 + ind, yy + 8, 3, ln.markColor || '#6f6d68')
+        text(String(ln.text || ''), 36 + ind, yy + 8, { size: 13, color: '#efede7', nb: 1 })
+        if (ln.chip) text(String(ln.chip), RWd - 8, yy + 8, { size: 11, color: '#8c8a84', align: 'r', nb: 1 })
+        if (ln.sub) text(String(ln.sub), 36 + ind, yy + 26, { size: 11.5, color: '#7f7d78', nb: 1 })
+        if (ln.fold) {
+          const fx = RWd - 28
+          text(ln.fold.open ? '▾' : '▸', fx, yy + 26, { size: 12, color: '#8c8a84', align: 'r' })
+          hit(fx - 10, yy + 14, 24, 20, 'nf' + i, ln.fold.fn)
+        }
+        let ax = 36 + ind
+        ;(ln.actions || []).slice(0, 3).forEach((a, j) => {
+          const label = String(a.label || '')
+          const ww = Math.max(44, label.length * 7 + 14)
+          text(label, ax, yy + 46, { size: 11.5, color: a.on ? '#e8b84a' : '#a9a7a1', nb: 1 })
+          hit(ax - 4, yy + 36, ww, 18, 'na' + i + '_' + j, a.fn)
+          ax += ww + 8
         })
-        if (sub)
-          text(sub.length > 52 ? sub.slice(0, 51) + '…' : sub, 36, yy + 28, { size: 11.5, color: '#7f7d78', nb: 1 })
       }
       yy += h + 8
     })
@@ -172,7 +242,7 @@ export function drawSide() {
       startY +
         st.sideSc +
         38 +
-        notes.slice(0, 60).reduce((a, n) => a + (n && (n.body || n.detail || n.kind) ? 58 : 42) + 8, 0) -
+        lines.slice(0, 40).reduce((a, ln) => a + ((ln.actions?.length ? 62 : 42) + 8), 0) -
         (SB - 16),
     )
   }
