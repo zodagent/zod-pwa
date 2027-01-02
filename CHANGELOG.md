@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.51] — 2027-01-02
+
+- fix: force sidebar width to 600px max
+
+
 ## [4.3.50] — 2027-01-02
 
 - change: sidebar width max/default 600px
