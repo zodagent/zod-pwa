@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.45] — 2027-01-02
+
+- chore: version bump
+
+
 ## [4.3.44] — 2027-01-02
 
 - fix: move original Appearance and Settings UI into left sidebar panels
