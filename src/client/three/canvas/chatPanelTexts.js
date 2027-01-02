@@ -67,7 +67,6 @@ export const PANELS = {
     // blur, and the language. The wallpaper block carries the colour card and the picture grid; the two settings fences carry the rest.
     md: () =>
       `${did('Opening Appearance: theme colours, the wallpaper and language')}\n\n` +
-      `**Theme**\n\n${fence('zod-settings', { section: 'theme' })}\n\n` +
       `${fence('zod-wallpapers')}\n\n` +
       `${fence('zod-settings', { section: 'language' })}`,
   },
