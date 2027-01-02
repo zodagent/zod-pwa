@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.42] — 2027-01-02
+
+- fix: render settings in sidebar from settings schema (includes language options) and improve notifications sidebar header/actions
+
+
 ## [4.3.41] — 2027-01-02
 
 - fix: restore original appearance content in sidebar (wallpaper grid, theme card, actions, language) and use grouped notifications model

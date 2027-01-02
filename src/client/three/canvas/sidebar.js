@@ -15,6 +15,7 @@ import { loadList, uploadWall, wall } from './wallpaper.js'
 import { headline, hintLine } from './chatMin.js'
 import { tile } from './wallTile.js'
 import { favs, showFavsOnly } from './wallFavs.js'
+import { setSchema } from './settingsSchema.js'
 import { note } from './chatSay.js'
 import { groupNotes } from './noteGroups.js'
 import { noteRows } from './noteRows.js'
@@ -202,16 +203,105 @@ export function drawSide() {
       st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + items.length * 48 - (SB - 16))
       return
     }
+    if (seMode) {
+      const secs = (typeof setSchema === 'function' ? setSchema() : []).filter((sec) => sec && sec.title)
+      let yy = startY + 30
+      secs.forEach((sec, si) => {
+        if (yy > 20 && yy < SB + 20)
+          text(String(sec.title || '').toUpperCase(), 20, yy, { size: 10.5, weight: 700, color: '#8c8a84', nb: 1 })
+        yy += 18
+        ;(sec.rows || []).forEach((row, ri) => {
+          if (!row || row.t === 'preview' || row.t === 'button' || row.t === 'custom') return
+          const label = String(row.l || row.label || row.key || row.t || 'Setting')
+          let val = ''
+          let fn = null
+          try {
+            if (row.t === 'select') {
+              val = String(row.get ? row.get() : '')
+              fn = () => {
+                const opts = row.opts || []
+                const cur = row.get ? row.get() : ''
+                const i = Math.max(0, opts.indexOf(cur))
+                const next = opts[(i + 1) % (opts.length || 1)]
+                if (row.set) row.set(next)
+                dirty()
+              }
+            } else if (typeof (row.get ? row.get() : undefined) === 'boolean') {
+              const on = !!(row.get ? row.get() : false)
+              val = on ? 'On' : 'Off'
+              fn = () => {
+                if (row.set) row.set(!on)
+                dirty()
+              }
+            } else if (row.t === 'slider') {
+              val = String(row.get ? row.get() : '')
+              fn = () => {
+                const cur = Number(row.get ? row.get() : 0)
+                const step = Number(row.step || 0.05)
+                const min = Number(row.min ?? 0),
+                  max = Number(row.max ?? 1)
+                let next = cur + step
+                if (next > max + 0.0001) next = min
+                if (row.set) row.set(Number(next.toFixed(3)))
+                dirty()
+              }
+            } else {
+              val = row.get ? String(row.get()) : ''
+              fn = () => note('info', 'Open full Settings page to edit this field.')
+            }
+          } catch (_) {}
+          const id = `ss${si}_${ri}`
+          const hv = H_(id)
+          if (yy > 20 && yy < SB + 40) {
+            rect(12, yy - 10, RWd - 8, 36, hv ? '#2a2a28' : '#232322', { r: 10, stroke: '#2f2f2d' })
+            text(label, 24, yy + 6, { size: 13, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
+            if (val)
+              text(val.length > 26 ? val.slice(0, 25) + '…' : val, 401 + Rr - 8, yy + 6, {
+                size: 11.5,
+                color: '#8c8a84',
+                align: 'r',
+                nb: 1,
+              })
+            if (fn) hit(12, yy - 10, RWd - 8, 36, id, fn)
+          }
+          yy += 42
+        })
+        yy += 8
+      })
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + (yy - startY) + 30 - (SB - 16))
+      return
+    }
     const notes = st.notes || []
     const groups = groupNotes(notes, { folderOf: () => '', titleOf: (id) => String(conv(id)?.title || '') })
     const lines = noteRows(groups)
+    const unread = notes.filter((n) => n.unread).length
+    if (startY + 8 > 20 && startY + 8 < SB + 20) {
+      text(unread ? `${unread} unread` : `${notes.length} notifications`, 20, startY + 8, {
+        size: 11.5,
+        color: '#8c8a84',
+        nb: 1,
+      })
+      if (unread) {
+        const label = 'Mark all read'
+        const lw = mw(label, 11.5, 600)
+        const lx = 401 + Rr - lw
+        text(label, lx, startY + 8, { size: 11.5, weight: 600, color: H_('nall') ? '#ffffff' : '#e8b84a', nb: 1 })
+        hit(lx - 6, startY - 4, lw + 12, 20, 'nall', () => {
+          for (const n of notes) n.unread = false
+          try {
+            LIVE?.noteOp('readAll')
+          } catch {}
+          dirty()
+        })
+      }
+    }
     if (!lines.length) {
       const yy = startY + 44
       if (yy > 20 && yy < SB + 20) text('No notifications', 20, yy, { size: 13.5, color: '#8c8a84', nb: 1 })
       st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 70 - (SB - 16))
       return
     }
-    let yy = startY + 38
+    let yy = startY + 34
     lines.slice(0, 40).forEach((ln, i) => {
       const ind = ln.indent || 0
       const h = ln.actions?.length ? 62 : 42
