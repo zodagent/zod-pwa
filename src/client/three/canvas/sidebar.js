@@ -37,7 +37,7 @@ export function drawSide() {
   if (st.leftPanel === 'shortcuts') {
     const backY = 58 - st.sideSc
     if (backY > 20 && backY < SB + 20) {
-      icon('chevron', 24, backY, 14, H_('scback') ? '#ffffff' : '#a9a7a1', 1.4)
+      icon('arrow', 24, backY, 14, H_('scback') ? '#ffffff' : '#a9a7a1', 1.4)
       text('Keyboard shortcuts', 44, backY, { size: 14.5, weight: 600, color: '#f1efe9', nb: 1 })
       hit(8, backY - 15, RWd, 31, 'scback', () => {
         st.leftPanel = null
