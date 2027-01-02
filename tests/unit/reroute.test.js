@@ -70,11 +70,44 @@ describe('the prompts', () => {
 function world(decide) {
   const decisions = []
   const bodies = []
+  const tools = [
+    { name: 'browser_tabs', description: 'tabs', inputSchema: { type: 'object', properties: {} } },
+    { name: 'zod_status', description: 'status', inputSchema: { type: 'object', properties: {} } },
+    {
+      name: 'chat_manage',
+      description: 'chat',
+      inputSchema: { type: 'object', properties: { op: { type: 'string' } } },
+    },
+  ]
   const hub = createBrowserHub({
     files: createFileStore(memoryAdapter()),
     retryMs: 1,
+    secrets: { daemon: JSON.stringify({ port: 8785, token: 'tok-tok-tok-tok-tok-tok-tok-tok' }) },
+    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test mock dispatch
     fetchImpl: async (url, init = {}) => {
       const u = String(url)
+      const body = init.body ? JSON.parse(init.body) : {}
+      if (u.includes('127.0.0.1:8785')) {
+        const p = new URL(u).pathname
+        if (p === '/api/browser/hello')
+          return Response.json({ ok: true, app: 'zod-bridge', daemon: true, version: '0.6.0' })
+        if (p === '/api/daemon/status')
+          return Response.json({
+            ok: true,
+            version: '0.6.0',
+            port: 8785,
+            paused: false,
+            extension: { connected: true, version: '1.17.0' },
+          })
+        if (p === '/api/daemon/connectors') return Response.json({ ok: true, servers: [], catalog: [] })
+        if (p === '/mcp') {
+          if (body.method === 'tools/list') return Response.json({ jsonrpc: '2.0', id: 1, result: { tools } })
+          const name = body.params?.name
+          const text = name === 'zod_status' ? '{"ok":true}' : 'ok'
+          return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text }] } })
+        }
+        return Response.json({ ok: true })
+      }
       if (u.endsWith('/decisions')) {
         const b = JSON.parse(init.body)
         decisions.push(b)

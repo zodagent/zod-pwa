@@ -8,16 +8,9 @@ test('times read as milliseconds under a second and seconds above', () => {
   expect(secs(42000)).toBe('42 s')
 })
 
-test('theme_make asks the window to make the theme, and says so when there is no window', async () => {
+test('theme_make is daemon-only now (client compat returns unavailable)', async () => {
   const tool = createZodTools({ files: null })
-  const sent = []
-  expect(await tool('theme_make', { phrase: 'sea green' }, { ui: (a, p) => sent.push([a, p]) })).toEqual([
-    true,
-    expect.any(String),
-  ])
-  expect(sent).toEqual([['make_theme', { phrase: 'sea green' }]])
-  expect((await tool('theme_make', { phrase: 'sea green' }, {}))[0]).toBe(false)
-  expect((await tool('theme_make', { phrase: ' ' }, { ui: () => {} }))[0]).toBe(false)
+  expect(await tool('theme_make', { phrase: 'sea green' }, { ui: () => {} })).toEqual([false, 'not available'])
 })
 
 import { gateScores, scoreText } from '../../src/client/runtime/browser-hub/decide.js'

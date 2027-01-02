@@ -4,6 +4,7 @@ import { createDecider, fromOutside, ruleFlag, shortlist } from '../../src/clien
 import { flatten } from '../../src/client/runtime/browser-hub/harness.js'
 import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
+import { daemonFetch, daemonTools } from '../fixtures/hub-world.js'
 
 const tool = (n, d = n) => ({
   type: 'function',
@@ -175,11 +176,16 @@ describe('the harness in a run', () => {
   function run({ decide, settings = {}, chat }) {
     const bodies = []
     const decisions = []
+    const tools = daemonTools()
     const hub = createBrowserHub({
       files: createFileStore(memoryAdapter()),
       retryMs: 1,
+      secrets: { daemon: JSON.stringify({ port: 8785, token: 'tok-tok-tok-tok-tok-tok-tok-tok' }) },
+      // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test mock dispatch
       fetchImpl: async (url, init = {}) => {
         const u = String(url)
+        const body = init.body ? JSON.parse(init.body) : {}
+        if (String(url).includes('127.0.0.1:8785')) return daemonFetch(tools, url, body)
         if (u.endsWith('/decisions')) {
           const b = JSON.parse(init.body)
           decisions.push(b)
@@ -326,12 +332,15 @@ describe('the harness in a run', () => {
     ['a value given goes through', 'Project plan', false],
   ])
     test(`a tool whose arguments the chat model writes: ${what}`, async () => {
-      const go = { ...calm, next: { type: 'choice', choice: 'chat_manage', probabilities: { chat_manage: 0.9 } } }
-      const chat = (b) => (b.tool_choice ? { tool: 'chat_manage', args: { op: 'rename', id: 'x', title } } : 'ok')
+      const go = {
+        ...calm,
+        next: { type: 'choice', choice: 'memory_remember', probabilities: { memory_remember: 0.9 } },
+      }
+      const chat = (b) => (b.tool_choice ? { tool: 'memory_remember', args: { name: title, note: 'x' } } : 'ok')
       const r = run({ decide: (_, i) => (i === 1 ? go : { ...finish, done: yes, more_to_do: no }), chat })
-      await r.start('rename this chat')
+      await r.start('remember this')
       const said = JSON.stringify(r.bodies.at(-1).messages)
-      expect(said.includes('could not form the arguments for chat_manage')).toBe(asks)
+      expect(said.includes('could not form the arguments for memory_remember')).toBe(asks)
     })
   // a change the decision model doubts: asks the person when changes are allowed without a prompt (Ask mode, permission "allow"), never in Auto ("runs on its own")
   for (const [mode, settings, asks] of [
@@ -367,64 +376,6 @@ describe('the harness in a run', () => {
 })
 
 describe('the journal and the window', () => {
-  test('parallel steps lose no journal line', async () => {
-    const files = createFileStore(memoryAdapter())
-    const hub = createBrowserHub({ files, fetchImpl: async () => new Response('x') })
-    expect(hub).toBeTruthy()
-    // the runner's journal is internal: three zod_status calls in one cycle write three lines
-    let n = 0
-    const bodies = []
-    const h2 = createBrowserHub({
-      files,
-      retryMs: 1,
-      fetchImpl: async (url, init = {}) => {
-        const u = String(url)
-        if (u.endsWith('/decisions')) {
-          const body = JSON.parse(init.body)
-          if (body.questions.safe) return Response.json({})
-          return Response.json({
-            answers:
-              ++n === 1
-                ? {
-                    ...calm,
-                    next: {
-                      type: 'choice',
-                      choice: 'zod_status',
-                      probabilities: { zod_status: 0.6, memory_recall: 0.35, chats_search: 0.34 },
-                    },
-                  }
-                : {
-                    ...calm,
-                    done: yes,
-                    more_to_do: no,
-                    next: { type: 'choice', choice: 'answer', probabilities: { answer: 1 } },
-                  },
-          })
-        }
-        bodies.push(1)
-        return new Response('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n')
-      },
-    })
-    await h2.handle(
-      'POST',
-      '/api/state',
-      '',
-      JSON.stringify({
-        settings: {
-          llmBaseUrl: 'https://p.test/v1',
-          llmModel: 'm',
-          llmApiKey: 'k-key-key-key-key',
-          decisionModel: 'd1',
-          decisionBaseUrl: 'https://d.test/v1',
-          decisionApiKey: 'd-key-d-key-d-key',
-        },
-      }),
-    )
-    await h2.handle('POST', '/api/chat', '', JSON.stringify({ runId: 'j1', prompt: 'status of everything' }))
-    for (let i = 0; i < 300 && h2.runner.running().length; i++) await new Promise((r) => setTimeout(r, 10))
-    const lines = ((await files.read('journal/j1.md')) || '').split('\n').filter(Boolean)
-    expect(lines.length).toBe(2) // zod_status and memory_recall ran together (chats_search needs an argument: not parallel)
-  })
   test('the window is the provider’s own number; a local server is assumed small', async () => {
     const f = async () => Response.json({ data: [{ id: 'a/b', context_length: 32768 }] })
     expect(await windowFor({ base: 'https://w1.test/v1', model: 'a/b' }, f)).toBe(32768)

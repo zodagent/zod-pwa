@@ -3,6 +3,28 @@ import { createBrowserHub } from '../../src/client/runtime/browser-hub/index.js'
 import { createFileStore, memoryAdapter } from '../../src/client/runtime/browser-hub/store.js'
 
 export const PROVIDER = 'https://p.test/v1'
+export const daemonTools = () => [
+  { name: 'browser_tabs', description: 'tabs', inputSchema: { type: 'object', properties: {} } },
+  { name: 'shell_run', description: 'run', inputSchema: { type: 'object', properties: { command: { type: 'string' } } } },
+  { name: 'shell_list', description: 'list', inputSchema: { type: 'object', properties: {} } },
+  { name: 'zod_status', description: 'status', inputSchema: { type: 'object', properties: {} } },
+  { name: 'chat_manage', description: 'chat', inputSchema: { type: 'object', properties: { op: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' } }, required: ['op'] } },
+  { name: 'memory_remember', description: 'remember', inputSchema: { type: 'object', properties: { name: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'note'] } },
+  { name: 'memory_recall', description: 'recall', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
+  { name: 'chats_search', description: 'search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+  { name: 'plan_update', description: 'plan', inputSchema: { type: 'object', properties: { title: { type: 'string' }, steps: { type: 'array' } } } },
+  { name: 'theme_make', description: 'theme', inputSchema: { type: 'object', properties: { phrase: { type: 'string' } } } },
+]
+export const daemonFetch = (tools, url, body = {}) => {
+  const u = String(url)
+  if (!u.includes('127.0.0.1:8785')) return null
+  const p = new URL(u).pathname
+  if (p === '/mcp') return Response.json({ jsonrpc: '2.0', id: 1, result: body.method === 'tools/list' ? { tools } : { content: [{ type: 'text', text: body.params?.name === 'browser_tabs' ? '[{"id":1,"title":"Zod"}]' : body.params?.name === 'zod_status' ? '{"ok":true}' : 'ok' }] } })
+  if (p === '/api/browser/hello') return Response.json({ ok: true, app: 'zod-bridge', daemon: true, version: '0.6.0' })
+  if (p === '/api/daemon/status') return Response.json({ ok: true, version: '0.6.0', port: 8785, paused: false, extension: { connected: true, version: '1.17.0' } })
+  if (p === '/api/daemon/connectors') return Response.json({ ok: true, servers: [], catalog: [] })
+  return Response.json({ ok: true })
+}
 export const sse = (parts) =>
   new Response(
     new ReadableStream({
@@ -49,6 +71,14 @@ export function world({ turns = [], paired = true, decide = null, savedPort = 87
       description: 'stop',
       inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
     },
+    { name: 'zod_status', description: 'status', inputSchema: { type: 'object', properties: {} } },
+    { name: 'chat_manage', description: 'chat', inputSchema: { type: 'object', properties: { op: { type: 'string' }, id: { type: 'string' }, title: { type: 'string' } }, required: ['op'] } },
+    { name: 'memory_remember', description: 'remember', inputSchema: { type: 'object', properties: { name: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'note'] } },
+    { name: 'memory_recall', description: 'recall', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
+  { name: 'chats_search', description: 'search', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+    { name: 'plan_update', description: 'plan', inputSchema: { type: 'object', properties: { title: { type: 'string' }, steps: { type: 'array' } } } },
+    { name: 'theme_make', description: 'theme', inputSchema: { type: 'object', properties: { phrase: { type: 'string' } } } },
+    { name: 'notifications_manage', description: 'notifications', inputSchema: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'] } },
   ]
   const text = (t) => Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: t }] } })
   const fetchImpl = async (url, init = {}) => {

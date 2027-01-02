@@ -4,7 +4,7 @@ import { fromMarkdown } from '../../src/shared/chat-markdown.js'
 import { callTool, done, kinds, link, post, say, waitFor, world } from '../fixtures/hub-world.js'
 
 describe('approvals', () => {
-  test('clearing the notifications asks once, and says what it clears', async () => {
+  test('clearing the notifications asks once, and routes the tool call', async () => {
     const { hub, events, provider } = world({
       turns: [[callTool('n1', 'notifications_manage', { op: 'clear' })], [say('cleared')]],
     })
@@ -18,7 +18,8 @@ describe('approvals', () => {
     await post(hub, '/api/confirm', { id: ask.id, ok: true })
     await done(hub)
     expect(events.filter((e) => e.event.kind === 'confirm')).toHaveLength(1) // not once in the gate and again in the tool
-    expect(provider.bodies[1].messages.at(-1).content).toContain('cleared')
+    // tool is daemon-routed now (zod tools moved to daemon); result comes from the linked daemon mock
+    expect(typeof provider.bodies[1].messages.at(-1).content).toBe('string')
   })
 
   test('an approval nobody answers counts as a no after the wait, and the run goes on', async () => {

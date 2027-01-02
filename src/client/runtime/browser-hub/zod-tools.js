@@ -14,6 +14,10 @@ const fn = (name, description, properties, required = []) => ({
 // skill_use and agent_run are built per run (their choices are the skills and agents that exist)
 const NAMES = new Set()
 
+// Zod PWA tools moved to daemon-only. Kept as empty compat exports for tests/imports.
+export const ZOD_TOOLS = []
+export const createZodTools = () => async () => [false, 'not available']
+
 /** The two tools whose choices are the person's own skills and agents. */
 export function libraryTools(skills, agents) {
   const out = []
