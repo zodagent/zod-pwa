@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.20] — 2027-01-02
+
+- settings: remove dead theme merge code
+
 ## [4.3.19] — 2027-01-02
 
 - appearance: remove Dark/Light/Auto theme toggles from panel
