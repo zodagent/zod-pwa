@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.26] — 2027-01-02
+
+- chore: remove unused zod-hooks module
+
+
 ## [4.3.25] — 2027-01-02
 
 - fix: remove broken Zod tool refs from browser hub
