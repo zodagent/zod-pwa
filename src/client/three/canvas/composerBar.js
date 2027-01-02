@@ -53,17 +53,11 @@ function drawComposerBar(g, k) {
   // where the places on the right start
   const end = g.R - 8 - (g.cw2 < 620 ? 0 : links.reduce((a, [label]) => a + mw(label, 12.5, 500) + 30, 20))
   // the mode is one switch, the folder is another: both sides are always there, the one in use is lit
-  let x = drawSwitch(
-    g.cl + 6,
-    y,
-    [
-      ['cbask', 'Ask', !auto, () => liveMode('Ask')],
-      ['cbauto', 'Auto', auto, () => liveMode('Auto')],
-    ],
-    null,
-    { glass: true },
-  )
-  x = drawFolderSwitch(x + 10, y, 'cb', Math.min(240, g.R - 8 - (x + 10)), false, true)
+  let x = drawSwitch(g.cl + 6, y, [
+    ['cbask', 'Ask', !auto, () => liveMode('Ask')],
+    ['cbauto', 'Auto', auto, () => liveMode('Auto')],
+  ])
+  x = drawFolderSwitch(x + 10, y, 'cb', Math.min(240, g.R - 8 - (x + 10)), false)
   x += 16
   items.forEach(([id, label, fn, col, ic], i) => {
     const lead = ic ? 18 : 0,
