@@ -15,6 +15,7 @@ import { AN, easeBack, MONO, setClip, T } from './renderCore.js'
 import { paletteItems } from './sendAndReply.js'
 import { reduced } from './settingsNetwork.js'
 import { G, V } from './shared.js'
+import { SHORTCUTS } from './shortcuts.js'
 import { artArt } from './sidebar.js'
 import { fpChrome, fpClose, openSettings, searchResults } from './sidePanels.js'
 import { clamp, pill, wrap } from './uiControls.js'
@@ -309,6 +310,22 @@ function ensureClose() {
   if (['mx', 'fpx', 'vwx', 'vwbg', 'setx'].some((id) => V.regions.some((r) => r.id === id))) return
   icon('x', V.W - 30, 28, 16, H_('mxf') ? '#ffffff' : '#a3a19b', 1.5)
   hit(V.W - 46, 12, 32, 32, 'mxf', closeModal)
+}
+
+MODALS.shortcuts = () => {
+  const w = Math.min(560, V.W - 32)
+  const h = Math.min(V.H - 40, 96 + SHORTCUTS.length * 34)
+  const y = modalY(h, Math.max(16, V.H * 0.12))
+  const x = modalBox(w, h, y)
+  text('Keyboard shortcuts', x + 24, y + 30, { size: 20, color: '#f1efe9', weight: 600 })
+  icon('x', x + w - 28, y + 30, 16, H_('scx') ? '#f1efe9' : '#a3a19b', 1.5)
+  hit(x + w - 42, y + 16, 28, 28, 'scx', closeModal)
+  const top = y + 64
+  SHORTCUTS.forEach(([keys, label], i) => {
+    const rowY = top + i * 34
+    text(label, x + 24, rowY + 12, { size: 13.5, color: '#d3d1cb' })
+    text(keys, x + w - 24, rowY + 12, { size: 12.5, color: '#8b8984', align: 'r', fam: MONO })
+  })
 }
 
 export function drawModal() {

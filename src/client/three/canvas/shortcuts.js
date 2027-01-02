@@ -1,3 +1,4 @@
+import { dirty, st } from './appState.js'
 import { G } from './shared.js'
 
 // the keyboard shortcuts, as the key handler (startup.js) knows them
@@ -26,5 +27,6 @@ export const SHORTCUTS = [
 export const ADD_SHORTCUT_TEXT = 'Hey Zod, add a keyboard shortcut. Keys: Ctrl Shift M. When I press it: '
 
 G.openShortcuts = () => {
-  G.chatPanel('shortcuts')
+  st.modal = { type: 'shortcuts' }
+  dirty()
 }
