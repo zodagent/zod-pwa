@@ -34,28 +34,146 @@ export function drawSide() {
   st.sideSc = clamp(st.sideSc, 0, st.sideMax)
   st.sideRows = []
   setClip(42, SB, 20)
-  if (st.leftPanel === 'shortcuts') {
-    const backY = 58 - st.sideSc
-    if (backY > 20 && backY < SB + 20) {
-      icon('arrow', 24, backY, 14, H_('scback') ? '#ffffff' : '#a9a7a1', 1.4)
-      text('Keyboard shortcuts', 44, backY, { size: 14.5, weight: 600, color: '#f1efe9', nb: 1 })
-      hit(8, backY - 15, RWd, 31, 'scback', () => {
+  const panel = st.leftPanel
+  const scMode = panel === 'shortcuts'
+  const ntMode = panel === 'notifications'
+  const apMode = panel === 'appearance'
+  const seMode = panel === 'settings'
+  const sideMode = scMode || ntMode || apMode || seMode
+  if (sideMode) {
+    // show panel in the chat-sessions area, keep top links + footer visible
+    st.sideMax = 0
+  }
+  const subLine = (n) => !!(n && (n.body || n.detail || n.kind))
+  let panelDrawn = false
+  const drawPanelBlock = (startY) => {
+    const headY = startY
+    const title = ntMode ? 'Notifications' : scMode ? 'Keyboard shortcuts' : apMode ? 'Appearance' : 'Settings'
+    if (headY > 20 && headY < SB + 20) {
+      icon('arrow', 24, headY, 14, H_('scback') ? '#ffffff' : '#a9a7a1', 1.4)
+      text(title, 44, headY, { size: 14.5, weight: 600, color: '#f1efe9', nb: 1 })
+      hit(8, headY - 15, RWd, 31, 'scback', () => {
         st.leftPanel = null
         dirty()
       })
     }
-    SHORTCUTS.forEach(([keys, label], i) => {
-      const y = 96 + i * 34 - st.sideSc
-      if (y < 20 || y > SB + 20) return
-      text(label, 20, y, { size: 13.5, color: '#c3c1bb', nb: 1 })
-      text(keys, 401 + Rr, y, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
+    if (scMode) {
+      SHORTCUTS.forEach(([keys, label], i) => {
+        const yy = startY + 38 + i * 30
+        if (yy < 20 || yy > SB + 20) return
+        text(label, 20, yy, { size: 13.5, color: '#c3c1bb', nb: 1 })
+        text(keys, 401 + Rr, yy, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
+      })
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + SHORTCUTS.length * 30 - (SB - 16))
+      return
+    }
+    if (apMode || seMode) {
+      const items = apMode
+        ? [
+            [
+              'Theme & wallpaper',
+              'Open settings page',
+              () => {
+                st.leftPanel = null
+                goPage('Settings')
+              },
+            ],
+            [
+              'Keyboard shortcuts',
+              '',
+              () => {
+                st.leftPanel = 'shortcuts'
+              },
+            ],
+            [
+              'Notifications',
+              '',
+              () => {
+                st.leftPanel = 'notifications'
+              },
+            ],
+          ]
+        : [
+            [
+              'Open full settings',
+              '',
+              () => {
+                st.leftPanel = null
+                goPage('Settings')
+              },
+            ],
+            [
+              'Appearance',
+              '',
+              () => {
+                st.leftPanel = 'appearance'
+              },
+            ],
+            [
+              'Keyboard shortcuts',
+              '',
+              () => {
+                st.leftPanel = 'shortcuts'
+              },
+            ],
+            [
+              'Notifications',
+              '',
+              () => {
+                st.leftPanel = 'notifications'
+              },
+            ],
+          ]
+      items.forEach(([label, val, fn], i) => {
+        const yy = startY + 42 + i * 36
+        if (yy < 20 || yy > SB + 20) return
+        const hv = H_('sp' + panel + i)
+        rect(12, yy - 14, RWd - 8, 30, hv ? '#2a2a28' : '#232322', { r: 8 })
+        text(label, 24, yy, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
+        if (val) text(String(val), 401 + Rr - 8, yy, { size: 12, color: '#8c8a84', align: 'r', nb: 1 })
+        hit(12, yy - 14, RWd - 8, 30, 'sp' + panel + i, () => {
+          if (typeof fn === 'function') fn()
+          dirty()
+        })
+      })
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 42 + items.length * 36 - (SB - 16))
+      return
+    }
+    const notes = st.notes || []
+    if (!notes.length) {
+      const yy = startY + 44
+      if (yy > 20 && yy < SB + 20) text('No notifications', 20, yy, { size: 13.5, color: '#8c8a84', nb: 1 })
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 70 - (SB - 16))
+      return
+    }
+    let yy = startY + 38
+    notes.slice(0, 60).forEach((n, i) => {
+      if (yy > 20 && yy < SB + 20) {
+        const msg = String(n.title || n.text || n.message || 'Notification')
+        const line = msg.length > 52 ? msg.slice(0, 51) + '…' : msg
+        disc(20, yy, 3, n.unread ? '#e8b84a' : '#5a5956')
+        text(line, 32, yy, { size: 13, color: n.unread ? '#e8e6e0' : '#a9a7a1', nb: 1 })
+        const sub = String(n.body || n.detail || n.kind || '')
+        if (sub)
+          text(sub.length > 56 ? sub.slice(0, 55) + '…' : sub, 32, yy + 16, { size: 11.5, color: '#6f6d68', nb: 1 })
+      }
+      yy += subLine(n) ? 48 : 30
     })
-    st.sideMax = Math.max(0, 96 + SHORTCUTS.length * 34 - (SB - 16))
-    V.clip = null
-    return
+    st.sideMax = Math.max(
+      st.sideMax,
+      startY + st.sideSc + 38 + notes.slice(0, 60).reduce((a, n) => a + (subLine(n) ? 48 : 30), 0) - (SB - 16),
+    )
   }
   rows.forEach((r) => {
     const y = r.y - st.sideSc
+    const topRow = ['nav', 'tool', 'needhead', 'need'].includes(r.k)
+    if (sideMode && !topRow) {
+      if (!panelDrawn) {
+        panelDrawn = true
+        drawPanelBlock(y)
+      }
+      return
+    }
     if (r.k === 'item') st.sideRows.push({ id: r.c.id, y, g: r.c.g })
     if (y < 20 || y > SB + 20) return
     if (r.k === 'nav') {
@@ -92,7 +210,10 @@ export function drawSide() {
       hit(8, y - 15, RWd, 31, `n${r.n}`, () => {
         if (r.n === 'New') newChat()
         else if (r.n === 'Search') G.openSearch()
-        else goPage(r.n)
+        else if (r.n === 'Settings') {
+          st.leftPanel = st.leftPanel === 'settings' ? null : 'settings'
+          dirty()
+        } else goPage(r.n)
       })
       if (r.n === 'New') {
         // the folder switch of the composer's bar, at the end of the row

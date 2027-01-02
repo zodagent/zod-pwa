@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.35] — 2027-01-02
+
+- fix: prevent shortcuts/notifications/appearance/settings sidebar panel crash (clip reset)
+- change: open shortcuts, notifications, appearance, and settings in the left sidebar panel (not chat/right panel)
+- fix: type-safe command block image prop
+
+
 ## [4.3.34] — 2027-01-02
 
 - fix: remove undefined sidebar scrollbar calls in shortcuts view

@@ -26,7 +26,7 @@ function drawShellLine(line, x, cy, quote = '') {
   return q
 }
 
-/** @param {{ cmd: string, raw: any, parsed: any, bad: boolean, run: boolean, w: number, key: string, id: string }} o */
+/** @param {{ cmd: string, raw: any, parsed: any, bad: boolean, run: boolean, w: number, key: string, id: string, image?: string }} o */
 export function commandBlock(o) {
   const { w, key, id, run } = o,
     res = commandResult(o.raw, o.parsed, o.bad),
