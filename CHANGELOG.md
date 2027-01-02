@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.40] — 2027-01-02
+
+- fix: show original wallpaper/appearance theme card in the left sidebar panel
+
+
 ## [4.3.39] — 2027-01-02
 
 - fix: make Appearance sidebar panel closer to original appearance controls

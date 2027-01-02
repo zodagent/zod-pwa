@@ -10,6 +10,9 @@ import { ago, goPage } from './pageWidgets.js'
 import { DS, LINE, MONO, setClip, T } from './renderCore.js'
 import { G, V } from './shared.js'
 import { SHORTCUTS } from './shortcuts.js'
+import { wallThemeCard } from './wallThemeCard.js'
+import { loadList, uploadWall, wall } from './wallpaper.js'
+import { note } from './chatSay.js'
 import { drawRecent } from './sidebarRecent.js'
 import { CHAT_CAP, drawUpdateRow, FOLDER_CAP, sideLayout } from './sidebarRows.js'
 import { newInChat, newLabel, openItem, toggleList } from './sideLists.js'
@@ -73,46 +76,55 @@ export function drawSide() {
         set[k] = !set[k]
         dirty()
       }
-      const items = apMode
-        ? [
-            ['Wallpaper', set.wallOn ? 'On' : 'Off', () => toggle('wallOn')],
-            ['Match wallpaper theme', set.wallTheme ? 'On' : 'Off', () => toggle('wallTheme')],
-            ['Wallpaper auto', set.wallAuto ? 'On' : 'Off', () => toggle('wallAuto')],
-            [
-              'Blur',
-              String(set.bgBlur ?? 0),
-              () => {
-                set.bgBlur = ((Number(set.bgBlur) || 0) + 10) % 60
-                dirty()
-              },
-            ],
-            ['Parallax', set.parallax ? 'On' : 'Off', () => toggle('parallax')],
-            [
-              'Motion',
-              String(set.motion || 'system'),
-              () => {
-                const o = ['system', 'on', 'off']
-                set.motion = o[(o.indexOf(set.motion || 'system') + 1) % o.length]
-                dirty()
-              },
-            ],
-            [
-              'Pattern',
-              String(set.pattern || 'none'),
-              () => {
-                const o = ['none', 'dots', 'grid']
-                set.pattern = o[(o.indexOf(set.pattern || 'none') + 1) % o.length]
-                dirty()
-              },
-            ],
-          ]
-        : [
-            ['Sound', set.sound ? 'On' : 'Off', () => toggle('sound')],
-            ['Voice', set.voice ? 'On' : 'Off', () => toggle('voice')],
-            ['Traces', set.traces ? 'On' : 'Off', () => toggle('traces')],
-            ['Plan mode', set.planMode ? 'On' : 'Off', () => toggle('planMode')],
-            ['YOLO', set.yolo ? 'On' : 'Off', () => toggle('yolo')],
-          ]
+      if (apMode) {
+        if (!wall.list.length && !wall.listLoading) loadList(false)
+        let yy = startY + 30
+        const cardH = wallThemeCard(20, yy, RWd - 24)
+        yy += cardH + 18
+        const actions = [
+          [
+            'Add your own',
+            () => {
+              note('info', 'Choose a picture or video on your computer.')
+              uploadWall()
+            },
+          ],
+          [set.wallOn === false ? 'Show wallpaper' : 'Hide wallpaper', () => toggle('wallOn')],
+          [
+            st.wallFavOnly ? 'Show all wallpapers' : 'Show favourites',
+            () => {
+              st.wallFavOnly = !st.wallFavOnly
+              dirty()
+            },
+          ],
+        ]
+        actions.forEach(([label, fn], i) => {
+          const y2 = yy + i * 36
+          if (y2 > 20 && y2 < SB + 40) {
+            const id = 'wa' + i
+            const hv = H_(id)
+            rect(12, y2 - 10, RWd - 8, 32, hv ? '#2a2a28' : '#232322', { r: 10, stroke: '#2f2f2d' })
+            text(label, 24, y2 + 6, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
+            hit(12, y2 - 10, RWd - 8, 32, id, () => {
+              if (typeof fn === 'function') fn()
+            })
+          }
+        })
+        yy += actions.length * 36 + 8
+        const info = wall.listLoading
+          ? 'Loading wallpapers…'
+          : `Wallpapers loaded: ${wall.list.length}${wall.noMore ? '' : '+'}`
+        if (yy > 20 && yy < SB + 40) text(info, 20, yy + 8, { size: 12, color: '#8c8a84', nb: 1 })
+        st.sideMax = Math.max(st.sideMax, startY + st.sideSc + (yy - startY) + 40 - (SB - 16))
+        return
+      }
+      const items = [
+        ['Sound', set.sound ? 'On' : 'Off', () => toggle('sound')],
+        ['Voice', set.voice ? 'On' : 'Off', () => toggle('voice')],
+        ['Traces', set.traces ? 'On' : 'Off', () => toggle('traces')],
+        ['Plan mode', set.planMode ? 'On' : 'Off', () => toggle('planMode')],
+        ['YOLO', set.yolo ? 'On' : 'Off', () => toggle('yolo')],
+      ]
       let yy = startY + 38
       items.forEach(([label, val, fn]) => {
         if (yy > 20 && yy < SB + 40) {
