@@ -67,7 +67,7 @@ export const st = {
   dirty: true,
   sbDock: undefined,
   rpDock: undefined,
-  sbW: store.get('sbW', 420),
+  sbW: store.get('sbW', 600),
   chatW: 767,
   rpW: store.get('rpW', 317),
   drag: null,

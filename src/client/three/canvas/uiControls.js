@@ -53,7 +53,7 @@ export function layout() {
   st.sbDock = sbD
   st.rpDock = rpD
   const phone = V.W < 700
-  V.SBW = sbD ? sbE : phone ? V.W : Math.min(st.sbW, V.W - 48)
+  V.SBW = sbD ? sbE : phone ? V.W : Math.min(st.sbW, 600, V.W - 48)
   V.RPW = rpD ? rpE : phone ? V.W : Math.min(st.right && st.tab >= 2 ? Math.max(st.rpW, 460) : st.rpW, V.W - 48)
   const sbk = anim('sbk', st.sidebar && sbD ? 1 : 0, 12),
     // the Context, Terminal and Files panels belong to a chat; the bell's notifications, the settings, the wallpapers and the shortcuts open anywhere

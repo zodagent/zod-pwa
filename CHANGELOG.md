@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.50] — 2027-01-02
+
+- change: sidebar width max/default 600px
+
+
 ## [4.3.49] — 2027-01-02
 
 - fix: use original appearance panel code/UIUX (same as old)
