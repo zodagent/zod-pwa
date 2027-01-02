@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.30] — 2027-01-02
+
+- fix: show tool screenshot url/text in step result output
+
+
 ## [4.3.29] — 2027-01-02
 
 - fix: pass actual daemon tool text to chat results (no more empty "(done)" when tool returned text)
