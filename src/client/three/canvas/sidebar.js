@@ -70,73 +70,39 @@ export function drawSide() {
     if (apMode || seMode) {
       const items = apMode
         ? [
-            [
-              'Theme & wallpaper',
-              'Open settings page',
-              () => {
-                st.leftPanel = null
-                goPage('Settings')
-              },
-            ],
-            [
-              'Keyboard shortcuts',
-              '',
-              () => {
-                st.leftPanel = 'shortcuts'
-              },
-            ],
-            [
-              'Notifications',
-              '',
-              () => {
-                st.leftPanel = 'notifications'
-              },
-            ],
+            ['Theme & wallpaper', 'Open'],
+            ['Background', 'Wallpaper'],
+            ['Motion', 'System'],
+            ['Sidebar', 'Left'],
           ]
         : [
-            [
-              'Open full settings',
-              '',
-              () => {
-                st.leftPanel = null
-                goPage('Settings')
-              },
-            ],
-            [
-              'Appearance',
-              '',
-              () => {
-                st.leftPanel = 'appearance'
-              },
-            ],
-            [
-              'Keyboard shortcuts',
-              '',
-              () => {
-                st.leftPanel = 'shortcuts'
-              },
-            ],
-            [
-              'Notifications',
-              '',
-              () => {
-                st.leftPanel = 'notifications'
-              },
-            ],
+            ['General', ''],
+            ['Appearance', ''],
+            ['Notifications', ''],
+            ['Keyboard shortcuts', ''],
+            ['About / updates', ''],
           ]
-      items.forEach(([label, val, fn], i) => {
-        const yy = startY + 42 + i * 36
+      items.forEach(([label, val], i) => {
+        const yy = startY + 38 + i * 30
         if (yy < 20 || yy > SB + 20) return
-        const hv = H_('sp' + panel + i)
-        rect(12, yy - 14, RWd - 8, 30, hv ? '#2a2a28' : '#232322', { r: 8 })
-        text(label, 24, yy, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
-        if (val) text(String(val), 401 + Rr - 8, yy, { size: 12, color: '#8c8a84', align: 'r', nb: 1 })
-        hit(12, yy - 14, RWd - 8, 30, 'sp' + panel + i, () => {
-          if (typeof fn === 'function') fn()
+        const id = 'sp' + panel + i
+        const hv = H_(id)
+        text(label, 20, yy, { size: 13.5, color: hv ? '#ffffff' : '#c3c1bb', nb: 1 })
+        if (val) text(String(val), 401 + Rr, yy, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
+        hit(8, yy - 13, RWd, 27, id, () => {
+          if (apMode) {
+            st.leftPanel = null
+            goPage('Settings')
+          } else if (i === 2) st.leftPanel = 'notifications'
+          else if (i === 3) st.leftPanel = 'shortcuts'
+          else {
+            st.leftPanel = null
+            goPage('Settings')
+          }
           dirty()
         })
       })
-      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 42 + items.length * 36 - (SB - 16))
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + items.length * 30 - (SB - 16))
       return
     }
     const notes = st.notes || []
