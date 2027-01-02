@@ -20,8 +20,7 @@ export function goHome() {
 }
 
 export function openWall() {
-  st.leftPanel = st.leftPanel === 'appearance' ? null : 'appearance'
-  dirty()
+  G.chatPanel('wallpaper')
 }
 
 export function homeSend() {
