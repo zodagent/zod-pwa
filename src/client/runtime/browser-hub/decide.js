@@ -83,10 +83,10 @@ export function searchTools(tools, query, n = 8) {
     .map((x) => x[0])
 }
 
-/** At most `n` tools: Zod's own and the ones searched for first, then those matching the request or the recent steps, then the rest in order. */
+/** At most `n` tools: the ones searched for first, then those matching the request or the recent steps, then the rest in order. */
 export function shortlist(tools, text, history = [], n = 24, pinned = []) {
   if (tools.length <= n) return tools
-  const fixed = tools.filter((t) => isZodTool(t.function.name) || pinned.includes(t.function.name))
+  const fixed = tools.filter((t) => pinned.includes(t.function.name))
   const words = wordsOf(`${text} ${history.map((h) => h.gist).join(' ')}`)
   const rest = tools
     .filter((t) => !fixed.includes(t))

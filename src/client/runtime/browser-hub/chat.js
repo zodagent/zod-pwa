@@ -26,7 +26,7 @@ import { readTurn, whyFailed } from './stream.js'
 import { thinking } from './thought-keep.js'
 import { emptyHelp, ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
 import { zodHooks } from './zod-hooks.js'
-import { createZodTools, isZodTool, libraryTools, ZOD_TOOLS } from './zod-tools.js'
+import { libraryTools } from './zod-tools.js'
 
 const MAX_STEPS = 12
 const RESULT_KEEP = 12000
@@ -210,25 +210,9 @@ export function createChatRunner({
     if (blocked) return end(false, blocked)
     try {
       if (owned) return end(...(await ctx.writer.call(ctx, call)))
-      if (isZodTool(call.name)) {
-        const [ok, words] = await zodTool(
-          call.name,
-          args,
-          zodHooks({
-            ctx,
-            runId,
-            mid,
-            agent,
-            agents,
-            library,
-            llmWrite,
-            approve,
-            emit,
-            approved: !!ctx.approved?.has(id),
-          }),
-        )
-        return end(ok, words)
-      }
+      // Zod PWA tools are now handled by the daemon only (zod-daemon).
+      // The daemon has all Zod PWA tool handlers: zod_settings, zod_status, etc.
+      // Fall through to routine or daemon tool handling below.
       if (isRoutineTool(call.name)) return end(...(await agent.routineTool(call.name, args)))
       const scoped = scopeCall(call.name, args, ctx.settings.workFolder)
       if (scoped.error) return end(false, scoped.error)
@@ -246,9 +230,11 @@ export function createChatRunner({
   /** The daemon's tools plus the routine ones, when it is paired and the person is not in Plan mode. */
   async function toolsFor(settings, only = null) {
     if (settings.planMode) return []
-    const own = settings.subAgent ? ZOD_TOOLS.filter((t) => !SUB_BLOCKED.has(t.function.name)) : ZOD_TOOLS // a background agent only looks
+    // Zod PWA tools are now handled by the daemon only (zod-daemon).
+    // The daemon has all Zod PWA tool handlers: zod_settings, zod_status, etc.
+    // Include routine tools and MCP tools from the linked daemon/agent.
     const mine = libraryTools(await library.skills(), settings.subAgent ? [] : await library.agents()) // skill_use and agent_run, with the person's own choices
-    const base = [...own, ...mine]
+    const base = [...mine]
     let tools = base
     if (agent?.link.paired()) {
       const mcp = await agent.link.tools()
