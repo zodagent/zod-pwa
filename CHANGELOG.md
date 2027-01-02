@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.18] — 2027-01-02
+
+- composer: revert glass wallpaper pills to flat style matching sidebar folder pill
+
 ## [4.3.17] — 2027-01-02
 
 - chore: bump to 4.3.17 preparation
