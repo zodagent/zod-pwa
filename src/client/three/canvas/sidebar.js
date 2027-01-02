@@ -382,7 +382,10 @@ export function drawSide() {
       hit(8, y - 15, RWd, 31, `n${r.n}`, () => {
         if (r.n === 'New') newChat()
         else if (r.n === 'Search') G.openSearch()
-        else goPage(r.n)
+        else if (r.n === 'Settings') {
+          st.leftPanel = st.leftPanel === 'settings' ? null : 'settings'
+          dirty()
+        } else goPage(r.n)
       })
       if (r.n === 'New') {
         // the folder switch of the composer's bar, at the end of the row

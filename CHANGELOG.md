@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.44] — 2027-01-02
+
+- fix: move original Appearance and Settings UI into left sidebar panels
+
+
 ## [4.3.43] — 2027-01-02
 
 - fix: restore original message/panel UIUX for Appearance, Notifications, and Settings
