@@ -1,7 +1,6 @@
 import { sleep } from './clock.js'
 import { DATA, questionsFor, YES_NO } from './decide-questions.js'
 import { namedThings, notYetUsed } from './named-things.js'
-import { isZodTool } from './zod-tools.js'
 
 // The decision harness of a chat run: a model on the Decisions API (POST {base}/decisions) does not chat or call tools, it answers typed questions about
 // a state with calibrated probabilities. So each cycle of a run asks it, in one request: which step comes next (a choice among the tools and

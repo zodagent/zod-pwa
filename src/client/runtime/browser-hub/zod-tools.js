@@ -1,11 +1,3 @@
-// Utility functions for tool name handling
-const slug = (s) =>
-  String(s || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-
 const fn = (name, description, properties, required = []) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } },
@@ -56,5 +48,3 @@ export function libraryTools(skills, agents) {
   return out
 }
 export const isZodTool = (name) => NAMES.has(name)
-// Kept for backward compatibility but will always return false since NAMES is empty
-const MAX_NOTE = 2000

@@ -24,8 +24,7 @@ import { createRequester } from './requester.js'
 import { folderMeta, scopeCall } from './scope.js'
 import { readTurn, whyFailed } from './stream.js'
 import { thinking } from './thought-keep.js'
-import { emptyHelp, ROLE_KEEPS, SUB_BLOCKED, withExtensionHelp } from './tool-sets.js'
-import { zodHooks } from './zod-hooks.js'
+import { emptyHelp, ROLE_KEEPS, withExtensionHelp } from './tool-sets.js'
 import { libraryTools } from './zod-tools.js'
 
 const MAX_STEPS = 12
@@ -48,8 +47,7 @@ export function createChatRunner({
   notes = null,
   listener = null, // a client that is listening answers the model's part of the person's chats (hub-host/listener.js)
 }) {
-  const zodTool = createZodTools({ files, status: agent?.status })
-  const { wordsFor, llmWrite } = createWords({ fetchImpl })
+  const { wordsFor } = createWords({ fetchImpl })
   const noLink = { paired: () => false, call: async () => ({ ok: false, text: 'no daemon' }) }
   const library = createLibrary({ files, link: agent?.link || noLink, getSettings })
   const agents = createAgents({
