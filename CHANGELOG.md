@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.28] — 2027-01-02
+
+- fix: always surface a message when a run stops or fails
+
+
 ## [4.3.27] — 2027-01-02
 
 - test: align hub tests with daemon-only zod tools
