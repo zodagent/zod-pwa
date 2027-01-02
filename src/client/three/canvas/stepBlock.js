@@ -14,7 +14,14 @@ import { zodChange } from './zodChanges.js'
 export function stepBlock(c) {
   const { r, a, tv, bad, run, w, okey, id } = c,
     name = String(r.args?.tool || r.name || '').toLowerCase(),
-    raw = bad ? r.detail || r.error || r.result || 'The call failed.' : run ? '' : r.detail || r.result,
+    img = r.image?.url || (typeof r.image === 'string' ? r.image : ''),
+    raw0 = bad ? r.detail || r.error || r.result || 'The call failed.' : run ? '' : r.detail || r.result,
+    raw =
+      img && !String(raw0 || '').includes(img)
+        ? `${raw0 || ''}
+
+[screenshot] ${img}`.trim()
+        : raw0,
     parsed = parseJson(raw),
     key = `${okey}|all`,
     o = { r, a, bad, run, w, okey, id, raw, parsed, decisions: c.decisions, by: c.by },
@@ -50,7 +57,7 @@ export function stepBlock(c) {
   const given = a && Object.keys(a).length ? JSON.stringify(a) : ''
   return plainBody({
     ...o,
-    lead: [commandBlock({ cmd: `${name || 'call'} ${given}`.trim(), raw, parsed, bad, run, w, key, id })],
+    lead: [commandBlock({ cmd: `${name || 'call'} ${given}`.trim(), raw, parsed, bad, run, w, key, id, image: img })],
     noDetails: true,
   })
 }
