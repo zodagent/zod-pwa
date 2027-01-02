@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.38] — 2027-01-02
+
+- fix: render notifications/settings/appearance as card-style bubbles in left sidebar
+
+
 ## [4.3.37] — 2027-01-02
 
 - fix: show Appearance and Settings as inline sidebar controls (no links/chat navigation)

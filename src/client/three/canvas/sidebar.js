@@ -95,18 +95,21 @@ export function drawSide() {
             ['Plan mode', set.planMode ? 'On' : 'Off', () => toggle('planMode')],
             ['YOLO', set.yolo ? 'On' : 'Off', () => toggle('yolo')],
           ]
+      let yy = startY + 38
       items.forEach(([label, val, fn], i) => {
-        const yy = startY + 38 + i * 30
-        if (yy < 20 || yy > SB + 20) return
-        const id = 'sp' + panel + i
-        const hv = H_(id)
-        text(label, 20, yy, { size: 13.5, color: hv ? '#ffffff' : '#c3c1bb', nb: 1 })
-        if (val) text(String(val), 401 + Rr, yy, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
-        hit(8, yy - 13, RWd, 27, id, () => {
-          if (typeof fn === 'function') fn()
-        })
+        if (yy > 20 && yy < SB + 40) {
+          const id = 'sp' + panel + i
+          const hv = H_(id)
+          rect(12, yy - 10, RWd - 8, 40, hv ? '#2a2a28' : '#232322', { r: 10, stroke: '#2f2f2d' })
+          text(label, 24, yy + 8, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })
+          if (val) text(String(val), 401 + Rr - 8, yy + 8, { size: 12, color: '#8c8a84', align: 'r', nb: 1 })
+          hit(12, yy - 10, RWd - 8, 40, id, () => {
+            if (typeof fn === 'function') fn()
+          })
+        }
+        yy += 48
       })
-      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + items.length * 30 - (SB - 16))
+      st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + items.length * 48 - (SB - 16))
       return
     }
     const notes = st.notes || []
@@ -117,21 +120,30 @@ export function drawSide() {
       return
     }
     let yy = startY + 38
-    notes.slice(0, 60).forEach((n, i) => {
-      if (yy > 20 && yy < SB + 20) {
-        const msg = String(n.title || n.text || n.message || 'Notification')
-        const line = msg.length > 52 ? msg.slice(0, 51) + '…' : msg
-        disc(20, yy, 3, n.unread ? '#e8b84a' : '#5a5956')
-        text(line, 32, yy, { size: 13, color: n.unread ? '#e8e6e0' : '#a9a7a1', nb: 1 })
-        const sub = String(n.body || n.detail || n.kind || '')
+    notes.slice(0, 60).forEach((n) => {
+      const msg = String(n.title || n.text || n.message || 'Notification')
+      const sub = String(n.body || n.detail || n.kind || '')
+      const h = sub ? 58 : 42
+      if (yy > 20 && yy < SB + 40) {
+        rect(12, yy - 10, RWd - 8, h, '#232322', { r: 10, stroke: n.unread ? '#3a3a36' : '#2f2f2d' })
+        disc(24, yy + 8, 3, n.unread ? '#e8b84a' : '#5a5956')
+        text(msg.length > 46 ? msg.slice(0, 45) + '…' : msg, 36, yy + 8, {
+          size: 13,
+          color: n.unread ? '#efede7' : '#b9b7b1',
+          nb: 1,
+        })
         if (sub)
-          text(sub.length > 56 ? sub.slice(0, 55) + '…' : sub, 32, yy + 16, { size: 11.5, color: '#6f6d68', nb: 1 })
+          text(sub.length > 52 ? sub.slice(0, 51) + '…' : sub, 36, yy + 28, { size: 11.5, color: '#7f7d78', nb: 1 })
       }
-      yy += subLine(n) ? 48 : 30
+      yy += h + 8
     })
     st.sideMax = Math.max(
       st.sideMax,
-      startY + st.sideSc + 38 + notes.slice(0, 60).reduce((a, n) => a + (subLine(n) ? 48 : 30), 0) - (SB - 16),
+      startY +
+        st.sideSc +
+        38 +
+        notes.slice(0, 60).reduce((a, n) => a + (n && (n.body || n.detail || n.kind) ? 58 : 42) + 8, 0) -
+        (SB - 16),
     )
   }
   rows.forEach((r) => {
