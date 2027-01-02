@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.34] — 2027-01-02
+
+- fix: remove undefined sidebar scrollbar calls in shortcuts view
+
+
 ## [4.3.33] — 2027-01-02
 
 - fix: use valid icon for shortcuts sidebar back button
