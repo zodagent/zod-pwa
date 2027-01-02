@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.27] — 2027-01-02
+
+- test: align hub tests with daemon-only zod tools
+
 ## [4.3.26] — 2027-01-02
 
 - chore: remove unused zod-hooks module
