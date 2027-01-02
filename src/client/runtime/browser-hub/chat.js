@@ -391,12 +391,15 @@ export function createChatRunner({
     } catch (e) {
       if (st.started) emit(st.runId, { kind: 'msg_end', runId: st.runId, mid: st.mid })
       if (st.text.trim() || st.toolRuns.length) run.messages.push(replyOf(st, provider.model))
-      if (e?.name !== 'AbortError')
+      if (e?.name !== 'AbortError') {
         await say(
           st.runId,
           run,
           `The model did not answer: ${whyFailed(e, provider.base)}. Send it again in a moment, or pick another model in the box under the message.`,
         )
+      } else if (!st.text.trim() && !st.toolRuns.length) {
+        await say(st.runId, run, 'Stopped before an answer was finished. Send “go on” or repeat the request.')
+      }
     }
   }
 
