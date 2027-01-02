@@ -206,16 +206,5 @@ export function setSchema() {
       ],
     },
   ]
-  // one page for how Zod looks: the theme, then the wallpaper under its own heading
-  const look = secs.find((x) => x.id === 'theme'),
-    wall = secs.find((x) => x.id === 'wallpaper')
-  if (look && wall) {
-    look.title = 'Theme and wallpaper'
-    look.desc =
-      'Colours, light or dark, and the picture behind Zod. Pictures come from WallWidgy and your choice is kept in this browser.'
-    look.tag = `${look.tag} ${wall.tag}`
-    look.rows = /** @type {any} */ ([...look.rows, ...wall.rows])
-    secs.splice(secs.indexOf(wall), 1)
-  }
   return LIVE ? liveSetSecs(secs) : secs
 }
