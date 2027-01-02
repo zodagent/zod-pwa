@@ -51,9 +51,7 @@ export function drawSide() {
       text(keys, 401 + Rr, y, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
     })
     st.sideMax = Math.max(0, 96 + SHORTCUTS.length * 34 - (SB - 16))
-    drawSideScrollbar()
     V.clip = null
-    drawGripper()
     return
   }
   rows.forEach((r) => {
