@@ -77,6 +77,15 @@ export function drawSide() {
         ? [
             ['Wallpaper', set.wallOn ? 'On' : 'Off', () => toggle('wallOn')],
             ['Match wallpaper theme', set.wallTheme ? 'On' : 'Off', () => toggle('wallTheme')],
+            ['Wallpaper auto', set.wallAuto ? 'On' : 'Off', () => toggle('wallAuto')],
+            [
+              'Blur',
+              String(set.bgBlur ?? 0),
+              () => {
+                set.bgBlur = ((Number(set.bgBlur) || 0) + 10) % 60
+                dirty()
+              },
+            ],
             ['Parallax', set.parallax ? 'On' : 'Off', () => toggle('parallax')],
             [
               'Motion',
@@ -84,6 +93,15 @@ export function drawSide() {
               () => {
                 const o = ['system', 'on', 'off']
                 set.motion = o[(o.indexOf(set.motion || 'system') + 1) % o.length]
+                dirty()
+              },
+            ],
+            [
+              'Pattern',
+              String(set.pattern || 'none'),
+              () => {
+                const o = ['none', 'dots', 'grid']
+                set.pattern = o[(o.indexOf(set.pattern || 'none') + 1) % o.length]
                 dirty()
               },
             ],
@@ -96,9 +114,9 @@ export function drawSide() {
             ['YOLO', set.yolo ? 'On' : 'Off', () => toggle('yolo')],
           ]
       let yy = startY + 38
-      items.forEach(([label, val, fn], i) => {
+      items.forEach(([label, val, fn]) => {
         if (yy > 20 && yy < SB + 40) {
-          const id = 'sp' + panel + i
+          const id = 'sp' + panel + label
           const hv = H_(id)
           rect(12, yy - 10, RWd - 8, 40, hv ? '#2a2a28' : '#232322', { r: 10, stroke: '#2f2f2d' })
           text(label, 24, yy + 8, { size: 13.5, color: hv ? '#ffffff' : '#d3d1cb', nb: 1 })

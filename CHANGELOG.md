@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.39] — 2027-01-02
+
+- fix: make Appearance sidebar panel closer to original appearance controls
+
+
 ## [4.3.38] — 2027-01-02
 
 - fix: render notifications/settings/appearance as card-style bubbles in left sidebar
