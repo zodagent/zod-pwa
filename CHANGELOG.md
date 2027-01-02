@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.33] — 2027-01-02
+
+- fix: use valid icon for shortcuts sidebar back button
+
+
 ## [4.3.32] — 2027-01-02
 
 - ui: show shortcuts inside same left sidebar
