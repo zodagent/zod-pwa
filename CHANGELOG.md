@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.48] — 2027-01-02
+
+- fix: broken appearance sidebar render (undefined width) and restore original wallCard layout
+
+
 ## [4.3.47] — 2027-01-02
 
 - fix: match original appearance chat-panel layout in sidebar (3-column grid, original paging)

@@ -87,21 +87,23 @@ export function drawSide() {
         const only = !!st.wallFavOnly
         const all = only ? favs() : [...new Set([...(st.uploads || []), ...wall.list])]
         const page = Math.max(1, Math.floor(st.wallPage || 1))
-        const want = (page + 1) * 9
+        const WALL_PAGE = 18
+        const want = (page + 1) * WALL_PAGE
         st.wallN = want
         if (!V.dry && !only && all.length < want && !wall.listLoading && !wall.noMore) loadList(true)
         let yy = startY + 30
+        const w = RWd - 24
         let head = headline(
           20,
           yy,
-          RWd - 24,
+          w,
           set.wallOn === false ? 'Wallpaper hidden' : `Wallpaper on, ${all.length}${wall.noMore ? '' : '+'} pictures`,
           set.wallOn === false ? '#55534e' : '#3fb97a',
         )
         head += hintLine(
           20,
           yy + head,
-          RWd - 24,
+          w,
           [
             { label: 'Show:', dim: true },
             { label: 'All', on: !only, fn: () => showFavsOnly(false) },
@@ -116,7 +118,7 @@ export function drawSide() {
           ],
           'pwa',
         )
-        head += 12 + wallThemeCard(20, yy + head + 12, RWd - 24) + 8
+        head += 12 + wallThemeCard(20, yy + head + 12, w) + 8
         yy += head + 4
         const cols = 3,
           gap = 8,
@@ -144,7 +146,7 @@ export function drawSide() {
           })
           yy += Math.ceil(shown.length / cols) * (th + gap) + 8
         }
-        const known = Math.max(1, Math.ceil(all.length / 9))
+        const known = Math.max(1, Math.ceil(all.length / WALL_PAGE))
         const hasNext = page < known || (!only && !wall.noMore)
         const nav = [
           {
