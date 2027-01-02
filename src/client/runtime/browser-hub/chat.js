@@ -215,11 +215,12 @@ export function createChatRunner({
       const scoped = scopeCall(call.name, args, ctx.settings.workFolder)
       if (scoped.error) return end(false, scoped.error)
       const r = await agent.link.call(call.name, scoped.args, ctx.caller?.session) // a third party's step is on that client's own record in the daemon
-      return end(
-        r.ok,
-        emptyHelp(call.name, r) || withExtensionHelp(call.name, r) || (r.image ? '(a picture was taken)' : '(done)'),
-        r.image ? { image: r.image } : {},
-      )
+      const text =
+        emptyHelp(call.name, r) ||
+        withExtensionHelp(call.name, r) ||
+        r.text ||
+        (r.image ? '(a picture was taken)' : '(done)')
+      return end(r.ok, text, r.image ? { image: r.image } : {})
     } catch (e) {
       return end(false, String(e?.message || e))
     }
