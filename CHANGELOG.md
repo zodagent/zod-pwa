@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.19] — 2027-01-02
+
+- appearance: remove Dark/Light/Auto theme toggles from panel
+
 ## [4.3.18] — 2027-01-02
 
 - composer: revert glass wallpaper pills to flat style matching sidebar folder pill
