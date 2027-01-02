@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.31] — 2027-01-02
+
+- ui: show shortcuts in sidebar/modal panel instead of chat
+
+
 ## [4.3.30] — 2027-01-02
 
 - fix: show tool screenshot url/text in step result output
