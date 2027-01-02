@@ -1,11 +1,11 @@
 import { st } from './appState.js'
-import { LIVE, toggleTheme } from './chatActions.js'
+import { LIVE } from './chatActions.js'
 import { relayWord } from './daemonNeeded.js'
 import { ZD } from './demoData.js'
 import { modelChoices } from './modelList.js'
 import { accessToken, downloadBackup, restoreBackup, secretText, setDaemonPassword } from './settingsBackup.js'
 import { liveSetSecs } from './settingsSections.js'
-import { G, V } from './shared.js'
+import { V } from './shared.js'
 
 const OPENROUTER = 'https://openrouter.ai/api/v1'
 // ready-made providers: each is an OpenAI-compatible address; picking one fills the address in below
@@ -25,36 +25,6 @@ export function setSchema() {
       V.persist()
     }
   const secs = [
-    {
-      id: 'theme',
-      cat: 'APPEARANCE',
-      title: 'Theme',
-      tag: 'theme',
-      rows: [
-        {
-          t: 'seg',
-          l: 'Appearance',
-          d: 'Dark, light, or follow your system.',
-          opts: [
-            ['dark', 'Dark'],
-            ['light', 'Light'],
-            ['auto', 'Auto'],
-          ],
-          get: () => S.theme || 'auto',
-          set: (v) => {
-            // with a wallpaper theme on, switching Dark / Light / Auto swaps its variant; otherwise the mode choice returns to Zod's own look
-            if (!G.wallAppearance?.(v)) {
-              S.cTheme = 'zod'
-              toggleTheme(v)
-            }
-            V.persist()
-          },
-        },
-        // the colour theme picker (Default / Custom / the model's sentence themes) is gone: the wallpaper colour card in the Wallpaper panel
-        // makes and switches the theme from the picture, and "Use Zod's own colours" resets it. The themes themselves still exist for chat/routines.
-      ],
-    },
-
     {
       id: 'wallpaper',
       cat: 'APPEARANCE',
