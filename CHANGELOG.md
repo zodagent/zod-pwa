@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.47] — 2027-01-02
+
+- fix: match original appearance chat-panel layout in sidebar (3-column grid, original paging)
+
+
 ## [4.3.46] — 2027-01-02
 
 - fix: restore message-style card background for Appearance panel in sidebar

@@ -83,7 +83,6 @@ export function drawSide() {
         dirty()
       }
       if (apMode) {
-        rect(12, startY + 20, RWd - 8, Math.max(120, SB - startY - 30), '#232322', { r: 12, stroke: '#2f2f2d' })
         if (!wall.list.length && !wall.listLoading) loadList(false)
         const only = !!st.wallFavOnly
         const all = only ? favs() : [...new Set([...(st.uploads || []), ...wall.list])]
@@ -119,11 +118,11 @@ export function drawSide() {
         )
         head += 12 + wallThemeCard(20, yy + head + 12, RWd - 24) + 8
         yy += head + 4
-        const cols = 2,
+        const cols = 3,
           gap = 8,
-          tw = Math.floor((RWd - 24 - gap * (cols - 1)) / cols),
+          tw = Math.floor((w - gap * (cols - 1)) / cols),
           th = Math.round(tw * 0.62)
-        const shown = all.slice((page - 1) * 9, page * 9)
+        const shown = all.slice((page - 1) * WALL_PAGE, page * WALL_PAGE)
         if (!shown.length) {
           text(wall.listLoading ? 'Loading wallpapers…' : 'No wallpapers found.', 20, yy + 12, {
             size: 13,
