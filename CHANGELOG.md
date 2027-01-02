@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.29] — 2027-01-02
+
+- fix: pass actual daemon tool text to chat results (no more empty "(done)" when tool returned text)
+
+
 ## [4.3.28] — 2027-01-02
 
 - fix: always surface a message when a run stops or fails
