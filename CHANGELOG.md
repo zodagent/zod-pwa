@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.21] — 2027-01-02
+
+- chat: remove first Theme fence from Appearance narration - Removed the fence('zod-settings', { section: 'theme' }) line from wallpaper.md narration   The Theme section was already removed from the UI in 4.3.19 (Dark/Light/Auto toggles)   This narration line was the last reference to it
+
 ## [4.3.20] — 2027-01-02
 
 - settings: remove dead theme merge code
