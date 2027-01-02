@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.46] — 2027-01-02
+
+- fix: restore message-style card background for Appearance panel in sidebar
+
+
 ## [4.3.45] — 2027-01-02
 
 - chore: version bump

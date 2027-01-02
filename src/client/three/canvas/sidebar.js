@@ -83,6 +83,7 @@ export function drawSide() {
         dirty()
       }
       if (apMode) {
+        rect(12, startY + 20, RWd - 8, Math.max(120, SB - startY - 30), '#232322', { r: 12, stroke: '#2f2f2d' })
         if (!wall.list.length && !wall.listLoading) loadList(false)
         const only = !!st.wallFavOnly
         const all = only ? favs() : [...new Set([...(st.uploads || []), ...wall.list])]
