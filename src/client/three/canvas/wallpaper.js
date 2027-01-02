@@ -594,6 +594,6 @@ Object.assign(G, { mkTex, wallOn })
 function syncWall() {
   const S = st.settings
   if (Array.isArray(S.wallUploads) && S.wallUploads.length) st.uploads = S.wallUploads.slice(0, 12)
-  if (S.wallUrl && S.wallUrl !== wall.url && !st.vid) setWall(S.wallUrl, true) // (a load already running makes this one wait its turn)
+  if (S.wallUrl && S.wallUrl !== wall.url && !st.vid && wall.setting?.url !== S.wallUrl) setWall(S.wallUrl, true) // (a load already running makes this one wait its turn)
 }
 Object.assign(G, { syncWall })
