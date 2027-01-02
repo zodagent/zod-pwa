@@ -27,6 +27,6 @@ export const SHORTCUTS = [
 export const ADD_SHORTCUT_TEXT = 'Hey Zod, add a keyboard shortcut. Keys: Ctrl Shift M. When I press it: '
 
 G.openShortcuts = () => {
-  st.modal = { type: 'shortcuts' }
+  st.leftPanel = 'shortcuts'
   dirty()
 }

@@ -9,6 +9,7 @@ import { newChat } from './newChat.js'
 import { ago, goPage } from './pageWidgets.js'
 import { DS, LINE, MONO, setClip, T } from './renderCore.js'
 import { G, V } from './shared.js'
+import { SHORTCUTS } from './shortcuts.js'
 import { drawRecent } from './sidebarRecent.js'
 import { CHAT_CAP, drawUpdateRow, FOLDER_CAP, sideLayout } from './sidebarRows.js'
 import { newInChat, newLabel, openItem, toggleList } from './sideLists.js'
@@ -33,6 +34,28 @@ export function drawSide() {
   st.sideSc = clamp(st.sideSc, 0, st.sideMax)
   st.sideRows = []
   setClip(42, SB, 20)
+  if (st.leftPanel === 'shortcuts') {
+    const backY = 58 - st.sideSc
+    if (backY > 20 && backY < SB + 20) {
+      icon('chevron', 24, backY, 14, H_('scback') ? '#ffffff' : '#a9a7a1', 1.4)
+      text('Keyboard shortcuts', 44, backY, { size: 14.5, weight: 600, color: '#f1efe9', nb: 1 })
+      hit(8, backY - 15, RWd, 31, 'scback', () => {
+        st.leftPanel = null
+        dirty()
+      })
+    }
+    SHORTCUTS.forEach(([keys, label], i) => {
+      const y = 96 + i * 34 - st.sideSc
+      if (y < 20 || y > SB + 20) return
+      text(label, 20, y, { size: 13.5, color: '#c3c1bb', nb: 1 })
+      text(keys, 401 + Rr, y, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
+    })
+    st.sideMax = Math.max(0, 96 + SHORTCUTS.length * 34 - (SB - 16))
+    drawSideScrollbar()
+    V.clip = null
+    drawGripper()
+    return
+  }
   rows.forEach((r) => {
     const y = r.y - st.sideSc
     if (r.k === 'item') st.sideRows.push({ id: r.c.id, y, g: r.c.g })
