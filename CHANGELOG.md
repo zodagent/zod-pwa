@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.37] — 2027-01-02
+
+- fix: show Appearance and Settings as inline sidebar controls (no links/chat navigation)
+
+
 ## [4.3.36] — 2027-01-02
 
 - fix: make Appearance and Settings left-sidebar panels use sidebar-style list rows (like shortcuts/notifications)

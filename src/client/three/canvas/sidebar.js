@@ -68,21 +68,34 @@ export function drawSide() {
       return
     }
     if (apMode || seMode) {
+      const set = st.settings || {}
+      const toggle = (k) => {
+        set[k] = !set[k]
+        dirty()
+      }
       const items = apMode
         ? [
-            ['Theme & wallpaper', 'Open'],
-            ['Background', 'Wallpaper'],
-            ['Motion', 'System'],
-            ['Sidebar', 'Left'],
+            ['Wallpaper', set.wallOn ? 'On' : 'Off', () => toggle('wallOn')],
+            ['Match wallpaper theme', set.wallTheme ? 'On' : 'Off', () => toggle('wallTheme')],
+            ['Parallax', set.parallax ? 'On' : 'Off', () => toggle('parallax')],
+            [
+              'Motion',
+              String(set.motion || 'system'),
+              () => {
+                const o = ['system', 'on', 'off']
+                set.motion = o[(o.indexOf(set.motion || 'system') + 1) % o.length]
+                dirty()
+              },
+            ],
           ]
         : [
-            ['General', ''],
-            ['Appearance', ''],
-            ['Notifications', ''],
-            ['Keyboard shortcuts', ''],
-            ['About / updates', ''],
+            ['Sound', set.sound ? 'On' : 'Off', () => toggle('sound')],
+            ['Voice', set.voice ? 'On' : 'Off', () => toggle('voice')],
+            ['Traces', set.traces ? 'On' : 'Off', () => toggle('traces')],
+            ['Plan mode', set.planMode ? 'On' : 'Off', () => toggle('planMode')],
+            ['YOLO', set.yolo ? 'On' : 'Off', () => toggle('yolo')],
           ]
-      items.forEach(([label, val], i) => {
+      items.forEach(([label, val, fn], i) => {
         const yy = startY + 38 + i * 30
         if (yy < 20 || yy > SB + 20) return
         const id = 'sp' + panel + i
@@ -90,16 +103,7 @@ export function drawSide() {
         text(label, 20, yy, { size: 13.5, color: hv ? '#ffffff' : '#c3c1bb', nb: 1 })
         if (val) text(String(val), 401 + Rr, yy, { size: 11.5, color: '#6f6d68', align: 'r', fam: MONO, nb: 1 })
         hit(8, yy - 13, RWd, 27, id, () => {
-          if (apMode) {
-            st.leftPanel = null
-            goPage('Settings')
-          } else if (i === 2) st.leftPanel = 'notifications'
-          else if (i === 3) st.leftPanel = 'shortcuts'
-          else {
-            st.leftPanel = null
-            goPage('Settings')
-          }
-          dirty()
+          if (typeof fn === 'function') fn()
         })
       })
       st.sideMax = Math.max(st.sideMax, startY + st.sideSc + 38 + items.length * 30 - (SB - 16))
