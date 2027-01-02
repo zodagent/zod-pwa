@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.32] — 2027-01-02
+
+- ui: show shortcuts inside same left sidebar
+
+
 ## [4.3.31] — 2027-01-02
 
 - ui: show shortcuts in sidebar/modal panel instead of chat
