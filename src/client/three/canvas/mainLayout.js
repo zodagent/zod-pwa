@@ -306,16 +306,9 @@ export function drawHeaderRight() {
         y,
         18,
         () => {
-          if (st.leftPanel === 'notifications') {
-            st.leftPanel = null
-            dirty()
-            return
-          }
-          st.leftPanel = 'notifications'
-          setRight(false)
-          dirty()
+          G.chatPanel('notifications')
         },
-        st.leftPanel === 'notifications',
+        st.right && st.tab === 1,
       )
       // unread notifications: a small red dot on the bell, no number
       if ((st.notes || []).some((n) => n.unread)) disc(x + 7, y - 7, 3, '#e5534b')

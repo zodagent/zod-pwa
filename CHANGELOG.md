@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.3.43] — 2027-01-02
+
+- fix: restore original message/panel UIUX for Appearance, Notifications, and Settings
+
+
 ## [4.3.42] — 2027-01-02
 
 - fix: render settings in sidebar from settings schema (includes language options) and improve notifications sidebar header/actions
